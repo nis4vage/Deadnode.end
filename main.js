@@ -1,5 +1,10 @@
 import "./style.css";
-import { createStoryState, processServerCommand } from "./server-story.js";
+import {
+  createStoryState,
+  loadStoryState,
+  processServerCommand,
+  saveStoryState,
+} from "./server-story.js";
 
 /* ============================================================
    DEAD NODE — homepage simulation
@@ -492,6 +497,7 @@ const modalStatus = $("#modal-status");
 const connectBtn = $("#connect-btn");
 const disconnectBtn = $("#disconnect-btn");
 const serverAbortBtn = $("#server-abort-btn");
+const serverNewGameBtn = $("#server-new-game-btn");
 const modalClose = $("#modal-close");
 const statusText = $("#status-text");
 const statusDot = document.querySelector(".status-dot");
@@ -510,7 +516,10 @@ const serverCameraFeed = $("#server-camera-feed");
 let connecting = false;
 let connected = false;
 let sequenceTimers = [];
-let serverStoryState = createStoryState();
+const loadedStory = loadStoryState();
+let serverStoryState = loadedStory.state;
+let storyPersistenceAvailable = loadedStory.available;
+let storySaveCorrupted = loadedStory.corrupted;
 
 function clearSequence() {
   sequenceTimers.forEach(clearTimeout);
@@ -534,6 +543,7 @@ function closeModal() {
 }
 
 function showServerInterface() {
+  const wasHidden = serverInterface.hidden;
   connected = true;
   connectBtn.hidden = true;
   disconnectBtn.hidden = false;
@@ -548,6 +558,7 @@ function showServerInterface() {
   footer.hidden = true;
   serverInterface.hidden = false;
   window.location.hash = "unknown-server";
+  if (wasHidden) announceStoryProgress();
   if (!window.matchMedia("(pointer: coarse)").matches) serverTerminalInput.focus();
 }
 
@@ -603,7 +614,6 @@ function appendLine(cls, text) {
 
 connectBtn.addEventListener("click", () => {
   if (connecting || connected) return;
-  resetServerTerminal();
   connecting = true;
   modalTerminal.textContent = "";
   modalBar.style.width = "0%";
@@ -674,6 +684,33 @@ function disconnectFromServer() {
 disconnectBtn.addEventListener("click", disconnectFromServer);
 serverAbortBtn.addEventListener("click", disconnectFromServer);
 
+function announceStoryProgress() {
+  if (!storyPersistenceAvailable) {
+    appendServerTerminalLine(
+      storySaveCorrupted
+        ? "! LOCAL SAVE COULD NOT BE READ // START NEW GAME TO CREATE A CLEAN SAVE."
+        : "! LOCAL STORAGE IS UNAVAILABLE // PROGRESS MAY NOT SURVIVE A REFRESH.",
+      "red",
+    );
+    return;
+  }
+  const hasProgress =
+    serverStoryState.discoveredFiles.length > 0 ||
+    serverStoryState.cameraViews.length > 0 ||
+    serverStoryState.choices.nisa ||
+    serverStoryState.choices.evidence ||
+    serverStoryState.choices.signal ||
+    serverStoryState.ending;
+  if (!hasProgress) return;
+  appendServerTerminalLine(
+    `LOCAL STORY SAVE RESTORED // ${serverStoryState.discoveredFiles.length}/6 FILES · ${serverStoryState.cameraViews.length}/3 CAMERAS · ${serverStoryState.storyClues.length}/10 CLUES`,
+    "ok",
+  );
+  if (serverStoryState.ending) {
+    appendServerTerminalLine(`ENDING IN PROGRESS: ${serverStoryState.ending} // TYPE HELP OR EXIT.`, "red");
+  }
+}
+
 function appendServerTerminalLine(text, type = "dim") {
   const entry = document.createElement("p");
   entry.className = `server-interface__terminal-line t-${type}`;
@@ -707,6 +744,8 @@ function renderCameraFeed(feed) {
 
 function resetServerTerminal() {
   serverStoryState = createStoryState();
+  storyPersistenceAvailable = saveStoryState(serverStoryState);
+  storySaveCorrupted = false;
   while (serverTerminal.children.length > 5) {
     serverTerminal.removeChild(serverTerminal.lastElementChild);
   }
@@ -714,6 +753,10 @@ function resetServerTerminal() {
   serverCamera.hidden = true;
   serverCameraFeed.textContent = "";
   renderServerChoices([]);
+  appendServerTerminalLine("NEW GAME STARTED // LOCAL STORY SAVE RESET.", "ok");
+  if (!storyPersistenceAvailable) {
+    appendServerTerminalLine("! LOCAL STORAGE IS UNAVAILABLE // THIS STORY MAY NOT SURVIVE A REFRESH.", "red");
+  }
 }
 
 function runServerCommand(rawCommand) {
@@ -722,7 +765,12 @@ function runServerCommand(rawCommand) {
   appendServerTerminalLine(`NODE_57@UNKNOWN_SERVER:~$ ${command}`, "white");
   const result = processServerCommand(serverStoryState, command);
   serverStoryState = result.state;
+  storyPersistenceAvailable = saveStoryState(serverStoryState);
+  storySaveCorrupted = false;
   result.lines.forEach(({ text, type }) => appendServerTerminalLine(text, type));
+  if (!storyPersistenceAvailable) {
+    appendServerTerminalLine("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", "red");
+  }
   renderServerChoices(result.actions);
   renderCameraFeed(result.camera);
 
@@ -755,6 +803,13 @@ serverInterface.addEventListener("click", (event) => {
   if (!serverInterface.hidden) serverTerminalInput.focus();
 });
 
+serverNewGameBtn.addEventListener("click", () => {
+  const accepted = window.confirm(
+    "Start a NEW GAME? This clears saved files, choices, clues, recordings, and ending progress.",
+  );
+  if (accepted) resetServerTerminal();
+});
+
 window.setInterval(() => {
   if (serverInterface.hidden || document.hidden) return;
   serverTerminal.classList.remove("server-interface__terminal--glitch");
@@ -767,7 +822,11 @@ window.addEventListener("hashchange", () => {
   if (window.location.hash === "#unknown-server") {
     showServerInterface();
   } else if (connected && !serverInterface.hidden) {
-    returnToArchive();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${window.location.search}#unknown-server`,
+    );
   }
 });
 

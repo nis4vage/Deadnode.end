@@ -321,13 +321,16 @@
 
     <main id="server-interface" class="server-interface" aria-labelledby="server-interface-title" hidden>
       <header class="server-interface__header">
-        <a class="brand" href="/" aria-label="DEAD NODE archive">
+          <a class="brand" href="#unknown-server" aria-label="UNKNOWN SERVER terminal">
           <span class="brand__mark" aria-hidden="true">▮▯▮</span>
           <span class="brand__name">UNKNOWN_SERVER</span>
         </a>
         <div class="server-interface__connection">
           <span class="status-dot status-dot--danger" aria-hidden="true"></span>
           <span>LIVE LINK // TRACE ACTIVE</span>
+          <button id="server-new-game-btn" class="btn btn--ghost" type="button">
+            NEW GAME / RESET STORY
+          </button>
           <button id="server-abort-btn" class="btn btn--ghost" type="button">
             ABORT CONNECTION
           </button>
