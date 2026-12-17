@@ -195,16 +195,52 @@
     <div id="modal" class="modal" hidden>
       <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <header class="panel__head">
-          <h2 id="modal-title">HANDSHAKE IN PROGRESS</h2>
+          <h2 id="modal-title">CONNECTING TO UNKNOWN SERVER</h2>
           <button id="modal-close" class="icon-btn" type="button" aria-label="Close">×</button>
         </header>
         <pre id="modal-terminal" class="modal__terminal" aria-live="polite"></pre>
         <div class="modal__foot">
           <div class="modal__bar" aria-hidden="true"><span id="modal-bar"></span></div>
-          <p id="modal-status" class="modal__status">Initializing…</p>
+          <p id="modal-status" class="modal__status">CONNECTING TO UNKNOWN SERVER</p>
         </div>
       </div>
     </div>
+
+    <main id="server-interface" class="server-interface" aria-labelledby="server-interface-title" hidden>
+      <header class="server-interface__header">
+        <a class="brand" href="/" aria-label="DEAD NODE archive">
+          <span class="brand__mark" aria-hidden="true">▮▯▮</span>
+          <span class="brand__name">UNKNOWN_SERVER</span>
+        </a>
+        <div class="server-interface__connection">
+          <span class="status-dot status-dot--danger" aria-hidden="true"></span>
+          <span>LIVE LINK // TRACE ACTIVE</span>
+          <button id="server-abort-btn" class="btn btn--ghost" type="button">
+            ABORT CONNECTION
+          </button>
+        </div>
+      </header>
+
+      <section class="panel server-interface__panel">
+        <header class="panel__head">
+          <h1 id="server-interface-title">UNKNOWN SERVER</h1>
+          <span class="panel__tag">IDENTITY UNRESOLVED</span>
+        </header>
+        <div class="panel__body server-interface__body">
+          <p class="server-interface__alert">UNKNOWN SERVER DETECTED</p>
+          <p class="server-interface__intro">
+            You were not invited. The connection is being observed.
+          </p>
+          <div class="server-interface__terminal" role="log" aria-live="polite" aria-label="Unknown server terminal">
+            <p class="t-dim">&gt; SECURE CHANNEL ESTABLISHED // ENCRYPTION UNKNOWN</p>
+            <p class="t-white">&gt; REMOTE IDENTITY: [REDACTED]</p>
+            <p class="t-red">! TRACE STATUS: INCOMING</p>
+            <p class="t-ok">&lt; UNKNOWN_NODE_13: you came back.</p>
+            <p class="t-dim">&gt; SESSION 13 IS ALREADY OPEN.</p>
+          </div>
+        </div>
+      </section>
+    </main>
 
     <noscript>
       <p class="noscript">This experience requires JavaScript. The node stays asleep without it.</p>

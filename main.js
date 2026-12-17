@@ -484,9 +484,15 @@ const modalBar = $("#modal-bar");
 const modalStatus = $("#modal-status");
 const connectBtn = $("#connect-btn");
 const disconnectBtn = $("#disconnect-btn");
+const serverAbortBtn = $("#server-abort-btn");
 const modalClose = $("#modal-close");
 const statusText = $("#status-text");
 const statusDot = document.querySelector(".status-dot");
+const app = $("#app");
+const topbar = document.querySelector(".topbar");
+const footer = document.querySelector(".footer");
+const serverInterface = $("#server-interface");
+const warningText = $("#warning-banner span:last-child");
 
 let connecting = false;
 let connected = false;
@@ -506,9 +512,48 @@ function openModal() {
 function closeModal() {
   modal.hidden = true;
   document.body.style.overflow = "";
+  document.body.classList.remove("connection-impact");
   clearSequence();
   connecting = false;
-  connectBtn.focus();
+  modalStatus.classList.remove("modal__status--connecting");
+  if (!connected) connectBtn.focus();
+}
+
+function showServerInterface() {
+  connected = true;
+  connectBtn.hidden = true;
+  disconnectBtn.hidden = false;
+  if (statusText) statusText.textContent = "UNKNOWN_NODE_13 — LINK ACTIVE";
+  if (statusDot) {
+    statusDot.style.background = "var(--red-bright)";
+    statusDot.style.boxShadow = "0 0 10px var(--red-glow)";
+  }
+  if (warningText) warningText.textContent = "UNKNOWN SERVER DETECTED";
+  app.hidden = true;
+  topbar.hidden = true;
+  footer.hidden = true;
+  serverInterface.hidden = false;
+  window.location.hash = "unknown-server";
+  serverAbortBtn.focus();
+}
+
+function returnToArchive() {
+  serverInterface.hidden = true;
+  app.hidden = false;
+  topbar.hidden = false;
+  footer.hidden = false;
+  if (window.location.hash === "#unknown-server") {
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+  }
+}
+
+function triggerConnectionImpact() {
+  document.body.classList.remove("connection-impact");
+  void document.body.offsetWidth;
+  document.body.classList.add("connection-impact");
+  sequenceTimers.push(setTimeout(() => {
+    document.body.classList.remove("connection-impact");
+  }, 760));
 }
 
 /* Esc closes modal */
@@ -521,15 +566,15 @@ modal.addEventListener("click", (e) => {
 modalClose.addEventListener("click", closeModal);
 
 const STEPS = [
-  { delay: 300,  bar: 8,  status: "Locating UNKNOWN_NODE_13…",                 line: ["t-dim", "> initiating handshake protocol v0.13"] },
+  { delay: 300,  bar: 8,  status: "Locating UNKNOWN_SERVER…",                   line: ["t-dim", "> initiating handshake protocol v0.13"] },
   { delay: 900,  bar: 20, status: "Routing through 6 relays…",                  line: ["t-dim", "> relays: ICE-01 · VESNA-2 · ▓▓▓ · MOTHER-9 · OKO-4 · ▓▓▓"] },
-  { delay: 1600, bar: 34, status: "Negotiating encryption…",                     line: ["t-white", "> cipher exchange: LATTICE-256 (broken)"] },
-  { delay: 2200, bar: 46, status: "Node responds…",                              line: ["t-ok",   "< UNKNOWN_NODE_13: who is there?"] },
-  { delay: 2800, bar: 58, status: "Unexpected reply received.",                  line: ["t-red",  "! anomaly: node answered before query was sent"] },
-  { delay: 3400, bar: 70, status: "Verifying archive mirror…",                   line: ["t-dim",  "> mirror segment 7 checksum FAILED — retrying"] },
-  { delay: 4000, bar: 82, status: "Mirror integrity 61% — proceeding anyway.",   line: ["t-white", "> warning: 39% of archive unreadable"] },
-  { delay: 4700, bar: 92, status: "Final gate…",                                 line: ["t-ok",   "< UNKNOWN_NODE_13: you may look. do not touch."] },
-  { delay: 5400, bar: 100, status: "CONNECTION ESTABLISHED",                     line: ["t-red",  "! UNAUTHORIZED CONNECTION DETECTED — trace initiated"] },
+  { delay: 1600, bar: 34, status: "Negotiating encryption…",                    line: ["t-white", "> cipher exchange: LATTICE-256 (broken)"] },
+  { delay: 2200, bar: 46, status: "Receiving remote response…",                 line: ["t-ok", "< UNKNOWN_NODE_13: who is there?"] },
+  { delay: 2800, bar: 58, status: "Unexpected reply received.",                 line: ["t-red", "! anomaly: node answered before query was sent"] },
+  { delay: 3400, bar: 70, status: "Verifying archive mirror…",                  line: ["t-dim", "> mirror segment 7 checksum FAILED — retrying"] },
+  { delay: 4000, bar: 82, status: "Mirror integrity 61% — proceeding anyway.",  line: ["t-white", "> warning: 39% of archive unreadable"] },
+  { delay: 4700, bar: 92, status: "Final gate…",                                line: ["t-ok", "< UNKNOWN_NODE_13: you may look. do not touch."] },
+  { delay: 5400, bar: 100, status: "Handshake complete. Awaiting response.",    line: ["t-dim", "> handshake complete // remote identity unresolved"] },
 ];
 
 function appendLine(cls, text) {
@@ -545,7 +590,9 @@ connectBtn.addEventListener("click", () => {
   connecting = true;
   modalTerminal.textContent = "";
   modalBar.style.width = "0%";
-  appendLine("t-dim", "> opening channel to UNKNOWN_NODE_13 …");
+  modalStatus.textContent = "CONNECTING TO UNKNOWN SERVER";
+  modalStatus.classList.add("modal__status--connecting");
+  appendLine("t-dim", "> CONNECTING TO UNKNOWN SERVER");
   openModal();
 
   STEPS.forEach((step) => {
@@ -557,9 +604,21 @@ connectBtn.addEventListener("click", () => {
   });
 
   sequenceTimers.push(setTimeout(() => {
+    triggerConnectionImpact();
+    modalStatus.classList.remove("modal__status--connecting");
+    modalStatus.textContent = "SIGNAL INTEGRITY BREACH";
+    appendLine("t-red", "! redaction layer destabilized");
+  }, 6100));
+
+  sequenceTimers.push(setTimeout(() => {
+    modalStatus.textContent = "UNKNOWN SERVER DETECTED";
+    appendLine("t-red", "! UNKNOWN SERVER DETECTED — trace initiated");
+    if (warningText) warningText.textContent = "UNKNOWN SERVER DETECTED";
+  }, 6900));
+
+  sequenceTimers.push(setTimeout(() => {
     connected = true;
     connecting = false;
-    modalStatus.textContent = "CONNECTION ESTABLISHED — STAGE 2 OF THE ARCHIVE IS NOT YET OPEN";
     connectBtn.hidden = true;
     disconnectBtn.hidden = false;
     if (statusText) statusText.textContent = "UNKNOWN_NODE_13 — LINK ACTIVE";
@@ -569,11 +628,12 @@ connectBtn.addEventListener("click", () => {
     }
     pushLog("link established with UNKNOWN_NODE_13 // trace initiated", "log__line--red");
     pushLog("archive stage 2 locked — return later", "log__line--dim");
-    sequenceTimers.push(setTimeout(closeModal, 2600));
-  }, 6100));
+    closeModal();
+    showServerInterface();
+  }, 8200));
 });
 
-disconnectBtn.addEventListener("click", () => {
+function disconnectFromServer() {
   clearSequence();
   connected = false;
   connecting = false;
@@ -581,10 +641,30 @@ disconnectBtn.addEventListener("click", () => {
   connectBtn.hidden = false;
   modal.hidden = true;
   document.body.style.overflow = "";
+  document.body.classList.remove("connection-impact");
+  modalStatus.classList.remove("modal__status--connecting");
+  returnToArchive();
   if (statusText) statusText.textContent = "UNKNOWN_NODE_13 — SIGNAL PRESENT";
+  if (warningText) warningText.textContent = "UNAUTHORIZED CONNECTION DETECTED";
   if (statusDot) {
-    statusDot.style.background = "";
-    statusDot.style.boxShadow = "";
+    statusDot.style.background = "var(--ok)";
+    statusDot.style.boxShadow = "0 0 10px rgba(61, 220, 132, 0.6)";
   }
   pushLog("operator aborted link // node still listening", "log__line--red");
+  connectBtn.focus();
+}
+
+disconnectBtn.addEventListener("click", disconnectFromServer);
+serverAbortBtn.addEventListener("click", disconnectFromServer);
+
+window.addEventListener("hashchange", () => {
+  if (window.location.hash === "#unknown-server") {
+    showServerInterface();
+  } else if (connected && !serverInterface.hidden) {
+    returnToArchive();
+  }
 });
+
+if (window.location.hash === "#unknown-server") {
+  showServerInterface();
+}
