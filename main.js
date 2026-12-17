@@ -1,4 +1,5 @@
 import "./style.css";
+import { createStoryState, processServerCommand } from "./server-story.js";
 
 /* ============================================================
    DEAD NODE — homepage simulation
@@ -493,10 +494,17 @@ const topbar = document.querySelector(".topbar");
 const footer = document.querySelector(".footer");
 const serverInterface = $("#server-interface");
 const warningText = $("#warning-banner span:last-child");
+const serverTerminal = $(".server-interface__terminal");
+const serverTerminalForm = $("#server-terminal-form");
+const serverTerminalInput = $("#server-terminal-input");
+const serverStoryChoices = $("#server-story-choices");
+const serverCamera = $("#server-camera");
+const serverCameraFeed = $("#server-camera-feed");
 
 let connecting = false;
 let connected = false;
 let sequenceTimers = [];
+let serverStoryState = createStoryState();
 
 function clearSequence() {
   sequenceTimers.forEach(clearTimeout);
@@ -534,7 +542,7 @@ function showServerInterface() {
   footer.hidden = true;
   serverInterface.hidden = false;
   window.location.hash = "unknown-server";
-  serverAbortBtn.focus();
+  if (!window.matchMedia("(pointer: coarse)").matches) serverTerminalInput.focus();
 }
 
 function returnToArchive() {
@@ -588,6 +596,7 @@ function appendLine(cls, text) {
 
 connectBtn.addEventListener("click", () => {
   if (connecting || connected) return;
+  resetServerTerminal();
   connecting = true;
   modalTerminal.textContent = "";
   modalBar.style.width = "0%";
@@ -657,6 +666,95 @@ function disconnectFromServer() {
 
 disconnectBtn.addEventListener("click", disconnectFromServer);
 serverAbortBtn.addEventListener("click", disconnectFromServer);
+
+function appendServerTerminalLine(text, type = "dim") {
+  const entry = document.createElement("p");
+  entry.className = `server-interface__terminal-line t-${type}`;
+  entry.textContent = text;
+  serverTerminal.appendChild(entry);
+  while (serverTerminal.children.length > 90) {
+    serverTerminal.removeChild(serverTerminal.children[5]);
+  }
+  serverTerminal.scrollTop = serverTerminal.scrollHeight;
+}
+
+function renderServerChoices(actions) {
+  serverStoryChoices.replaceChildren();
+  serverStoryChoices.hidden = actions.length === 0;
+  actions.forEach((action) => {
+    const button = document.createElement("button");
+    button.className = "btn btn--ghost";
+    button.type = "button";
+    button.dataset.terminalCommand = action.command;
+    button.textContent = action.label;
+    serverStoryChoices.appendChild(button);
+  });
+}
+
+function renderCameraFeed(feed) {
+  if (!feed) return;
+  serverCamera.hidden = false;
+  serverCameraFeed.textContent = `${feed.title}\n\n${feed.lines.join("\n\n")}`;
+  serverCamera.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+function resetServerTerminal() {
+  serverStoryState = createStoryState();
+  while (serverTerminal.children.length > 5) {
+    serverTerminal.removeChild(serverTerminal.lastElementChild);
+  }
+  serverTerminal.scrollTop = serverTerminal.scrollHeight;
+  serverCamera.hidden = true;
+  serverCameraFeed.textContent = "";
+  renderServerChoices([]);
+}
+
+function runServerCommand(rawCommand) {
+  const command = String(rawCommand ?? "").trim();
+  if (!command) return;
+  appendServerTerminalLine(`NODE_57@UNKNOWN_SERVER:~$ ${command}`, "white");
+  const result = processServerCommand(serverStoryState, command);
+  serverStoryState = result.state;
+  result.lines.forEach(({ text, type }) => appendServerTerminalLine(text, type));
+  renderServerChoices(result.actions);
+  renderCameraFeed(result.camera);
+
+  if (result.camera === null && command.toUpperCase() === "CAMERA") {
+    serverCamera.hidden = true;
+  }
+
+  if (result.lines.some(({ type }) => type === "red")) {
+    serverTerminal.classList.remove("server-interface__terminal--glitch");
+    void serverTerminal.offsetWidth;
+    serverTerminal.classList.add("server-interface__terminal--glitch");
+    window.setTimeout(() => serverTerminal.classList.remove("server-interface__terminal--glitch"), 420);
+  }
+
+  if (result.exit) disconnectFromServer();
+}
+
+serverTerminalForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const command = serverTerminalInput.value;
+  serverTerminalInput.value = "";
+  runServerCommand(command);
+  if (!serverInterface.hidden) serverTerminalInput.focus();
+});
+
+serverInterface.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-terminal-command]");
+  if (!button || !serverInterface.contains(button)) return;
+  runServerCommand(button.dataset.terminalCommand);
+  if (!serverInterface.hidden) serverTerminalInput.focus();
+});
+
+window.setInterval(() => {
+  if (serverInterface.hidden || document.hidden) return;
+  serverTerminal.classList.remove("server-interface__terminal--glitch");
+  void serverTerminal.offsetWidth;
+  serverTerminal.classList.add("server-interface__terminal--glitch");
+  window.setTimeout(() => serverTerminal.classList.remove("server-interface__terminal--glitch"), 280);
+}, 18_000);
 
 window.addEventListener("hashchange", () => {
   if (window.location.hash === "#unknown-server") {

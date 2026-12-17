@@ -351,6 +351,31 @@
             <p class="t-ok">&lt; UNKNOWN_NODE_57: you came back.</p>
             <p class="t-dim">&gt; SESSION 57 IS ALREADY OPEN.</p>
           </div>
+          <div class="server-interface__quick-commands" role="group" aria-label="Quick terminal commands">
+            <button class="btn btn--ghost" type="button" data-terminal-command="HELP">HELP</button>
+            <button class="btn btn--ghost" type="button" data-terminal-command="FILES">FILES</button>
+            <button class="btn btn--ghost" type="button" data-terminal-command="STATUS">STATUS</button>
+            <button class="btn btn--ghost" type="button" data-terminal-command="CAMERA">CAMERA</button>
+            <button class="btn btn--ghost" type="button" data-terminal-command="TRACE">TRACE</button>
+          </div>
+          <div id="server-story-choices" class="server-interface__choices" role="group" aria-label="Story choices" hidden></div>
+          <section id="server-camera" class="server-interface__camera" aria-label="Simulated CCTV recording" hidden>
+            <div class="server-interface__camera-screen" aria-live="polite">
+              <p class="server-interface__camera-label">SIMULATED CCTV // FEED BUFFER</p>
+              <pre id="server-camera-feed"></pre>
+            </div>
+            <div class="server-interface__camera-controls" role="group" aria-label="Select a simulated camera recording">
+              <button class="btn btn--ghost" type="button" data-terminal-command="CAMERA 01">CAM 01</button>
+              <button class="btn btn--ghost" type="button" data-terminal-command="CAMERA 02">CAM 02</button>
+              <button class="btn btn--ghost" type="button" data-terminal-command="CAMERA 03">CAM 03</button>
+            </div>
+          </section>
+          <form id="server-terminal-form" class="server-interface__command-form" autocomplete="off">
+            <label class="server-interface__prompt" for="server-terminal-input" aria-label="Terminal command">NODE_57<span aria-hidden="true">@</span>UNKNOWN_SERVER:~$ <span class="server-interface__cursor" aria-hidden="true">█</span></label>
+            <input id="server-terminal-input" class="server-interface__command-input" type="text" name="command" placeholder="TYPE HELP TO BEGIN" aria-label="Type a terminal command" spellcheck="false" autocapitalize="characters" enterkeyhint="send">
+            <button class="btn btn--primary" type="submit">EXECUTE</button>
+          </form>
+          <p class="server-interface__hint">SIMULATED ARCHIVE ONLY // NO DEVICE, CAMERA, OR FILE ACCESS</p>
         </div>
       </section>
     </main>
