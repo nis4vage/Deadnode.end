@@ -877,7 +877,9 @@ function runOpeningIntro() {
   if (!introScare || !introGate) return;
   if (window.location.hash === "#unknown-server") return;
 
-  const forceIntro = new URLSearchParams(window.location.search).get("intro") === "1";
+  const introParam = new URLSearchParams(window.location.search).get("intro");
+  if (introParam === "0") return;
+  const forceIntro = introParam === "1";
   let alreadySeen = false;
   try {
     alreadySeen = sessionStorage.getItem(INTRO_STORAGE_KEY) === "1";
