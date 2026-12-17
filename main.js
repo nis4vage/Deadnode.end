@@ -1,0 +1,590 @@
+import "./style.css";
+
+/* ============================================================
+   DEAD NODE — homepage simulation
+   Everything here is fictional. No real network activity.
+   ============================================================ */
+
+const $ = (sel) => document.querySelector(sel);
+
+/* ---------------- Clock ---------------- */
+const clockEl = $("#clock");
+function tickClock() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  clockEl.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+tickClock();
+setInterval(tickClock, 1000);
+
+/* ---------------- Session id (random, fictional) ---------------- */
+function randomHex(len) {
+  const chars = "0123456789ABCDEF";
+  let out = "";
+  for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * 16)];
+  return out;
+}
+$("#session-id").textContent = `SESSION ${randomHex(4)}-${randomHex(4)}-${randomHex(4)}`;
+$("#first-seen").textContent = `2026-11-${String(1 + Math.floor(Math.random() * 30)).padStart(2, "0")} // [REDACTED]`;
+
+/* ---------------- Ping + uptime readouts ---------------- */
+const pingEl = $("#ping");
+let ping = 137;
+function updatePing() {
+  ping = Math.max(96, Math.min(240, ping + Math.round((Math.random() - 0.5) * 22)));
+  pingEl.textContent = String(ping);
+}
+updatePing();
+setInterval(updatePing, 2600);
+
+const uptimeEl = $("#uptime");
+const bootTime = Date.now() - Math.floor(1_000 * 60 * 60 * (17 + Math.random() * 40));
+function updateUptime() {
+  const s = Math.floor((Date.now() - bootTime) / 1000) + Math.floor(Math.random() * 3);
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  uptimeEl.textContent = `${d}d ${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m`;
+}
+updateUptime();
+setInterval(updateUptime, 30_000);
+
+/* ---------------- Intercept log ---------------- */
+const logEl = $("#log");
+const LOG_POOL = [
+  { text: "packet capture resumed on relay 0x{HEX4}", cls: "" },
+  { text: "UNKNOWN_NODE_13 → heartbeat received ({N} bytes)", cls: "" },
+  { text: "handshake attempt from unlisted origin // dropped", cls: "log__line--red" },
+  { text: "checksum mismatch in mirror segment 7", cls: "log__line--red" },
+  { text: "recalibrating passive sniffer array…", cls: "log__line--dim" },
+  { text: "traffic pattern anomaly: node 13 unresponsive to ARP", cls: "log__line--red" },
+  { text: "archive mirror sync {N}% complete", cls: "" },
+  { text: "rotating intercept keys… done", cls: "log__line--dim" },
+  { text: "audio channel 3 carries no carrier signal", cls: "log__line--dim" },
+  { text: "UNKNOWN_NODE_13 broadcast received — payload unreadable", cls: "log__line--red" },
+  { text: "operator presence detected on monitoring channel", cls: "log__line--red" },
+  { text: "cooling anomaly in rack C // within tolerance", cls: "" },
+  { text: "signal strength fluctuation {N} dB logged", cls: "" },
+];
+
+function pushLog(text, cls = "") {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const line = document.createElement("p");
+  line.className = `log__line ${cls}`.trim();
+  const time = document.createElement("span");
+  time.className = "log__time";
+  time.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  line.appendChild(time);
+  line.appendChild(document.createTextNode(text));
+  logEl.appendChild(line);
+  while (logEl.children.length > 40) logEl.removeChild(logEl.firstChild);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function pushRandomLog() {
+  const entry = LOG_POOL[Math.floor(Math.random() * LOG_POOL.length)];
+  const text = entry.text
+    .replace("{HEX4}", randomHex(4))
+    .replace("{HEX4}", randomHex(4))
+    .replaceAll("{N}", String(20 + Math.floor(Math.random() * 900)));
+  pushLog(text, entry.cls);
+}
+pushLog("monitoring channel open // passive mode", "log__line--dim");
+pushRandomLog();
+pushRandomLog();
+setInterval(pushRandomLog, 4200);
+
+/* ---------------- Network visualization (canvas) ---------------- */
+const canvas = $("#net-canvas");
+const ctx = canvas.getContext("2d");
+let width = 0;
+let height = 0;
+let dpr = 1;
+
+function resizeCanvas() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const rect = canvas.getBoundingClientRect();
+  width = rect.width;
+  height = rect.height;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+/* Nodes: center hub = UNKNOWN_NODE_13, satellites drift around it.
+   All node data is fictional simulation only. */
+const SATELLITE_COUNT = 14;
+const NODE_NAMES = [
+  "MOTHER-9", "OKO-4", "VESNA-2", "ICE-01", "LANTERN-7", "HUSK-3",
+  "WIDOW-2", "CAIRN-5", "MOTH-8", "STATIC-6", "VESSEL-1", "RELAY-12",
+  "EMBER-4", "ASH-9",
+];
+const NODE_STATUSES = [
+  ["ONLINE", "node-panel__status--ok"],
+  ["LISTENING", "node-panel__status--ok"],
+  ["DORMANT", "node-panel__status--warn"],
+  ["DEGRADED", "node-panel__status--warn"],
+  ["UNREACHABLE", "node-panel__status--bad"],
+];
+const ACTIVITY_POOL = [
+  "heartbeat {N}s ago",
+  "last packet {N}m ago",
+  "key rotation {N}m ago",
+  "silence for {N}h",
+  "carrier dropped {N}s ago",
+  "sync ended {N}m ago",
+];
+
+const satellites = Array.from({ length: SATELLITE_COUNT }, (_, i) => {
+  const angle = (i / SATELLITE_COUNT) * Math.PI * 2 + Math.random() * 0.6;
+  const [status, statusCls] = NODE_STATUSES[Math.floor(Math.random() * NODE_STATUSES.length)];
+  return {
+    angle,
+    baseR: 0.22 + Math.random() * 0.2, // fraction of min(width, height)
+    speed: 0.00018 + Math.random() * 0.0004,
+    r: 2 + Math.random() * 1.6,
+    drift: Math.random() * Math.PI * 2,
+    meta: {
+      name: NODE_NAMES[i % NODE_NAMES.length],
+      ip: `10.13.${i + 1}.${10 + Math.floor(Math.random() * 240)}`,
+      status,
+      statusCls,
+      activity: ACTIVITY_POOL[Math.floor(Math.random() * ACTIVITY_POOL.length)]
+        .replace("{N}", String(3 + Math.floor(Math.random() * 59)) ),
+    },
+  };
+});
+
+/* Packets travel hub <-> satellite; a few are "corrupted" (red) */
+const packets = [];
+function spawnPacket() {
+  const sat = Math.floor(Math.random() * SATELLITE_COUNT);
+  packets.push({
+    sat,
+    t: 0,
+    speed: 0.006 + Math.random() * 0.008,
+    dir: Math.random() < 0.5 ? 1 : -1,
+    bad: Math.random() < 0.18,
+  });
+}
+
+let hubPulse = 0;
+let glitchUntil = 0;
+
+/* latest on-screen positions for hit testing (updated every frame) */
+let lastPositions = [];
+let hubPos = null;
+let hoverKey = null;   // "hub" | number | null
+let selectedKey = null;
+
+const HUB_HIT = 26;
+const NODE_HIT = 24; /* generous radius for touch */
+
+function drawNetwork(ts) {
+  ctx.clearRect(0, 0, width, height);
+  const cx = width / 2;
+  const cy = height / 2;
+  const unit = Math.min(width, height);
+
+  /* subtle background grid */
+  ctx.strokeStyle = "rgba(255,255,255,0.03)";
+  ctx.lineWidth = 1;
+  const gridStep = 44;
+  ctx.beginPath();
+  for (let x = (cx % gridStep); x < width; x += gridStep) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+  }
+  for (let y = (cy % gridStep); y < height; y += gridStep) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+  }
+  ctx.stroke();
+
+  /* satellite positions */
+  const positions = satellites.map((s) => {
+    const r = s.baseR * unit + Math.sin(ts * 0.0004 + s.drift) * 8;
+    return {
+      x: cx + Math.cos(s.angle + ts * s.speed) * r,
+      y: cy + Math.sin(s.angle + ts * s.speed) * r * 0.78,
+    };
+  });
+  lastPositions = positions;
+  hubPos = { x: cx, y: cy };
+
+  /* links */
+  for (let i = 0; i < positions.length; i++) {
+    const p = positions[i];
+    const toHub = Math.hypot(p.x - cx, p.y - cy) / unit;
+    const alpha = 0.05 + Math.max(0, 0.14 - toHub * 0.1);
+    ctx.strokeStyle = `rgba(224,27,47,${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(cx, cy);
+    ctx.stroke();
+    /* faint ring pass-through between neighbors */
+    const next = positions[(i + 1) % positions.length];
+    ctx.strokeStyle = "rgba(255,255,255,0.028)";
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(next.x, next.y);
+    ctx.stroke();
+  }
+
+  /* satellites */
+  for (let i = 0; i < positions.length; i++) {
+    const p = positions[i];
+    const selected = selectedKey === i;
+    const hovered = hoverKey === i;
+    ctx.fillStyle = selected
+      ? "rgba(255,46,67,0.95)"
+      : hovered
+        ? "rgba(232,230,227,0.9)"
+        : "rgba(232,230,227,0.55)";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, selected ? 3.4 : hovered ? 3 : 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    /* hover / selection ring (also the tap feedback on touch) */
+    if (hovered || selected) {
+      const ringR = 8 + (selected ? Math.sin(ts * 0.008) * 1.5 + 2 : 0);
+      ctx.strokeStyle = selected
+        ? "rgba(255,46,67,0.9)"
+        : "rgba(255,46,67,0.55)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255,46,67,0.18)";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, ringR + 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+  }
+
+  /* hub glow */
+  hubPulse += 0.03;
+  const pulse = 1 + Math.sin(hubPulse) * 0.18;
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 26 * pulse);
+  glow.addColorStop(0, "rgba(224,27,47,0.55)");
+  glow.addColorStop(0.5, "rgba(224,27,47,0.14)");
+  glow.addColorStop(1, "rgba(224,27,47,0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 26 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#ff2e43";
+  ctx.beginPath();
+  ctx.arc(cx, cy, 4.5 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  /* hub hover / selection ring */
+  if (hoverKey === "hub" || selectedKey === "hub") {
+    ctx.strokeStyle = "rgba(255,46,67,0.9)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 11 + Math.sin(ts * 0.008) * 1.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,46,67,0.18)";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+
+  /* hub label */
+  ctx.font = "10px 'Share Tech Mono', monospace";
+  ctx.fillStyle = "rgba(255,46,67,0.85)";
+  ctx.textAlign = "center";
+  ctx.fillText("UNKNOWN_NODE_13", cx, cy + 24);
+
+  /* packets */
+  if (Math.random() < 0.14 && packets.length < 26) spawnPacket();
+  for (let i = packets.length - 1; i >= 0; i--) {
+    const pk = packets[i];
+    pk.t += pk.speed;
+    if (pk.t >= 1) {
+      packets.splice(i, 1);
+      continue;
+    }
+    const p = positions[pk.sat];
+    const x = pk.dir === 1 ? cx + (p.x - cx) * pk.t : p.x + (cx - p.x) * pk.t;
+    const y = pk.dir === 1 ? cy + (p.y - cy) * pk.t : p.y + (cy - p.y) * pk.t;
+    ctx.fillStyle = pk.bad ? "rgba(255,46,67,0.95)" : "rgba(120,220,255,0.8)";
+    ctx.beginPath();
+    ctx.arc(x, y, pk.bad ? 2 : 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /* occasional whole-canvas glitch slice */
+  if (ts < glitchUntil) {
+    const sliceY = Math.random() * height;
+    const sliceH = 6 + Math.random() * 22;
+    const offset = (Math.random() - 0.5) * 30;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, sliceY, width, sliceH);
+    ctx.clip();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = "rgba(255,46,67,0.05)";
+    ctx.fillRect(0, sliceY, width, sliceH);
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = 0.06;
+    ctx.drawImage(canvas, offset, 0, width * dpr, height * dpr, 0, 0, width, height);
+    ctx.restore();
+  } else if (Math.random() < 0.002) {
+    glitchUntil = ts + 90 + Math.random() * 130;
+  }
+
+  requestAnimationFrame(drawNetwork);
+}
+requestAnimationFrame(drawNetwork);
+
+/* ---------------- Node interaction (mouse + touch) ---------------- */
+const HUB_META = {
+  name: "UNKNOWN_NODE_13",
+  ip: "0.13.∞.13",
+  status: "IDENTITY UNKNOWN",
+  statusCls: "node-panel__status--bad",
+  activity: "answering queries before they are sent",
+};
+const HUB_HIDDEN_TX = [
+  "…the operator before you never disconnected. he is still logged in. look at session 13 and count the chairs.",
+  "we kept the port open because closing it meant admitting what came through it. keep it open. keep looking.",
+  "you pinged us twice. we replied four times. work out which two of you we are.",
+  "the archive is not empty. it is full of people who selected this node.",
+];
+const SAT_HIDDEN_TX = [
+  "fragment recovered: '…not a backup. a rehearsal…'",
+  "fragment recovered: '…they mapped the dark and the dark mapped back…'",
+  "fragment recovered: '…packet 13 contains packet 13 contains…'",
+  "fragment recovered: '…the checksum is a heartbeat…'",
+];
+
+const nodePanel = $("#node-panel");
+const nodePanelTitle = $("#node-panel-title");
+const nodePanelName = $("#node-panel-name");
+const nodePanelIp = $("#node-panel-ip");
+const nodePanelStatus = $("#node-panel-status");
+const nodePanelActivity = $("#node-panel-activity");
+const nodePanelWarning = $("#node-panel-warning");
+const nodePanelHidden = $("#node-panel-hidden");
+const nodePanelHiddenText = $("#node-panel-hidden-text");
+const nodePanelClose = $("#node-panel-close");
+
+function metaFor(key) {
+  if (key === "hub") return HUB_META;
+  if (typeof key === "number" && satellites[key]) return satellites[key].meta;
+  return null;
+}
+
+function showNodePanel(key) {
+  const meta = metaFor(key);
+  if (!meta) return;
+  selectedKey = key;
+  nodePanelTitle.textContent = meta.name;
+  nodePanelName.textContent = meta.name;
+  nodePanelIp.textContent = meta.ip;
+  nodePanelStatus.textContent = meta.status;
+  nodePanelStatus.className = `node-panel__status ${meta.statusCls || ""}`.trim();
+  nodePanelActivity.textContent = meta.activity;
+  nodePanelWarning.hidden = key !== "hub";
+  const isHub = key === "hub";
+  nodePanelHidden.hidden = false;
+  nodePanelHiddenText.textContent = (isHub ? HUB_HIDDEN_TX : SAT_HIDDEN_TX)[
+    Math.floor(Math.random() * (isHub ? HUB_HIDDEN_TX : SAT_HIDDEN_TX).length)
+  ];
+  nodePanel.hidden = false;
+  pushLog(
+    isHub
+      ? "operator inspecting UNKNOWN_NODE_13 // identity unresolved"
+      : `operator inspecting ${meta.name} // ${meta.ip}`,
+    isHub ? "log__line--red" : ""
+  );
+}
+
+function hideNodePanel() {
+  selectedKey = null;
+  nodePanel.hidden = true;
+}
+
+nodePanelClose.addEventListener("click", () => {
+  hideNodePanel();
+  canvas.focus?.();
+});
+
+/* hit testing against latest drawn positions */
+function nodeAt(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const x = clientX - rect.left;
+  const y = clientY - rect.top;
+  if (hubPos && Math.hypot(x - hubPos.x, y - hubPos.y) <= HUB_HIT) return "hub";
+  let best = null;
+  let bestD = Infinity;
+  for (let i = 0; i < lastPositions.length; i++) {
+    const p = lastPositions[i];
+    const d = Math.hypot(x - p.x, y - p.y);
+    if (d <= NODE_HIT && d < bestD) {
+      best = i;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/* Pointer events cover mouse, touch, and pen with one handler */
+canvas.addEventListener("pointerdown", (e) => {
+  const key = nodeAt(e.clientX, e.clientY);
+  if (key === null) return;
+  e.preventDefault();
+  showNodePanel(key);
+});
+
+/* hover feedback with mouse only (no hover on touch) */
+canvas.addEventListener("pointermove", (e) => {
+  if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+  const key = nodeAt(e.clientX, e.clientY);
+  hoverKey = key;
+  canvas.classList.toggle("node-hover", key !== null);
+});
+
+canvas.addEventListener("pointerleave", () => {
+  hoverKey = null;
+  canvas.classList.remove("node-hover");
+});
+
+/* keyboard access: tab to canvas, arrows to move between nodes, enter opens */
+canvas.setAttribute("tabindex", "0");
+canvas.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    showNodePanel(hoverKey ?? 0);
+  } else if (e.key === "Escape") {
+    hideNodePanel();
+  } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    e.preventDefault();
+    const dir = e.key === "ArrowRight" ? 1 : -1;
+    const current = typeof selectedKey === "number" ? selectedKey : -dir;
+    const next = (current + dir + SATELLITE_COUNT) % SATELLITE_COUNT;
+    hoverKey = next;
+    showNodePanel(next);
+  }
+});
+
+/* ---------------- Connect modal / fictional handshake ---------------- */
+const modal = $("#modal");
+const modalTerminal = $("#modal-terminal");
+const modalBar = $("#modal-bar");
+const modalStatus = $("#modal-status");
+const connectBtn = $("#connect-btn");
+const disconnectBtn = $("#disconnect-btn");
+const modalClose = $("#modal-close");
+const statusText = $("#status-text");
+const statusDot = document.querySelector(".status-dot");
+
+let connecting = false;
+let connected = false;
+let sequenceTimers = [];
+
+function clearSequence() {
+  sequenceTimers.forEach(clearTimeout);
+  sequenceTimers = [];
+}
+
+function openModal() {
+  modal.hidden = false;
+  document.body.style.overflow = "hidden";
+  modalClose.focus();
+}
+
+function closeModal() {
+  modal.hidden = true;
+  document.body.style.overflow = "";
+  clearSequence();
+  connecting = false;
+  connectBtn.focus();
+}
+
+/* Esc closes modal */
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !modal.hidden) closeModal();
+});
+modal.addEventListener("click", (e) => {
+  if (e.target === modal) closeModal();
+});
+modalClose.addEventListener("click", closeModal);
+
+const STEPS = [
+  { delay: 300,  bar: 8,  status: "Locating UNKNOWN_NODE_13…",                 line: ["t-dim", "> initiating handshake protocol v0.13"] },
+  { delay: 900,  bar: 20, status: "Routing through 6 relays…",                  line: ["t-dim", "> relays: ICE-01 · VESNA-2 · ▓▓▓ · MOTHER-9 · OKO-4 · ▓▓▓"] },
+  { delay: 1600, bar: 34, status: "Negotiating encryption…",                     line: ["t-white", "> cipher exchange: LATTICE-256 (broken)"] },
+  { delay: 2200, bar: 46, status: "Node responds…",                              line: ["t-ok",   "< UNKNOWN_NODE_13: who is there?"] },
+  { delay: 2800, bar: 58, status: "Unexpected reply received.",                  line: ["t-red",  "! anomaly: node answered before query was sent"] },
+  { delay: 3400, bar: 70, status: "Verifying archive mirror…",                   line: ["t-dim",  "> mirror segment 7 checksum FAILED — retrying"] },
+  { delay: 4000, bar: 82, status: "Mirror integrity 61% — proceeding anyway.",   line: ["t-white", "> warning: 39% of archive unreadable"] },
+  { delay: 4700, bar: 92, status: "Final gate…",                                 line: ["t-ok",   "< UNKNOWN_NODE_13: you may look. do not touch."] },
+  { delay: 5400, bar: 100, status: "CONNECTION ESTABLISHED",                     line: ["t-red",  "! UNAUTHORIZED CONNECTION DETECTED — trace initiated"] },
+];
+
+function appendLine(cls, text) {
+  const span = document.createElement("span");
+  span.className = cls;
+  span.textContent = text + "\n";
+  modalTerminal.appendChild(span);
+  modalTerminal.scrollTop = modalTerminal.scrollHeight;
+}
+
+connectBtn.addEventListener("click", () => {
+  if (connecting || connected) return;
+  connecting = true;
+  modalTerminal.textContent = "";
+  modalBar.style.width = "0%";
+  appendLine("t-dim", "> opening channel to UNKNOWN_NODE_13 …");
+  openModal();
+
+  STEPS.forEach((step) => {
+    sequenceTimers.push(setTimeout(() => {
+      appendLine(step.line[0], step.line[1]);
+      modalBar.style.width = step.bar + "%";
+      modalStatus.textContent = step.status;
+    }, step.delay));
+  });
+
+  sequenceTimers.push(setTimeout(() => {
+    connected = true;
+    connecting = false;
+    modalStatus.textContent = "CONNECTION ESTABLISHED — STAGE 2 OF THE ARCHIVE IS NOT YET OPEN";
+    connectBtn.hidden = true;
+    disconnectBtn.hidden = false;
+    if (statusText) statusText.textContent = "UNKNOWN_NODE_13 — LINK ACTIVE";
+    if (statusDot) {
+      statusDot.style.background = "var(--red-bright)";
+      statusDot.style.boxShadow = "0 0 10px var(--red-glow)";
+    }
+    pushLog("link established with UNKNOWN_NODE_13 // trace initiated", "log__line--red");
+    pushLog("archive stage 2 locked — return later", "log__line--dim");
+    sequenceTimers.push(setTimeout(closeModal, 2600));
+  }, 6100));
+});
+
+disconnectBtn.addEventListener("click", () => {
+  clearSequence();
+  connected = false;
+  connecting = false;
+  disconnectBtn.hidden = true;
+  connectBtn.hidden = false;
+  modal.hidden = true;
+  document.body.style.overflow = "";
+  if (statusText) statusText.textContent = "UNKNOWN_NODE_13 — SIGNAL PRESENT";
+  if (statusDot) {
+    statusDot.style.background = "";
+    statusDot.style.boxShadow = "";
+  }
+  pushLog("operator aborted link // node still listening", "log__line--red");
+});
