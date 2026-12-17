@@ -53,15 +53,15 @@ setInterval(updateUptime, 30_000);
 const logEl = $("#log");
 const LOG_POOL = [
   { text: "packet capture resumed on relay 0x{HEX4}", cls: "" },
-  { text: "UNKNOWN_NODE_13 → heartbeat received ({N} bytes)", cls: "" },
+  { text: "UNKNOWN_NODE_57 → heartbeat received ({N} bytes)", cls: "" },
   { text: "handshake attempt from unlisted origin // dropped", cls: "log__line--red" },
   { text: "checksum mismatch in mirror segment 7", cls: "log__line--red" },
   { text: "recalibrating passive sniffer array…", cls: "log__line--dim" },
-  { text: "traffic pattern anomaly: node 13 unresponsive to ARP", cls: "log__line--red" },
+  { text: "traffic pattern anomaly: node 57 unresponsive to ARP", cls: "log__line--red" },
   { text: "archive mirror sync {N}% complete", cls: "" },
   { text: "rotating intercept keys… done", cls: "log__line--dim" },
   { text: "audio channel 3 carries no carrier signal", cls: "log__line--dim" },
-  { text: "UNKNOWN_NODE_13 broadcast received — payload unreadable", cls: "log__line--red" },
+  { text: "UNKNOWN_NODE_57 broadcast received — payload unreadable", cls: "log__line--red" },
   { text: "operator presence detected on monitoring channel", cls: "log__line--red" },
   { text: "cooling anomaly in rack C // within tolerance", cls: "" },
   { text: "signal strength fluctuation {N} dB logged", cls: "" },
@@ -114,7 +114,7 @@ function resizeCanvas() {
 resizeCanvas();
 window.addEventListener("resize", resizeCanvas);
 
-/* Nodes: center hub = UNKNOWN_NODE_13, satellites drift around it.
+/* Nodes: center hub = UNKNOWN_NODE_57, satellites drift around it.
    All node data is fictional simulation only. */
 const SATELLITE_COUNT = 14;
 const NODE_NAMES = [
@@ -149,7 +149,7 @@ const satellites = Array.from({ length: SATELLITE_COUNT }, (_, i) => {
     drift: Math.random() * Math.PI * 2,
     meta: {
       name: NODE_NAMES[i % NODE_NAMES.length],
-      ip: `10.13.${i + 1}.${10 + Math.floor(Math.random() * 240)}`,
+      ip: `10.57.${i + 1}.${10 + Math.floor(Math.random() * 240)}`,
       status,
       statusCls,
       activity: ACTIVITY_POOL[Math.floor(Math.random() * ACTIVITY_POOL.length)]
@@ -301,7 +301,7 @@ function drawNetwork(ts) {
   ctx.font = "10px 'Share Tech Mono', monospace";
   ctx.fillStyle = "rgba(255,46,67,0.85)";
   ctx.textAlign = "center";
-  ctx.fillText("UNKNOWN_NODE_13", cx, cy + 24);
+  ctx.fillText("UNKNOWN_NODE_57", cx, cy + 24);
 
   /* packets */
   if (Math.random() < 0.14 && packets.length < 26) spawnPacket();
@@ -348,14 +348,14 @@ requestAnimationFrame(drawNetwork);
 
 /* ---------------- Node interaction (mouse + touch) ---------------- */
 const HUB_META = {
-  name: "UNKNOWN_NODE_13",
-  ip: "0.13.∞.13",
+  name: "UNKNOWN_NODE_57",
+  ip: "0.57.∞.57",
   status: "IDENTITY UNKNOWN",
   statusCls: "node-panel__status--bad",
   activity: "answering queries before they are sent",
 };
 const HUB_HIDDEN_TX = [
-  "…the operator before you never disconnected. he is still logged in. look at session 13 and count the chairs.",
+  "…the operator before you never disconnected. he is still logged in. look at session 57 and count the chairs.",
   "we kept the port open because closing it meant admitting what came through it. keep it open. keep looking.",
   "you pinged us twice. we replied four times. work out which two of you we are.",
   "the archive is not empty. it is full of people who selected this node.",
@@ -363,7 +363,7 @@ const HUB_HIDDEN_TX = [
 const SAT_HIDDEN_TX = [
   "fragment recovered: '…not a backup. a rehearsal…'",
   "fragment recovered: '…they mapped the dark and the dark mapped back…'",
-  "fragment recovered: '…packet 13 contains packet 13 contains…'",
+  "fragment recovered: '…packet 57 contains packet 57 contains…'",
   "fragment recovered: '…the checksum is a heartbeat…'",
 ];
 
@@ -403,7 +403,7 @@ function showNodePanel(key) {
   nodePanel.hidden = false;
   pushLog(
     isHub
-      ? "operator inspecting UNKNOWN_NODE_13 // identity unresolved"
+      ? "operator inspecting UNKNOWN_NODE_57 // identity unresolved"
       : `operator inspecting ${meta.name} // ${meta.ip}`,
     isHub ? "log__line--red" : ""
   );
@@ -523,7 +523,7 @@ function showServerInterface() {
   connected = true;
   connectBtn.hidden = true;
   disconnectBtn.hidden = false;
-  if (statusText) statusText.textContent = "UNKNOWN_NODE_13 — LINK ACTIVE";
+  if (statusText) statusText.textContent = "UNKNOWN_NODE_57 — LINK ACTIVE";
   if (statusDot) {
     statusDot.style.background = "var(--red-bright)";
     statusDot.style.boxShadow = "0 0 10px var(--red-glow)";
@@ -566,14 +566,14 @@ modal.addEventListener("click", (e) => {
 modalClose.addEventListener("click", closeModal);
 
 const STEPS = [
-  { delay: 300,  bar: 8,  status: "Locating UNKNOWN_SERVER…",                   line: ["t-dim", "> initiating handshake protocol v0.13"] },
+  { delay: 300,  bar: 8,  status: "Locating UNKNOWN_SERVER…",                   line: ["t-dim", "> initiating handshake protocol v0.57"] },
   { delay: 900,  bar: 20, status: "Routing through 6 relays…",                  line: ["t-dim", "> relays: ICE-01 · VESNA-2 · ▓▓▓ · MOTHER-9 · OKO-4 · ▓▓▓"] },
   { delay: 1600, bar: 34, status: "Negotiating encryption…",                    line: ["t-white", "> cipher exchange: LATTICE-256 (broken)"] },
-  { delay: 2200, bar: 46, status: "Receiving remote response…",                 line: ["t-ok", "< UNKNOWN_NODE_13: who is there?"] },
+  { delay: 2200, bar: 46, status: "Receiving remote response…",                 line: ["t-ok", "< UNKNOWN_NODE_57: who is there?"] },
   { delay: 2800, bar: 58, status: "Unexpected reply received.",                 line: ["t-red", "! anomaly: node answered before query was sent"] },
   { delay: 3400, bar: 70, status: "Verifying archive mirror…",                  line: ["t-dim", "> mirror segment 7 checksum FAILED — retrying"] },
   { delay: 4000, bar: 82, status: "Mirror integrity 61% — proceeding anyway.",  line: ["t-white", "> warning: 39% of archive unreadable"] },
-  { delay: 4700, bar: 92, status: "Final gate…",                                line: ["t-ok", "< UNKNOWN_NODE_13: you may look. do not touch."] },
+  { delay: 4700, bar: 92, status: "Final gate…",                                line: ["t-ok", "< UNKNOWN_NODE_57: you may look. do not touch."] },
   { delay: 5400, bar: 100, status: "Handshake complete. Awaiting response.",    line: ["t-dim", "> handshake complete // remote identity unresolved"] },
 ];
 
@@ -621,12 +621,12 @@ connectBtn.addEventListener("click", () => {
     connecting = false;
     connectBtn.hidden = true;
     disconnectBtn.hidden = false;
-    if (statusText) statusText.textContent = "UNKNOWN_NODE_13 — LINK ACTIVE";
+    if (statusText) statusText.textContent = "UNKNOWN_NODE_57 — LINK ACTIVE";
     if (statusDot) {
       statusDot.style.background = "var(--red-bright)";
       statusDot.style.boxShadow = "0 0 10px var(--red-glow)";
     }
-    pushLog("link established with UNKNOWN_NODE_13 // trace initiated", "log__line--red");
+    pushLog("link established with UNKNOWN_NODE_57 // trace initiated", "log__line--red");
     pushLog("archive stage 2 locked — return later", "log__line--dim");
     closeModal();
     showServerInterface();
@@ -644,7 +644,7 @@ function disconnectFromServer() {
   document.body.classList.remove("connection-impact");
   modalStatus.classList.remove("modal__status--connecting");
   returnToArchive();
-  if (statusText) statusText.textContent = "UNKNOWN_NODE_13 — SIGNAL PRESENT";
+  if (statusText) statusText.textContent = "UNKNOWN_NODE_57 — SIGNAL PRESENT";
   if (warningText) warningText.textContent = "UNAUTHORIZED CONNECTION DETECTED";
   if (statusDot) {
     statusDot.style.background = "var(--ok)";

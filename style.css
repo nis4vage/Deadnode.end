@@ -369,20 +369,20 @@ main {
   margin: 0;
   font-family: "Nosifer", var(--font-display);
   font-weight: 400;
-  font-size: clamp(2.1rem, 9.5vw, 7.4rem);
+  font-size: clamp(2.6rem, 10vw, 7.8rem);
   line-height: 1.2;
   letter-spacing: 0.025em;
   color: #610914;
   animation: title-flicker 10s steps(3) infinite;
-  filter: drop-shadow(0 3px 8px rgba(35, 0, 5, 0.9));
+  filter: drop-shadow(0 3px 10px rgba(35, 0, 5, 0.92));
 }
 
 .hero__title-text {
   position: relative;
   display: inline-block;
-  color: #58040c;
+  color: #640714;
   background-image:
-    linear-gradient(180deg, #871221 0%, #600814 38%, #37030a 100%),
+    linear-gradient(180deg, #a11426 0%, #6d0916 42%, #3a030a 100%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.3'/%3E%3C/svg%3E");
   background-size: 100% 100%, 46px 46px;
   background-blend-mode: multiply;
@@ -1221,7 +1221,12 @@ body.connection-impact .footer {
   body.connection-impact::after,
   body.connection-impact #app,
   body.connection-impact .topbar,
-  body.connection-impact .footer {
+  body.connection-impact .footer,
+  .room-background,
+  .room-background::after,
+  .room-face,
+  .hero__title-text::after,
+  .nisa-signature__letter--drip::after {
     animation: none !important;
   }
 }
@@ -1235,49 +1240,49 @@ body.connection-impact .footer {
   gap: 12px;
   min-height: clamp(190px, 25vw, 320px);
   margin: clamp(28px, 6vw, 72px) auto 0;
-  padding: 28px 12px 48px;
+  padding: 36px 12px 48px;
   text-align: center;
 }
 
 .nisa-signature__tagline {
   margin: 0;
-  color: #8e1a24;
+  color: #a8222e;
   font-family: var(--font-mono);
-  font-size: clamp(0.65rem, 1.5vw, 0.82rem);
-  letter-spacing: 0.2em;
+  font-size: clamp(0.68rem, 1.5vw, 0.84rem);
+  letter-spacing: 0.22em;
   line-height: 1.4;
-  text-shadow: 0 0 12px rgba(91, 0, 12, 0.3);
+  text-shadow: 0 0 12px rgba(91, 0, 12, 0.35);
 }
 
 .nisa-signature__word {
   display: inline-flex;
   align-items: baseline;
-  color: #57050f;
+  color: #6b0815;
   font-family: "Nosifer", Georgia, serif;
   font-size: clamp(3rem, 8vw, 6.8rem);
   font-weight: 400;
   line-height: 1.2;
   letter-spacing: 0.1em;
   white-space: nowrap;
-  filter: drop-shadow(0 3px 6px rgba(18, 0, 3, 0.94));
+  filter: drop-shadow(0 3px 8px rgba(18, 0, 3, 0.94));
 }
 
 .nisa-signature .glitch-text::before {
-  color: #320007;
-  text-shadow: 0 0 7px rgba(55, 0, 9, 0.6);
+  color: #46020b;
+  text-shadow: 0 0 7px rgba(72, 0, 12, 0.65);
 }
 
 .nisa-signature .glitch-text::after {
-  color: #8a101b;
-  text-shadow: 0 0 8px rgba(78, 0, 12, 0.62);
+  color: #a81222;
+  text-shadow: 0 0 8px rgba(112, 0, 16, 0.65);
 }
 
 .nisa-signature__letter {
   position: relative;
   display: inline-block;
-  color: #51040d;
+  color: #660713;
   background-image:
-    linear-gradient(180deg, #71101d 0%, #4c0611 44%, #2b0308 100%),
+    linear-gradient(180deg, #981222 0%, #680715 48%, #340309 100%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E");
   background-size: 100% 100%, 42px 42px;
   background-blend-mode: multiply;
@@ -1295,16 +1300,16 @@ body.connection-impact .footer {
 
 .nisa-signature__dagger {
   position: absolute;
-  z-index: 1;
-  top: -0.08em;
+  z-index: 2;
+  top: -0.32em;
   left: 50%;
-  color: #680713;
+  color: #b81224;
   font-family: var(--font-mono);
-  font-size: 0.28em;
-  font-weight: 400;
+  font-size: 0.34em;
+  font-weight: 700;
   line-height: 1;
   letter-spacing: 0;
-  text-shadow: 0 1px 2px #160004, 0 0 4px rgba(72, 0, 10, 0.6);
+  text-shadow: 0 1px 2px #160004, 0 0 8px rgba(160, 12, 28, 0.72);
   transform: translateX(-50%);
   pointer-events: none;
 }
@@ -1313,10 +1318,10 @@ body.connection-impact .footer {
   position: absolute;
   bottom: -0.18em;
   left: 58%;
-  width: 0.045em;
-  height: 0.16em;
+  width: 0.048em;
+  height: 0.18em;
   content: "";
-  background: linear-gradient(180deg, #4b030b, #210005);
+  background: linear-gradient(180deg, #6b0714, #260006);
   border-radius: 0 0 55% 55%;
   box-shadow: 0 1px 2px rgba(18, 0, 3, 0.75);
   transform-origin: top;
