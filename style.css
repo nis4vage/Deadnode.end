@@ -1042,3 +1042,70 @@ body.connection-impact .footer {
     animation: none !important;
   }
 }
+
+/* ============ NISA GLITCH SIGNATURE ============ */
+.nisa-signature {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(150px, 22vw, 260px);
+  margin: clamp(30px, 6vw, 72px) auto;
+  padding: 18px 12px;
+  text-align: center;
+}
+
+.nisa-signature__word {
+  color: #a8071e;
+  font-family: var(--font-display);
+  font-size: clamp(5rem, 16vw, 11rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.13em;
+  white-space: nowrap;
+  text-shadow:
+    0 0 10px rgba(168, 7, 30, 0.58),
+    0 0 44px rgba(127, 15, 28, 0.38);
+}
+
+.nisa-signature .glitch-text::before {
+  color: #720014;
+  text-shadow: 0 0 14px rgba(114, 0, 20, 0.8);
+}
+
+.nisa-signature .glitch-text::after {
+  color: #ff1937;
+  text-shadow: 0 0 14px rgba(255, 25, 55, 0.7);
+}
+
+.nisa-signature__i-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.nisa-signature__dagger {
+  position: absolute;
+  z-index: 1;
+  top: -0.1em;
+  left: 50%;
+  color: #d10b27;
+  font-family: var(--font-mono);
+  font-size: 0.34em;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  text-shadow: 0 0 8px rgba(209, 11, 39, 0.9);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+@media (max-width: 480px) {
+  .nisa-signature {
+    min-height: 140px;
+    margin: 28px auto;
+  }
+
+  .nisa-signature__word {
+    font-size: clamp(4.75rem, 20vw, 6rem);
+    letter-spacing: 0.1em;
+  }
+}
