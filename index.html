@@ -27,6 +27,23 @@
     <div class="horror-apparition horror-apparition--right" aria-hidden="true"></div>
     <div class="horror-vhs" aria-hidden="true"></div>
 
+    <!-- ============ OPENING CCTV JUMPSCARE (SESSION ONCE) ============ -->
+    <div id="intro-scare" class="intro-scare" aria-hidden="true" hidden>
+      <div class="intro-scare__static"></div>
+      <div class="intro-scare__face"></div>
+      <div class="intro-scare__flash"></div>
+      <div class="intro-scare__hud">
+        <div class="intro-scare__hud-top">
+          <span class="intro-scare__rec"><span class="intro-scare__dot"></span>REC // CAM-57</span>
+          <time id="intro-clock">00:00:00</time>
+        </div>
+        <div class="intro-scare__hud-bottom">
+          <span id="intro-feed-label">NO SIGNAL — RECONNECTING</span>
+          <span>VHS-LP</span>
+        </div>
+      </div>
+    </div>
+
     <header class="topbar">
       <a class="brand" href="/" aria-label="DEAD NODE home">
         <span class="brand__mark" aria-hidden="true">▮▯▮</span>
@@ -37,6 +54,16 @@
         <a href="#signal">SIGNAL</a>
         <a href="#about">ABOUT</a>
       </nav>
+      <button
+        id="sound-toggle"
+        class="sound-toggle"
+        type="button"
+        aria-pressed="false"
+        aria-label="Toggle sound effects"
+      >
+        <span class="sound-toggle__dot" aria-hidden="true"></span>
+        <span class="sound-toggle__text">SOUND: OFF</span>
+      </button>
       <div class="topbar__clock" aria-hidden="true">
         <span class="topbar__rec-dot"></span>
         <time id="clock">--:--:--</time>
