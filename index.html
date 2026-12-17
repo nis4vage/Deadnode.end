@@ -29,6 +29,24 @@
 
     <!-- ============ OPENING CCTV JUMPSCARE (SESSION ONCE) ============ -->
     <div id="intro-scare" class="intro-scare" aria-hidden="true" hidden>
+      <div id="intro-gate" class="intro-gate" role="dialog" aria-modal="true" aria-labelledby="intro-gate-title" hidden>
+        <div class="intro-gate__panel">
+          <p class="intro-gate__kicker">ARCHIVE ACCESS // CAM-57</p>
+          <h2 id="intro-gate-title" class="intro-gate__title">DEAD NODE</h2>
+          <p class="intro-gate__copy">
+            Recovered analog feed detected. Audio is recommended for signal reconstruction.
+          </p>
+          <div class="intro-gate__actions">
+            <button id="enter-sound-btn" class="btn btn--primary" type="button">
+              <span class="btn__label">ENTER WITH SOUND</span>
+              <span class="btn__scan" aria-hidden="true"></span>
+            </button>
+            <button id="enter-silent-btn" class="btn btn--ghost" type="button">
+              ENTER SILENTLY
+            </button>
+          </div>
+        </div>
+      </div>
       <div class="intro-scare__stage">
         <div class="intro-scare__faces"></div>
         <div class="intro-scare__faces-echo"></div>

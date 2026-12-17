@@ -670,11 +670,39 @@ if (window.location.hash === "#unknown-server") {
   showServerInterface();
 }
 
-/* ---------------- Sound control (Web Audio, opt-in only) ---------------- */
+/* ---------------- Sound control (Web Audio, opt-in, session-persistent) ---------------- */
 const soundToggle = $("#sound-toggle");
 const soundToggleText = soundToggle?.querySelector(".sound-toggle__text");
+const SOUND_STORAGE_KEY = "dead_node_sound";
 let soundEnabled = false;
 let audioCtx = null;
+let activeAudioCleanup = null;
+
+try {
+  soundEnabled = sessionStorage.getItem(SOUND_STORAGE_KEY) === "on";
+} catch {
+  soundEnabled = false;
+}
+
+function saveSoundPreference() {
+  try {
+    sessionStorage.setItem(SOUND_STORAGE_KEY, soundEnabled ? "on" : "off");
+  } catch {
+    /* ignore storage errors in restricted contexts */
+  }
+}
+
+function stopActiveAudio() {
+  if (typeof activeAudioCleanup === "function") {
+    const fn = activeAudioCleanup;
+    activeAudioCleanup = null;
+    try {
+      fn();
+    } catch {
+      /* ignore already-stopped nodes */
+    }
+  }
+}
 
 function ensureAudioContext() {
   if (!audioCtx) {
@@ -690,6 +718,7 @@ function ensureAudioContext() {
 
 function playRelayConfirm() {
   if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
+  stopActiveAudio();
   const now = audioCtx.currentTime;
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
@@ -702,40 +731,79 @@ function playRelayConfirm() {
   gain.connect(audioCtx.destination);
   osc.start(now);
   osc.stop(now + 0.12);
+  activeAudioCleanup = () => {
+    osc.stop();
+    osc.disconnect();
+    gain.disconnect();
+  };
 }
 
-function playHorrorSting(volume = 0.34) {
+function playIntroBuildup(durationSec = 1.28) {
   if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
+  stopActiveAudio();
+  const now = audioCtx.currentTime;
+  const master = audioCtx.createGain();
+  master.gain.setValueAtTime(0.001, now);
+  master.gain.exponentialRampToValueAtTime(0.16, now + durationSec * 0.85);
+  master.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+  master.connect(audioCtx.destination);
+
+  const drone = audioCtx.createOscillator();
+  drone.type = "sawtooth";
+  drone.frequency.setValueAtTime(48, now);
+  drone.frequency.linearRampToValueAtTime(64, now + durationSec);
+
+  const lowpass = audioCtx.createBiquadFilter();
+  lowpass.type = "lowpass";
+  lowpass.frequency.setValueAtTime(160, now);
+  lowpass.frequency.exponentialRampToValueAtTime(420, now + durationSec);
+
+  drone.connect(lowpass);
+  lowpass.connect(master);
+  drone.start(now);
+  drone.stop(now + durationSec + 0.02);
+
+  activeAudioCleanup = () => {
+    drone.stop();
+    drone.disconnect();
+    lowpass.disconnect();
+    master.disconnect();
+  };
+}
+
+function playHorrorSting(volume = 0.38) {
+  if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
+  stopActiveAudio();
   const now = audioCtx.currentTime;
   const master = audioCtx.createGain();
   master.gain.setValueAtTime(volume, now);
-  master.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+  master.gain.exponentialRampToValueAtTime(0.001, now + 0.54);
   master.connect(audioCtx.destination);
 
   /* Sub-bass impact drop */
   const sub = audioCtx.createOscillator();
   sub.type = "sine";
-  sub.frequency.setValueAtTime(108, now);
-  sub.frequency.exponentialRampToValueAtTime(32, now + 0.42);
+  sub.frequency.setValueAtTime(112, now);
+  sub.frequency.exponentialRampToValueAtTime(30, now + 0.44);
   sub.connect(master);
   sub.start(now);
-  sub.stop(now + 0.48);
+  sub.stop(now + 0.5);
 
   /* Dissonant analog shriek */
   const shriek = audioCtx.createOscillator();
   const shriekGain = audioCtx.createGain();
   shriek.type = "sawtooth";
-  shriek.frequency.setValueAtTime(610, now);
-  shriek.frequency.exponentialRampToValueAtTime(185, now + 0.36);
-  shriekGain.gain.setValueAtTime(0.24, now);
-  shriekGain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+  shriek.frequency.setValueAtTime(640, now);
+  shriek.frequency.exponentialRampToValueAtTime(170, now + 0.38);
+  shriekGain.gain.setValueAtTime(0.26, now);
+  shriekGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
   shriek.connect(shriekGain);
   shriekGain.connect(master);
   shriek.start(now);
-  shriek.stop(now + 0.4);
+  shriek.stop(now + 0.42);
 
   /* Short VHS static burst */
-  const bufferSize = Math.floor(audioCtx.sampleRate * 0.32);
+  const bufferSize = Math.floor(audioCtx.sampleRate * 0.36);
   const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
   const data = noiseBuffer.getChannelData(0);
   for (let i = 0; i < bufferSize; i++) {
@@ -745,15 +813,25 @@ function playHorrorSting(volume = 0.34) {
   noise.buffer = noiseBuffer;
   const filter = audioCtx.createBiquadFilter();
   filter.type = "bandpass";
-  filter.frequency.setValueAtTime(1400, now);
-  filter.Q.setValueAtTime(0.9, now);
+  filter.frequency.setValueAtTime(1450, now);
+  filter.Q.setValueAtTime(0.85, now);
   const noiseGain = audioCtx.createGain();
-  noiseGain.gain.setValueAtTime(0.45, now);
-  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+  noiseGain.gain.setValueAtTime(0.48, now);
+  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
   noise.connect(filter);
   filter.connect(noiseGain);
   noiseGain.connect(master);
   noise.start(now);
+
+  activeAudioCleanup = () => {
+    sub.stop();
+    shriek.stop();
+    noise.stop();
+    sub.disconnect();
+    shriek.disconnect();
+    noise.disconnect();
+    master.disconnect();
+  };
 }
 
 function updateSoundUi() {
@@ -763,27 +841,41 @@ function updateSoundUi() {
   soundToggleText.textContent = soundEnabled ? "SOUND: ON" : "SOUND: OFF";
 }
 
+function unlockAudioOnGesture() {
+  if (soundEnabled) ensureAudioContext();
+}
+
+if (soundEnabled) {
+  window.addEventListener("pointerdown", unlockAudioOnGesture, { once: true, passive: true });
+  window.addEventListener("keydown", unlockAudioOnGesture, { once: true, passive: true });
+}
+
 soundToggle?.addEventListener("click", () => {
   soundEnabled = !soundEnabled;
+  saveSoundPreference();
   if (soundEnabled) {
     ensureAudioContext();
     playRelayConfirm();
+  } else {
+    stopActiveAudio();
   }
   updateSoundUi();
 });
 
 updateSoundUi();
 
-/* ---------------- Opening CCTV jumpscare (once per session) ---------------- */
+/* ---------------- Opening CCTV jumpscare (once per session, user-gated) ---------------- */
 const introScare = $("#intro-scare");
+const introGate = $("#intro-gate");
+const enterSoundBtn = $("#enter-sound-btn");
+const enterSilentBtn = $("#enter-silent-btn");
 const introClock = $("#intro-clock");
 const introFeedLabel = $("#intro-feed-label");
 const INTRO_STORAGE_KEY = "dead_node_intro_seen";
 
 function runOpeningIntro() {
-  if (!introScare) return;
+  if (!introScare || !introGate) return;
   if (window.location.hash === "#unknown-server") return;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
   const forceIntro = new URLSearchParams(window.location.search).get("intro") === "1";
   let alreadySeen = false;
@@ -794,19 +886,8 @@ function runOpeningIntro() {
   }
   if (alreadySeen && !forceIntro) return;
 
-  try {
-    sessionStorage.setItem(INTRO_STORAGE_KEY, "1");
-  } catch {
-    /* ignore storage errors in restricted contexts */
-  }
-
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  if (introClock) {
-    introClock.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-  }
-
   let finished = false;
+  let sequenceStarted = false;
   const timers = [];
   const INTRO_CLASSES = [
     "intro-scare--emerge",
@@ -820,51 +901,105 @@ function runOpeningIntro() {
     if (stageClass) introScare.classList.add(stageClass);
   }
 
+  function markIntroSeen() {
+    try {
+      sessionStorage.setItem(INTRO_STORAGE_KEY, "1");
+    } catch {
+      /* ignore storage errors in restricted contexts */
+    }
+  }
+
   function finishIntro() {
     if (finished) return;
     finished = true;
     timers.forEach(clearTimeout);
+    stopActiveAudio();
     setIntroStage(null);
+    introGate.hidden = true;
     introScare.hidden = true;
+    introScare.setAttribute("aria-hidden", "true");
     document.body.style.overflow = "";
     document.removeEventListener("keydown", onIntroKey);
   }
 
   function onIntroKey(e) {
-    if (e.key === "Escape") finishIntro();
+    if (e.key === "Escape") {
+      markIntroSeen();
+      finishIntro();
+    }
   }
 
-  /* Step 1: Brief pitch-black screen */
+  function startSequence() {
+    if (sequenceStarted || finished) return;
+    sequenceStarted = true;
+    markIntroSeen();
+    introGate.hidden = true;
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      finishIntro();
+      return;
+    }
+
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    if (introClock) {
+      introClock.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    }
+
+    /* Step 1: Brief pitch-black screen */
+    setIntroStage(null);
+
+    /* Step 2: Faint overlapping faces emerge in the darkness + subtle buildup hum */
+    timers.push(setTimeout(() => {
+      if (introFeedLabel) introFeedLabel.textContent = "FEED UNSTABLE // CAM-57";
+      setIntroStage("intro-scare--emerge");
+      playIntroBuildup(1.26);
+    }, 300));
+
+    /* Step 3: Faces blend together and swell toward the camera */
+    timers.push(setTimeout(() => {
+      if (introFeedLabel) introFeedLabel.textContent = "SIGNAL OVERLAP // DO NOT LOOK";
+      setIntroStage("intro-scare--merge");
+    }, 960));
+
+    /* Step 4: Sudden VHS/red glitch distortion, shake, and synchronized horror sting */
+    timers.push(setTimeout(() => {
+      if (introFeedLabel) introFeedLabel.textContent = "SIGNAL BREACH // CAM-57";
+      setIntroStage("intro-scare--strike");
+      playHorrorSting(0.42);
+    }, 1560));
+
+    /* Step 5: Rapid cut to the untouched DEAD NODE homepage */
+    timers.push(setTimeout(() => {
+      introScare.classList.add("intro-scare--exit");
+    }, 2100));
+
+    timers.push(setTimeout(finishIntro, 2260));
+  }
+
+  enterSoundBtn?.addEventListener("click", () => {
+    soundEnabled = true;
+    saveSoundPreference();
+    updateSoundUi();
+    ensureAudioContext();
+    startSequence();
+  }, { once: true });
+
+  enterSilentBtn?.addEventListener("click", () => {
+    soundEnabled = false;
+    saveSoundPreference();
+    updateSoundUi();
+    stopActiveAudio();
+    startSequence();
+  }, { once: true });
+
   setIntroStage(null);
   introScare.hidden = false;
+  introScare.removeAttribute("aria-hidden");
+  introGate.hidden = false;
   document.body.style.overflow = "hidden";
   document.addEventListener("keydown", onIntroKey);
-
-  /* Step 2: Faint overlapping faces emerge in the darkness */
-  timers.push(setTimeout(() => {
-    if (introFeedLabel) introFeedLabel.textContent = "FEED UNSTABLE // CAM-57";
-    setIntroStage("intro-scare--emerge");
-  }, 300));
-
-  /* Step 3: Faces blend together and swell toward the camera */
-  timers.push(setTimeout(() => {
-    if (introFeedLabel) introFeedLabel.textContent = "SIGNAL OVERLAP // DO NOT LOOK";
-    setIntroStage("intro-scare--merge");
-  }, 960));
-
-  /* Step 4: Sudden VHS/red glitch distortion, shake, and short horror sound */
-  timers.push(setTimeout(() => {
-    if (introFeedLabel) introFeedLabel.textContent = "SIGNAL BREACH // CAM-57";
-    setIntroStage("intro-scare--strike");
-    playHorrorSting(0.4);
-  }, 1560));
-
-  /* Step 5: Rapid cut to the untouched DEAD NODE homepage */
-  timers.push(setTimeout(() => {
-    introScare.classList.add("intro-scare--exit");
-  }, 2100));
-
-  timers.push(setTimeout(finishIntro, 2260));
+  enterSoundBtn?.focus();
 }
 
 runOpeningIntro();
