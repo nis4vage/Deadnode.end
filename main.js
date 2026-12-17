@@ -808,12 +808,25 @@ function runOpeningIntro() {
 
   let finished = false;
   const timers = [];
+  const INTRO_CLASSES = [
+    "intro-scare--feed",
+    "intro-scare--cut",
+    "intro-scare--near",
+    "intro-scare--close",
+    "intro-scare--strike",
+    "intro-scare--exit",
+  ];
+
+  function setIntroStage(stageClass) {
+    introScare.classList.remove(...INTRO_CLASSES);
+    if (stageClass) introScare.classList.add(stageClass);
+  }
 
   function finishIntro() {
     if (finished) return;
     finished = true;
     timers.forEach(clearTimeout);
-    introScare.classList.remove("intro-scare--strike", "intro-scare--exit");
+    setIntroStage(null);
     introScare.hidden = true;
     document.body.style.overflow = "";
     document.removeEventListener("keydown", onIntroKey);
@@ -823,21 +836,52 @@ function runOpeningIntro() {
     if (e.key === "Escape") finishIntro();
   }
 
+  setIntroStage(null);
   introScare.hidden = false;
   document.body.style.overflow = "hidden";
   document.addEventListener("keydown", onIntroKey);
 
+  /* Beat 1: Brief pitch-black void -> old CCTV corridor opens with distant tall silhouette */
+  timers.push(setTimeout(() => {
+    if (introFeedLabel) introFeedLabel.textContent = "CORRIDOR B — FEED LIVE";
+    setIntroStage("intro-scare--feed");
+  }, 260));
+
+  /* VHS dropout #1 */
+  timers.push(setTimeout(() => {
+    setIntroStage("intro-scare--cut");
+  }, 820));
+
+  /* Beat 2: Figure snaps closer */
+  timers.push(setTimeout(() => {
+    if (introFeedLabel) introFeedLabel.textContent = "MOTION DETECTED // CAM-57";
+    setIntroStage("intro-scare--near");
+  }, 930));
+
+  /* VHS dropout #2 */
+  timers.push(setTimeout(() => {
+    setIntroStage("intro-scare--cut");
+  }, 1340));
+
+  /* Beat 3: Figure towers right in front of the lens */
+  timers.push(setTimeout(() => {
+    if (introFeedLabel) introFeedLabel.textContent = "PROXIMITY ALERT // CAM-57";
+    setIntroStage("intro-scare--close");
+  }, 1440));
+
+  /* Beat 4: Sudden extreme close-up deformed face lunge + red glitch + shake + horror sting */
   timers.push(setTimeout(() => {
     if (introFeedLabel) introFeedLabel.textContent = "SIGNAL BREACH // CAM-57";
-    introScare.classList.add("intro-scare--strike");
-    playHorrorSting(0.36);
-  }, 1220));
+    setIntroStage("intro-scare--strike");
+    playHorrorSting(0.4);
+  }, 1700));
 
+  /* Beat 5: Rapid cut to DEAD NODE homepage */
   timers.push(setTimeout(() => {
     introScare.classList.add("intro-scare--exit");
-  }, 1740));
+  }, 2220));
 
-  timers.push(setTimeout(finishIntro, 2000));
+  timers.push(setTimeout(finishIntro, 2360));
 }
 
 runOpeningIntro();
