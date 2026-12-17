@@ -65,13 +65,93 @@ body {
   background-image:
     radial-gradient(ellipse 56% 52% at 50% 44%, rgba(3, 2, 4, 0.42) 0%, rgba(3, 2, 4, 0.34) 56%, rgba(2, 1, 2, 0.72) 100%),
     linear-gradient(180deg, rgba(4, 2, 3, 0.3) 0%, rgba(4, 3, 4, 0.14) 38%, rgba(3, 2, 3, 0.76) 100%),
-    url("./attached_assets/generated_images/dead-node-cyber-server-room.jpg");
+    url("./attached_assets/generated_images/dead-node-cyber-server-room-woman.jpg");
   background-color: #030304;
   background-size: cover;
   background-position: center 46%;
   filter: contrast(1.14) saturate(0.94) brightness(0.88);
   transform-origin: center center;
   animation: room-depth-drift 28s ease-in-out infinite, room-breath 19s steps(1, end) infinite;
+}
+
+.crt-monitor-fx {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 6px;
+  overflow: hidden;
+  mix-blend-mode: screen;
+}
+
+.crt-monitor-fx--left {
+  left: 2.5%;
+  top: 50%;
+  width: 11%;
+  height: 18%;
+}
+
+.crt-monitor-fx--right {
+  right: 9.5%;
+  top: 54%;
+  width: 10%;
+  height: 16%;
+}
+
+.crt-monitor-fx::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background:
+    radial-gradient(circle at 42% 44%, rgba(235, 248, 240, 0.48) 0%, transparent 4.5%),
+    radial-gradient(circle at 57% 44%, rgba(235, 248, 240, 0.48) 0%, transparent 4.5%);
+  opacity: 0.45;
+  animation: crt-gaze-shift 9s ease-in-out infinite;
+}
+
+.crt-monitor-fx--right::before {
+  animation-delay: -4.2s;
+}
+
+.crt-monitor-fx::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(220, 255, 232, 0.08) 0px,
+      rgba(220, 255, 232, 0.08) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(180deg, transparent 0 36%, rgba(224, 27, 47, 0.34) 38%, rgba(255, 255, 255, 0.24) 40%, transparent 43%);
+  opacity: 0.16;
+  animation: crt-screen-glitch 11s steps(2, end) infinite;
+}
+
+.crt-monitor-fx--right::after {
+  animation-delay: -5.5s;
+}
+
+@keyframes crt-gaze-shift {
+  0%, 34%, 100% { transform: translate(0, 0); opacity: 0.32; }
+  38% { transform: translate(2px, -0.5px); opacity: 0.62; }
+  56% { transform: translate(2px, -0.5px); opacity: 0.55; }
+  62% { transform: translate(-2px, 0.5px); opacity: 0.68; }
+  78% { transform: translate(-1px, 0); opacity: 0.4; }
+}
+
+@keyframes crt-screen-glitch {
+  0%, 68%, 73%, 91%, 95%, 100% { opacity: 0.14; transform: translate(0, 0); }
+  69% { opacity: 0.78; transform: translate(-3px, 2px); }
+  71% { opacity: 0.38; transform: translate(3px, -1px); }
+  92% { opacity: 0.85; transform: translate(2px, -2px); }
+  94% { opacity: 0.28; transform: translate(-2px, 1px); }
+}
+
+@media (max-width: 900px) {
+  .crt-monitor-fx {
+    display: none;
+  }
 }
 
 .cyber-entity {
@@ -1430,6 +1510,8 @@ body.connection-impact .footer {
   body.connection-impact .footer,
   .room-background,
   .room-background::after,
+  .crt-monitor-fx::before,
+  .crt-monitor-fx::after,
   .cyber-entity,
   .cyber-code__track,
   .cyber-code__corrupt,
