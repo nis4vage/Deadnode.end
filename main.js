@@ -108,6 +108,7 @@ function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();
   width = rect.width;
   height = rect.height;
+  if (width <= 0 || height <= 0) return;
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -185,6 +186,11 @@ const HUB_HIT = 26;
 const NODE_HIT = 24; /* generous radius for touch */
 
 function drawNetwork(ts) {
+  if (width <= 0 || height <= 0 || canvas.width <= 0 || canvas.height <= 0) {
+    requestAnimationFrame(drawNetwork);
+    return;
+  }
+
   ctx.clearRect(0, 0, width, height);
   const cx = width / 2;
   const cy = height / 2;
@@ -550,6 +556,7 @@ function returnToArchive() {
   app.hidden = false;
   topbar.hidden = false;
   footer.hidden = false;
+  resizeCanvas();
   if (window.location.hash === "#unknown-server") {
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
   }
