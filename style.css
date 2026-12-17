@@ -59,17 +59,19 @@ body {
 .room-background {
   position: fixed;
   z-index: 0;
-  inset: 0;
+  inset: -2%;
   overflow: hidden;
   pointer-events: none;
   background-image:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.42), rgba(2, 1, 2, 0.3) 38%, rgba(0, 0, 0, 0.84)),
-    linear-gradient(90deg, rgba(0, 0, 0, 0.55), rgba(1, 1, 2, 0.12) 48%, rgba(0, 0, 0, 0.48)),
-    url("./attached_assets/generated_images/dead-node-server-room.jpg");
+    radial-gradient(ellipse 62% 54% at 50% 42%, rgba(4, 3, 5, 0.36) 0%, rgba(3, 2, 4, 0.42) 58%, rgba(2, 1, 2, 0.82) 100%),
+    linear-gradient(180deg, rgba(4, 2, 3, 0.38) 0%, rgba(5, 3, 4, 0.16) 36%, rgba(4, 2, 3, 0.78) 100%),
+    url("./attached_assets/generated_images/dead-node-horror-corridor.jpg");
   background-color: #030304;
   background-size: cover;
-  background-position: center 48%;
-  animation: room-breath 18s steps(1, end) infinite;
+  background-position: center 44%;
+  filter: contrast(1.14) saturate(0.88) brightness(0.86);
+  transform-origin: center center;
+  animation: room-depth-drift 28s ease-in-out infinite, room-breath 19s steps(1, end) infinite;
 }
 
 .room-background::before,
@@ -81,104 +83,162 @@ body {
 }
 
 .room-background::before {
-  opacity: 0.18;
+  opacity: 0.28;
   background:
     repeating-linear-gradient(
       to bottom,
       transparent 0,
       transparent 2px,
-      rgba(180, 155, 155, 0.08) 3px,
+      rgba(175, 155, 155, 0.08) 3px,
       transparent 4px
     ),
-    radial-gradient(ellipse at 50% 73%, rgba(112, 0, 13, 0.16), transparent 42%);
+    radial-gradient(ellipse at 50% 78%, rgba(118, 0, 14, 0.24), transparent 48%),
+    radial-gradient(circle at 14% 22%, rgba(92, 0, 12, 0.16), transparent 30%),
+    radial-gradient(circle at 86% 26%, rgba(92, 0, 12, 0.16), transparent 30%);
   mix-blend-mode: screen;
 }
 
 .room-background::after {
   opacity: 0;
   background:
-    linear-gradient(180deg, transparent 0 32%, rgba(120, 0, 18, 0.18) 32.2%, rgba(210, 185, 185, 0.08) 32.5%, transparent 33.2%),
-    linear-gradient(180deg, transparent 0 71%, rgba(115, 0, 14, 0.12) 71.2%, transparent 72%);
-  animation: cctv-breakup 17s steps(1, end) infinite;
+    linear-gradient(180deg, transparent 0 28%, rgba(145, 4, 20, 0.24) 28.3%, rgba(215, 195, 195, 0.1) 28.7%, transparent 29.4%),
+    linear-gradient(180deg, transparent 0 67%, rgba(125, 2, 16, 0.18) 67.2%, rgba(200, 180, 180, 0.07) 67.6%, transparent 68.4%);
+  animation: cctv-breakup 16s steps(1, end) infinite;
 }
 
-.room-face {
+.horror-apparition {
   position: fixed;
   z-index: 1;
-  width: clamp(108px, 15vw, 220px);
-  height: auto;
-  opacity: 0;
   pointer-events: none;
-  filter: blur(1.4px);
+  background-size: cover;
+  background-position: center;
   mix-blend-mode: screen;
-  animation: face-emerge 26s ease-in-out infinite;
+  -webkit-mask-image: radial-gradient(ellipse 68% 68% at 50% 50%, #000 32%, transparent 82%);
+  mask-image: radial-gradient(ellipse 68% 68% at 50% 50%, #000 32%, transparent 82%);
+  will-change: opacity, transform;
 }
 
-.room-face--left {
-  top: 18vh;
-  left: 2vw;
+.horror-apparition--left {
+  top: 10vh;
+  left: -2vw;
+  width: clamp(200px, 24vw, 360px);
+  aspect-ratio: 1 / 1;
+  background-image: url("./attached_assets/generated_images/dead-node-apparition-left.jpg");
+  filter: contrast(1.22) brightness(0.82) sepia(0.18) hue-rotate(-14deg);
+  opacity: 0.07;
+  animation: apparition-left-haunt 23s ease-in-out infinite;
 }
 
-.room-face--right {
-  top: 58vh;
-  right: 2vw;
-  transform: scaleX(-1);
-  animation-delay: -13s;
+.horror-apparition--right {
+  bottom: 12vh;
+  right: -2vw;
+  width: clamp(210px, 25vw, 380px);
+  aspect-ratio: 1 / 1;
+  background-image: url("./attached_assets/generated_images/dead-node-cctv-silhouette.jpg");
+  filter: contrast(1.25) brightness(0.8) sepia(0.22) hue-rotate(-18deg);
+  opacity: 0.06;
+  animation: apparition-right-haunt 29s ease-in-out infinite;
+  animation-delay: -11s;
 }
 
-.room-face__shape {
-  fill: #21191c;
-  stroke: #38131a;
-  stroke-width: 2;
-  opacity: 0.72;
+.horror-vhs {
+  position: fixed;
+  z-index: 88;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
 }
 
-.room-face__shadow {
-  fill: none;
-  stroke: #050506;
-  stroke-width: 14;
-  stroke-linecap: round;
-  opacity: 0.92;
+.horror-vhs::before {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -18%;
+  height: 14vh;
+  content: "";
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(210, 195, 195, 0.035) 38%,
+    rgba(130, 6, 20, 0.09) 52%,
+    rgba(210, 195, 195, 0.03) 64%,
+    transparent
+  );
+  animation: vhs-tracking-roll 14s linear infinite;
 }
 
-.room-face__eye,
-.room-face__mouth {
-  fill: #030304;
+.horror-vhs::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: radial-gradient(ellipse at center, rgba(138, 6, 22, 0.16) 0%, rgba(72, 0, 10, 0.34) 100%);
+  opacity: 0;
+  animation: crimson-subliminal-flash 21s steps(1, end) infinite;
 }
 
-.room-face__nose {
-  fill: none;
-  stroke: #0b0709;
-  stroke-width: 7;
-  stroke-linecap: round;
-}
-
-.room-face__crack {
-  fill: none;
-  stroke: #570c17;
-  stroke-width: 2;
-  stroke-linecap: round;
-  opacity: 0.48;
+@keyframes room-depth-drift {
+  0%, 100% { transform: scale(1.03) translate3d(0, 0, 0); }
+  50% { transform: scale(1) translate3d(0, -0.6%, 0); }
 }
 
 @keyframes room-breath {
-  0%, 24%, 25%, 61%, 62%, 100% { filter: brightness(0.92); }
-  24.2%, 61.2% { filter: brightness(1.06) contrast(1.06); }
-  24.6%, 61.6% { filter: brightness(0.87); }
+  0%, 24%, 25%, 61%, 62%, 100% { filter: contrast(1.14) saturate(0.88) brightness(0.86); }
+  24.2%, 61.2% { filter: contrast(1.22) saturate(0.96) brightness(0.98); }
+  24.6%, 61.6% { filter: contrast(1.16) saturate(0.82) brightness(0.74); }
 }
 
 @keyframes cctv-breakup {
   0%, 37%, 38%, 82%, 83%, 100% { opacity: 0; transform: translateY(0); }
-  37.2%, 82.2% { opacity: 0.85; transform: translateY(-2px); }
-  37.5%, 82.5% { opacity: 0.22; transform: translateY(3px); }
+  37.2%, 82.2% { opacity: 0.92; transform: translateY(-3px); }
+  37.5%, 82.5% { opacity: 0.3; transform: translateY(4px); }
 }
 
-@keyframes face-emerge {
-  0%, 31%, 32%, 100% { opacity: 0; }
-  32.4% { opacity: 0.05; }
-  33% { opacity: 0.12; }
-  34% { opacity: 0.025; }
-  35% { opacity: 0; }
+@keyframes apparition-left-haunt {
+  0%, 28%, 42%, 100% { opacity: 0.06; transform: translate3d(0, 0, 0); }
+  31% { opacity: 0.16; transform: translate3d(4px, 0, 0); }
+  33% { opacity: 0.3; transform: translate3d(-3px, 1px, 0); }
+  35% { opacity: 0.11; transform: translate3d(2px, 0, 0); }
+  37% { opacity: 0.24; transform: translate3d(0, -1px, 0); }
+  40% { opacity: 0.06; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes apparition-right-haunt {
+  0%, 48%, 62%, 100% { opacity: 0.05; transform: translate3d(0, 0, 0); }
+  51% { opacity: 0.18; transform: translate3d(-4px, 0, 0); }
+  53% { opacity: 0.28; transform: translate3d(3px, -1px, 0); }
+  55% { opacity: 0.09; transform: translate3d(-2px, 1px, 0); }
+  58% { opacity: 0.22; transform: translate3d(0, 0, 0); }
+  61% { opacity: 0.05; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes vhs-tracking-roll {
+  0% { transform: translateY(-20vh); opacity: 0; }
+  8% { opacity: 0.7; }
+  86% { opacity: 0.5; }
+  100% { transform: translateY(120vh); opacity: 0; }
+}
+
+@keyframes crimson-subliminal-flash {
+  0%, 46%, 47%, 91%, 92%, 100% { opacity: 0; }
+  46.2% { opacity: 0.45; }
+  46.5% { opacity: 0.12; }
+  91.3% { opacity: 0.55; }
+  91.7% { opacity: 0.15; }
+}
+
+@media (max-width: 768px) {
+  .horror-apparition--left {
+    top: 7vh;
+    left: -8vw;
+    width: 190px;
+    opacity: 0.05;
+  }
+  .horror-apparition--right {
+    bottom: 8vh;
+    right: -8vw;
+    width: 200px;
+    opacity: 0.05;
+  }
 }
 
 #app,
@@ -352,17 +412,18 @@ main {
   text-align: center;
   padding: 72px 0 48px;
   position: relative;
-  /* cinematic light cone */
+  /* deep central horror shadow halo for crisp readability */
   background:
-    radial-gradient(ellipse 70% 45% at 50% 30%, rgba(112, 0, 17, 0.18), transparent 70%),
-    radial-gradient(ellipse 40% 30% at 50% 42%, rgba(255, 255, 255, 0.018), transparent 70%);
+    radial-gradient(ellipse 58% 48% at 50% 46%, rgba(4, 2, 3, 0.72) 0%, rgba(4, 2, 3, 0.28) 58%, transparent 82%),
+    radial-gradient(ellipse 70% 45% at 50% 30%, rgba(120, 0, 18, 0.2), transparent 70%);
 }
 
 .hero__kicker {
   margin: 0 0 18px;
   font-size: 0.75rem;
   letter-spacing: 0.35em;
-  color: var(--text-dim);
+  color: #b5b0a8;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
 }
 
 .hero__title {
@@ -372,18 +433,18 @@ main {
   font-size: clamp(2.6rem, 10vw, 7.8rem);
   line-height: 1.2;
   letter-spacing: 0.025em;
-  color: #610914;
-  animation: title-flicker 10s steps(3) infinite;
-  filter: drop-shadow(0 3px 10px rgba(35, 0, 5, 0.92));
+  color: #7c0a18;
+  animation: title-flicker 9s steps(3) infinite;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.96)) drop-shadow(0 0 28px rgba(112, 0, 16, 0.42));
 }
 
 .hero__title-text {
   position: relative;
   display: inline-block;
-  color: #640714;
+  color: #7c0a18;
   background-image:
-    linear-gradient(180deg, #a11426 0%, #6d0916 42%, #3a030a 100%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.3'/%3E%3C/svg%3E");
+    linear-gradient(180deg, #b81529 0%, #7d0a19 42%, #3f030b 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.34'/%3E%3C/svg%3E");
   background-size: 100% 100%, 46px 46px;
   background-blend-mode: multiply;
   background-clip: text;
@@ -1224,7 +1285,9 @@ body.connection-impact .footer {
   body.connection-impact .footer,
   .room-background,
   .room-background::after,
-  .room-face,
+  .horror-apparition,
+  .horror-vhs::before,
+  .horror-vhs::after,
   .hero__title-text::after,
   .nisa-signature__letter--drip::after {
     animation: none !important;
