@@ -63,13 +63,13 @@ body {
   overflow: hidden;
   pointer-events: none;
   background-image:
-    radial-gradient(ellipse 54% 50% at 50% 44%, rgba(3, 2, 4, 0.4) 0%, rgba(3, 2, 4, 0.28) 54%, rgba(2, 1, 2, 0.56) 100%),
-    linear-gradient(180deg, rgba(4, 2, 3, 0.24) 0%, rgba(4, 3, 4, 0.1) 38%, rgba(3, 2, 3, 0.72) 100%),
-    url("./attached_assets/generated_images/dead-node-cursed-server-room.jpg");
+    radial-gradient(ellipse 56% 52% at 50% 44%, rgba(3, 2, 4, 0.42) 0%, rgba(3, 2, 4, 0.34) 56%, rgba(2, 1, 2, 0.72) 100%),
+    linear-gradient(180deg, rgba(4, 2, 3, 0.3) 0%, rgba(4, 3, 4, 0.14) 38%, rgba(3, 2, 3, 0.76) 100%),
+    url("./attached_assets/generated_images/dead-node-cyber-server-room-woman.jpg");
   background-color: #030304;
   background-size: cover;
   background-position: center 46%;
-  filter: contrast(1.16) saturate(0.98) brightness(0.92);
+  filter: contrast(1.14) saturate(0.94) brightness(0.88);
   transform-origin: center center;
   animation: room-depth-drift 28s ease-in-out infinite, room-breath 19s steps(1, end) infinite;
 }
@@ -168,25 +168,11 @@ body {
   mix-blend-mode: screen;
   -webkit-mask-image: radial-gradient(ellipse 64% 72% at 50% 46%, #000 30%, transparent 82%);
   mask-image: radial-gradient(ellipse 64% 72% at 50% 46%, #000 30%, transparent 82%);
-  filter: contrast(1.24) brightness(0.84);
-  opacity: 0.11;
+  filter: contrast(1.24) brightness(0.82);
+  opacity: 0.1;
   transform: translateX(-50%);
   animation: cyber-entity-sway 24s ease-in-out infinite;
   will-change: transform, opacity;
-}
-
-.cyber-entity--bent {
-  top: auto;
-  bottom: 8vh;
-  left: auto;
-  right: 12vw;
-  width: clamp(220px, 28vw, 420px);
-  background-image: url("./attached_assets/generated_images/dead-node-bent-entity.jpg");
-  filter: contrast(1.28) brightness(0.86);
-  opacity: 0.08;
-  transform: translate3d(0, 0, 0);
-  animation: cyber-entity-bent-sway 31s ease-in-out infinite;
-  animation-delay: -13s;
 }
 
 .cyber-code-layer {
@@ -378,18 +364,10 @@ body {
 }
 
 @keyframes cyber-entity-sway {
-  0%, 100% { opacity: 0.1; transform: translateX(-50%) translateY(0) rotate(-0.6deg) scale(0.98); }
-  35% { opacity: 0.26; transform: translateX(-49%) translateY(-6px) rotate(0.7deg) scale(1.02); }
-  52% { opacity: 0.15; transform: translateX(-51%) translateY(-2px) rotate(-0.4deg) scale(1); }
-  76% { opacity: 0.29; transform: translateX(-50%) translateY(-8px) rotate(0.5deg) scale(1.03); }
-}
-
-@keyframes cyber-entity-bent-sway {
-  0%, 28%, 56%, 100% { opacity: 0.06; transform: translate3d(0, 0, 0) rotate(0deg); }
-  36% { opacity: 0.25; transform: translate3d(-8px, -4px, 0) rotate(-1.1deg); }
-  44% { opacity: 0.3; transform: translate3d(-4px, -7px, 0) rotate(-0.6deg); }
-  50% { opacity: 0.12; transform: translate3d(2px, -2px, 0) rotate(0.4deg); }
-  82% { opacity: 0.22; transform: translate3d(-6px, -5px, 0) rotate(-0.8deg); }
+  0%, 100% { opacity: 0.09; transform: translateX(-50%) translateY(0) rotate(-0.6deg) scale(0.98); }
+  35% { opacity: 0.24; transform: translateX(-49%) translateY(-6px) rotate(0.7deg) scale(1.02); }
+  52% { opacity: 0.14; transform: translateX(-51%) translateY(-2px) rotate(-0.4deg) scale(1); }
+  76% { opacity: 0.27; transform: translateX(-50%) translateY(-8px) rotate(0.5deg) scale(1.03); }
 }
 
 @keyframes cyber-code-scroll {
