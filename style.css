@@ -1473,7 +1473,7 @@ body.connection-impact .footer {
   overflow: hidden;
   background: #000;
   opacity: 1;
-  transition: opacity 0.14s ease-out;
+  transition: opacity 0.16s ease-out;
 }
 
 .intro-scare--exit {
@@ -1490,128 +1490,29 @@ body.connection-impact .footer {
 }
 
 .intro-scare--strike .intro-scare__stage {
-  animation: intro-screen-shake 0.5s steps(2, end) forwards;
+  animation: intro-screen-shake 0.52s steps(2, end) forwards;
 }
 
-.intro-scare__corridor {
-  position: absolute;
-  inset: -4%;
-  opacity: 0;
-  background-color: #020203;
-  background-image:
-    radial-gradient(ellipse at 50% 48%, transparent 28%, rgba(0, 0, 0, 0.88) 100%),
-    url("./attached_assets/generated_images/dead-node-cctv-figure.jpg");
-  background-position: center 47%;
-  background-repeat: no-repeat;
-  background-size: cover;
-  filter: contrast(1.25) brightness(0.72) grayscale(1);
-  transform-origin: 50% 47%;
-  transform: scale(1);
-  will-change: transform, opacity, filter;
-}
-
-.intro-scare--feed .intro-scare__corridor {
-  opacity: 0.88;
-  transform: scale(1);
-  animation: intro-corridor-hum 0.55s steps(3) infinite;
-}
-
-.intro-scare--near .intro-scare__corridor {
-  opacity: 0.92;
-  transform: scale(1.72);
-  filter: contrast(1.42) brightness(0.68) grayscale(0.95);
-}
-
-.intro-scare--close .intro-scare__corridor {
-  opacity: 0.96;
-  transform: scale(2.85);
-  filter: contrast(1.62) brightness(0.58) sepia(0.18) hue-rotate(-22deg);
-}
-
-.intro-scare--cut .intro-scare__corridor,
-.intro-scare--strike .intro-scare__corridor {
-  opacity: 0;
-}
-
-.intro-scare__static {
-  position: absolute;
-  inset: -4%;
-  opacity: 0;
-  pointer-events: none;
-  background-image:
-    repeating-linear-gradient(
-      to bottom,
-      rgba(255, 255, 255, 0.045) 0px,
-      rgba(255, 255, 255, 0.045) 1px,
-      transparent 1px,
-      transparent 3px
-    ),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
-  animation: intro-cctv-jitter 0.18s steps(2) infinite;
-}
-
-.intro-scare--feed .intro-scare__static,
-.intro-scare--near .intro-scare__static,
-.intro-scare--close .intro-scare__static {
-  opacity: 0.42;
-}
-
-.intro-scare--cut .intro-scare__static {
-  opacity: 0.9;
-}
-
-.intro-scare--strike .intro-scare__static {
-  opacity: 0.82;
-}
-
-.intro-scare__tear {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(
-      180deg,
-      transparent 0 18%,
-      rgba(255, 255, 255, 0.18) 18.5%,
-      rgba(224, 27, 47, 0.45) 19.5%,
-      transparent 21%,
-      transparent 54%,
-      rgba(255, 46, 67, 0.32) 54.5%,
-      rgba(255, 255, 255, 0.22) 55.5%,
-      transparent 57.5%,
-      transparent 82%,
-      rgba(224, 27, 47, 0.36) 83%,
-      transparent 84.5%
-    );
-}
-
-.intro-scare--cut .intro-scare__tear {
-  opacity: 1;
-  animation: intro-vhs-tear 0.12s steps(2) infinite;
-}
-
-.intro-scare--strike .intro-scare__tear {
-  opacity: 0.9;
-  animation: intro-vhs-tear 0.1s steps(2) infinite;
-}
-
-.intro-scare__face {
+.intro-scare__faces,
+.intro-scare__faces-echo {
   position: absolute;
   inset: 0;
   opacity: 0;
   background-color: #000;
-  background-image: url("./attached_assets/generated_images/dead-node-jumpscare-face.jpg");
-  background-position: center 40%;
+  background-image: url("./attached_assets/generated_images/dead-node-merged-faces.jpg");
+  background-position: center 46%;
   background-repeat: no-repeat;
-  background-size: min(96vh, 98vw) auto;
-  filter: contrast(1.55) brightness(0.95) grayscale(0.7);
-  transform: scale(0.86);
+  background-size: min(94vh, 96vw) auto;
   will-change: transform, opacity, filter;
 }
 
-.intro-scare__face::before,
-.intro-scare__face::after {
+.intro-scare__faces {
+  filter: contrast(1.22) brightness(0.42) saturate(0.75);
+  transform: scale(0.82);
+}
+
+.intro-scare__faces::before,
+.intro-scare__faces::after {
   position: absolute;
   inset: 0;
   content: "";
@@ -1622,21 +1523,114 @@ body.connection-impact .footer {
   mix-blend-mode: screen;
 }
 
-.intro-scare--strike .intro-scare__face {
+.intro-scare__faces-echo {
+  background-color: transparent;
+  mix-blend-mode: lighten;
+  filter: contrast(1.45) brightness(0.55) sepia(0.32) hue-rotate(-28deg);
+  transform: scale(0.96) scaleX(-1) rotate(-3deg);
+  pointer-events: none;
+}
+
+/* Step 2: Faint faces emerge from pitch darkness */
+.intro-scare--emerge .intro-scare__faces {
+  animation: intro-faces-emerge 0.68s ease-out forwards;
+}
+
+.intro-scare--emerge .intro-scare__faces-echo {
+  animation: intro-echo-emerge 0.68s ease-out forwards;
+}
+
+/* Step 3: Faces overlap, melt into each other, and grow closer */
+.intro-scare--merge .intro-scare__faces {
+  animation: intro-faces-merge 0.62s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+.intro-scare--merge .intro-scare__faces-echo {
+  animation: intro-echo-merge 0.62s ease-in-out forwards;
+}
+
+/* Step 4: Sudden distortion lunge + red RGB glitch */
+.intro-scare--strike .intro-scare__faces {
   opacity: 1;
-  animation: intro-face-lunge 0.52s cubic-bezier(0.12, 0.88, 0.2, 1) forwards;
+  animation: intro-faces-strike 0.54s cubic-bezier(0.12, 0.88, 0.2, 1) forwards;
 }
 
-.intro-scare--strike .intro-scare__face::before {
-  opacity: 0.55;
-  filter: contrast(1.8) sepia(1) saturate(6) hue-rotate(-52deg);
-  animation: intro-rgb-red 0.14s steps(2) infinite;
+.intro-scare--strike .intro-scare__faces-echo {
+  opacity: 0.48;
+  animation: intro-echo-strike 0.54s steps(3, end) forwards;
 }
 
-.intro-scare--strike .intro-scare__face::after {
-  opacity: 0.35;
-  filter: contrast(1.8) brightness(1.1);
-  animation: intro-rgb-shift 0.16s steps(2) infinite;
+.intro-scare--strike .intro-scare__faces::before {
+  opacity: 0.6;
+  filter: contrast(1.85) sepia(1) saturate(6.5) hue-rotate(-52deg);
+  animation: intro-rgb-red 0.13s steps(2) infinite;
+}
+
+.intro-scare--strike .intro-scare__faces::after {
+  opacity: 0.38;
+  filter: contrast(1.85) brightness(1.12);
+  animation: intro-rgb-shift 0.15s steps(2) infinite;
+}
+
+.intro-scare__static {
+  position: absolute;
+  inset: -4%;
+  opacity: 0;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.05) 0px,
+      rgba(255, 255, 255, 0.05) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.94' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.58'/%3E%3C/svg%3E");
+  animation: intro-cctv-jitter 0.16s steps(2) infinite;
+}
+
+.intro-scare--emerge .intro-scare__static {
+  opacity: 0.38;
+}
+
+.intro-scare--merge .intro-scare__static {
+  opacity: 0.56;
+}
+
+.intro-scare--strike .intro-scare__static {
+  opacity: 0.88;
+}
+
+.intro-scare__tear {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      180deg,
+      transparent 0 14%,
+      rgba(255, 255, 255, 0.16) 14.5%,
+      rgba(195, 16, 36, 0.48) 15.6%,
+      transparent 17%,
+      transparent 48%,
+      rgba(224, 27, 47, 0.36) 48.6%,
+      rgba(255, 255, 255, 0.22) 49.4%,
+      transparent 51.5%,
+      transparent 78%,
+      rgba(180, 12, 30, 0.42) 79%,
+      transparent 80.8%
+    );
+}
+
+.intro-scare--merge .intro-scare__tear {
+  opacity: 0.45;
+  animation: intro-vhs-tear 0.24s steps(2) infinite;
+}
+
+.intro-scare--strike .intro-scare__tear {
+  opacity: 0.96;
+  animation: intro-vhs-tear 0.09s steps(2) infinite;
 }
 
 .intro-scare__flash {
@@ -1645,12 +1639,12 @@ body.connection-impact .footer {
   opacity: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at center, rgba(255, 24, 48, 0.56) 0%, rgba(118, 0, 14, 0.88) 100%);
+    radial-gradient(ellipse at center, rgba(224, 20, 42, 0.54) 0%, rgba(105, 0, 12, 0.88) 100%);
   mix-blend-mode: screen;
 }
 
 .intro-scare--strike .intro-scare__flash {
-  animation: intro-red-flash 0.5s steps(2, end) forwards;
+  animation: intro-red-flash 0.52s steps(2, end) forwards;
 }
 
 .intro-scare__hud {
@@ -1660,7 +1654,7 @@ body.connection-impact .footer {
   flex-direction: column;
   justify-content: space-between;
   padding: clamp(16px, 4vw, 32px);
-  color: rgba(232, 230, 227, 0.68);
+  color: rgba(232, 230, 227, 0.65);
   font-family: var(--font-mono);
   font-size: clamp(0.68rem, 1.8vw, 0.86rem);
   letter-spacing: 0.18em;
@@ -1669,14 +1663,13 @@ body.connection-impact .footer {
   text-shadow: 0 0 8px rgba(0, 0, 0, 0.95);
 }
 
-.intro-scare--feed .intro-scare__hud,
-.intro-scare--near .intro-scare__hud,
-.intro-scare--close .intro-scare__hud,
+.intro-scare--emerge .intro-scare__hud,
+.intro-scare--merge .intro-scare__hud,
 .intro-scare--strike .intro-scare__hud {
   opacity: 1;
 }
 
-.intro-scare--close .intro-scare__hud,
+.intro-scare--merge .intro-scare__hud,
 .intro-scare--strike .intro-scare__hud {
   color: var(--red-bright);
 }
@@ -1705,9 +1698,95 @@ body.connection-impact .footer {
   animation: rec-blink 0.65s steps(2) infinite;
 }
 
-@keyframes intro-corridor-hum {
-  0%, 100% { filter: contrast(1.25) brightness(0.72) grayscale(1); }
-  50% { filter: contrast(1.32) brightness(0.64) grayscale(1); }
+@keyframes intro-faces-emerge {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+    filter: contrast(1.15) brightness(0.24) saturate(0.65);
+  }
+  100% {
+    opacity: 0.36;
+    transform: scale(0.88);
+    filter: contrast(1.3) brightness(0.5) saturate(0.8);
+  }
+}
+
+@keyframes intro-echo-emerge {
+  0% {
+    opacity: 0;
+    transform: scale(0.98) scaleX(-1) rotate(-4deg) translate(-2%, 1%);
+  }
+  100% {
+    opacity: 0.16;
+    transform: scale(0.94) scaleX(-1) rotate(-2deg) translate(-1%, 0);
+  }
+}
+
+@keyframes intro-faces-merge {
+  0% {
+    opacity: 0.36;
+    transform: scale(0.88);
+    filter: contrast(1.3) brightness(0.5) saturate(0.8);
+  }
+  45% {
+    opacity: 0.68;
+    transform: scale(1.02) translate(-0.8%, 0.5%);
+    filter: contrast(1.48) brightness(0.76) saturate(0.92);
+  }
+  100% {
+    opacity: 0.94;
+    transform: scale(1.16) translate(0.6%, -0.4%);
+    filter: contrast(1.62) brightness(0.94) saturate(1.05);
+  }
+}
+
+@keyframes intro-echo-merge {
+  0% {
+    opacity: 0.16;
+    transform: scale(0.94) scaleX(-1) rotate(-2deg) translate(-1%, 0);
+  }
+  50% {
+    opacity: 0.42;
+    transform: scale(1.08) scaleX(-1) rotate(2deg) translate(2%, -1%);
+  }
+  100% {
+    opacity: 0.52;
+    transform: scale(1.22) scaleX(-1) rotate(-1deg) translate(-1.5%, 1%);
+  }
+}
+
+@keyframes intro-faces-strike {
+  0% {
+    opacity: 0.95;
+    transform: scale(1.16);
+    filter: contrast(1.85) brightness(1.15) saturate(1.15);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.28) translate(-1.8%, -1.2%);
+    filter: contrast(1.9) brightness(1.08) sepia(0.26) hue-rotate(-24deg);
+  }
+  42% {
+    opacity: 0.98;
+    transform: scale(1.34) translate(2%, 1%);
+    filter: contrast(2) brightness(0.96) sepia(0.38) hue-rotate(-30deg);
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1.4) translate(-1.2%, -0.8%);
+    filter: contrast(1.8) brightness(1.12) sepia(0.3) hue-rotate(-26deg);
+  }
+  100% {
+    opacity: 0.88;
+    transform: scale(1.46) translate(0, 0);
+    filter: contrast(1.6) brightness(0.72) grayscale(0.35);
+  }
+}
+
+@keyframes intro-echo-strike {
+  0% { opacity: 0.55; transform: scale(1.24) scaleX(-1) translate(3%, -2%); }
+  50% { opacity: 0.3; transform: scale(1.38) scaleX(-1) translate(-3%, 2%); }
+  100% { opacity: 0.45; transform: scale(1.48) scaleX(-1) translate(1%, -1%); }
 }
 
 @keyframes intro-cctv-jitter {
@@ -1745,39 +1824,6 @@ body.connection-impact .footer {
   100% { transform: translate(5px, -1px); clip-path: inset(12% 0 58% 0); }
 }
 
-@keyframes intro-face-lunge {
-  0% {
-    opacity: 0.5;
-    transform: scale(0.86) translate(0, 3%);
-    filter: contrast(2.0) brightness(0.65) grayscale(0.85);
-  }
-  16% {
-    opacity: 1;
-    transform: scale(1.12) translate(-1.8%, -1.4%);
-    filter: contrast(1.75) brightness(1.18) sepia(0.28) hue-rotate(-26deg);
-  }
-  34% {
-    opacity: 0.98;
-    transform: scale(1.22) translate(2%, 1.2%);
-    filter: contrast(1.85) brightness(0.96) sepia(0.4) hue-rotate(-32deg);
-  }
-  56% {
-    opacity: 1;
-    transform: scale(1.3) translate(-1.4%, -1%);
-    filter: contrast(1.75) brightness(1.12) sepia(0.32) hue-rotate(-28deg);
-  }
-  80% {
-    opacity: 0.95;
-    transform: scale(1.36) translate(1%, 0.6%);
-    filter: contrast(1.65) brightness(0.92) grayscale(0.35);
-  }
-  100% {
-    opacity: 0.88;
-    transform: scale(1.4) translate(0, 0);
-    filter: contrast(1.5) brightness(0.75) grayscale(0.5);
-  }
-}
-
 @keyframes intro-red-flash {
   0% { opacity: 0.96; }
   20% { opacity: 0.14; }
@@ -1788,8 +1834,9 @@ body.connection-impact .footer {
 }
 
 @media (max-width: 640px) {
-  .intro-scare__face {
+  .intro-scare__faces,
+  .intro-scare__faces-echo {
     background-size: cover;
-    background-position: center 36%;
+    background-position: center 42%;
   }
 }

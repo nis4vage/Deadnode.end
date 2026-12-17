@@ -809,10 +809,8 @@ function runOpeningIntro() {
   let finished = false;
   const timers = [];
   const INTRO_CLASSES = [
-    "intro-scare--feed",
-    "intro-scare--cut",
-    "intro-scare--near",
-    "intro-scare--close",
+    "intro-scare--emerge",
+    "intro-scare--merge",
     "intro-scare--strike",
     "intro-scare--exit",
   ];
@@ -836,52 +834,37 @@ function runOpeningIntro() {
     if (e.key === "Escape") finishIntro();
   }
 
+  /* Step 1: Brief pitch-black screen */
   setIntroStage(null);
   introScare.hidden = false;
   document.body.style.overflow = "hidden";
   document.addEventListener("keydown", onIntroKey);
 
-  /* Beat 1: Brief pitch-black void -> old CCTV corridor opens with distant tall silhouette */
+  /* Step 2: Faint overlapping faces emerge in the darkness */
   timers.push(setTimeout(() => {
-    if (introFeedLabel) introFeedLabel.textContent = "CORRIDOR B — FEED LIVE";
-    setIntroStage("intro-scare--feed");
-  }, 260));
+    if (introFeedLabel) introFeedLabel.textContent = "FEED UNSTABLE // CAM-57";
+    setIntroStage("intro-scare--emerge");
+  }, 300));
 
-  /* VHS dropout #1 */
+  /* Step 3: Faces blend together and swell toward the camera */
   timers.push(setTimeout(() => {
-    setIntroStage("intro-scare--cut");
-  }, 820));
+    if (introFeedLabel) introFeedLabel.textContent = "SIGNAL OVERLAP // DO NOT LOOK";
+    setIntroStage("intro-scare--merge");
+  }, 960));
 
-  /* Beat 2: Figure snaps closer */
-  timers.push(setTimeout(() => {
-    if (introFeedLabel) introFeedLabel.textContent = "MOTION DETECTED // CAM-57";
-    setIntroStage("intro-scare--near");
-  }, 930));
-
-  /* VHS dropout #2 */
-  timers.push(setTimeout(() => {
-    setIntroStage("intro-scare--cut");
-  }, 1340));
-
-  /* Beat 3: Figure towers right in front of the lens */
-  timers.push(setTimeout(() => {
-    if (introFeedLabel) introFeedLabel.textContent = "PROXIMITY ALERT // CAM-57";
-    setIntroStage("intro-scare--close");
-  }, 1440));
-
-  /* Beat 4: Sudden extreme close-up deformed face lunge + red glitch + shake + horror sting */
+  /* Step 4: Sudden VHS/red glitch distortion, shake, and short horror sound */
   timers.push(setTimeout(() => {
     if (introFeedLabel) introFeedLabel.textContent = "SIGNAL BREACH // CAM-57";
     setIntroStage("intro-scare--strike");
     playHorrorSting(0.4);
-  }, 1700));
+  }, 1560));
 
-  /* Beat 5: Rapid cut to DEAD NODE homepage */
+  /* Step 5: Rapid cut to the untouched DEAD NODE homepage */
   timers.push(setTimeout(() => {
     introScare.classList.add("intro-scare--exit");
-  }, 2220));
+  }, 2100));
 
-  timers.push(setTimeout(finishIntro, 2360));
+  timers.push(setTimeout(finishIntro, 2260));
 }
 
 runOpeningIntro();
