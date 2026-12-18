@@ -7,6 +7,7 @@ import {
   processServerCommand,
   saveStoryState,
   SECRET_FILES,
+  STORY_CLUES,
   STORY_STORAGE_KEY,
 } from "../server-story.js";
 
@@ -23,15 +24,23 @@ function advance(state, ...commands) {
   return { state, result };
 }
 
-function unlockEndingPath({ nisa = "TRUST NISA", evidence = "PRESERVE FOOTAGE", signal = "FOLLOW SIGNAL" } = {}) {
-  const { state } = advance(
-    createStoryState(),
+function startGame() {
+  return run(createStoryState(), "START INVESTIGATION").state;
+}
+
+function unlockEndingPath({
+  nisa = "TRUST NISA",
+  evidence = "PRESERVE FOOTAGE",
+  signal = nisa === "REPORT NISA" ? "SEVER LINK" : "FOLLOW SIGNAL",
+} = {}) {
+  return advance(
+    startGame(),
     "READ BOOT.LOG",
     "READ NISA.MEMO",
     `CHOOSE ${nisa}`,
-    "READ CAM_INDEX",
     "CAMERA 01",
     "CAMERA 02",
+    "READ CAM_INDEX",
     "READ INCIDENT_57",
     "TRACE",
     `CHOOSE ${signal}`,
@@ -39,166 +48,173 @@ function unlockEndingPath({ nisa = "TRUST NISA", evidence = "PRESERVE FOOTAGE", 
     "CAMERA 03",
     `CHOOSE ${evidence}`,
     "READ LAST_PACKET",
-  );
-  return state;
-}
-
-function unlockAllFileGates() {
-  return advance(
-    createStoryState(),
-    "READ BOOT.LOG",
-    "READ NISA.MEMO",
-    "READ CAM_INDEX",
-    "CAMERA 01",
-    "CAMERA 02",
-    "READ INCIDENT_57",
-    "TRACE",
-    "CHOOSE FOLLOW SIGNAL",
-    "READ MIRROR_MAP",
-    "CAMERA 03",
-    "CHOOSE PRESERVE FOOTAGE",
   ).state;
 }
 
-test("HELP explains commands, saved progress, and fictional scope", () => {
-  const result = run(createStoryState(), "help");
-  const text = result.lines.map(({ text: value }) => value).join(" ");
-  for (const command of ["HELP", "FILES", "READ", "STATUS", "CAMERA", "TRACE", "CHOOSE", "EXIT"]) {
-    assert.match(text, new RegExp(command));
+test("HELP and START explain and begin a fictional investigation", () => {
+  const help = run(createStoryState(), "HELP");
+  const helpText = help.lines.map(({ text }) => text).join(" ");
+  for (const command of ["HELP", "FILES", "STATUS", "CAMERA", "TRACE", "READ", "CHOOSE", "EXIT"]) {
+    assert.match(helpText, new RegExp(command));
   }
-  assert.match(text, /saved locally/i);
-  assert.match(text, /fictional simulations/i);
+  assert.match(helpText, /fictional simulations/i);
+  assert.equal(help.state.gameStarted, false);
+
+  const started = run(help.state, "START INVESTIGATION");
+  assert.equal(started.state.gameStarted, true);
+  assert.match(started.lines.map(({ text }) => text).join(" "), /SESSION 57 IS LISTENING/);
 });
 
-test("FILES reveals all six records with clear progressive unlock instructions", () => {
-  let state = createStoryState();
-  const initial = run(state, "FILES");
+test("the six archive records unlock in order and always explain sealed requirements", () => {
   assert.equal(SECRET_FILES.length, 6);
+  assert.equal(STORY_CLUES.length, 6);
+  let state = startGame();
+  const initial = run(state, "FILES");
   for (const file of SECRET_FILES) assert.ok(initial.lines.some(({ text }) => text.includes(file.id)));
   assert.match(initial.lines.find(({ text }) => text.includes("NISA.MEMO")).text, /READ BOOT\.LOG FIRST/);
+  assert.equal(initial.actions.find((action) => action.command === "READ BOOT.LOG").disabled, false);
+  assert.ok(initial.actions.some((action) => action.disabled));
 
   state = run(state, "READ BOOT.LOG").state;
   assert.match(run(state, "READ CAM_INDEX").lines[0].text, /READ NISA\.MEMO FIRST/);
-  assert.equal(run(state, "READ NISA.MEMO").state.discoveredFiles.length, 2);
   state = run(state, "READ NISA.MEMO").state;
-  const cameraIndex = run(state, "READ CAM_INDEX");
-  assert.match(cameraIndex.lines[0].text, /CAM_INDEX \/\/ CAMERA MAP/);
-  state = cameraIndex.state;
-  assert.match(run(state, "READ INCIDENT_57").lines[0].text, /CAMERA 01 AND CAMERA 02/);
-
+  assert.match(run(state, "READ CAM_INDEX").lines[0].text, /VIEW CAMERA 01 AND CAMERA 02/);
   state = advance(state, "CAMERA 01", "CAMERA 02").state;
+  state = run(state, "READ CAM_INDEX").state;
   state = run(state, "READ INCIDENT_57").state;
-  assert.match(run(state, "READ MIRROR_MAP").lines[0].text, /RUN TRACE/);
-  state = advance(state, "TRACE", "CHOOSE FOLLOW SIGNAL").state;
+  assert.match(run(state, "READ MIRROR_MAP").lines[0].text, /RUN TRACE FIRST/);
+  state = advance(state, "TRACE", "CHOOSE TRUST NISA", "CHOOSE FOLLOW SIGNAL").state;
   state = run(state, "READ MIRROR_MAP").state;
-  assert.match(run(state, "READ LAST_PACKET").lines[0].text, /CAMERA 03/);
+  assert.match(run(state, "READ LAST_PACKET").lines[0].text, /VIEW CAMERA 03/);
   state = advance(state, "CAMERA 03", "CHOOSE PRESERVE FOOTAGE").state;
   const lastPacket = run(state, "READ LAST_PACKET");
-  assert.match(lastPacket.lines.map(({ text: value }) => value).join(" "), /two voices speaking/);
+  assert.match(lastPacket.lines.map(({ text }) => text).join(" "), /two voices speaking/);
   assert.equal(lastPacket.state.discoveredFiles.length, 6);
-  assert.equal(lastPacket.state.storyClues.length, 10);
+  assert.equal(lastPacket.state.storyClues.length, 6);
 });
 
-test("each archive file has distinct content and repeated reads do not duplicate progress", () => {
-  const stateWithUnlockedFiles = unlockAllFileGates();
-  const storyTexts = SECRET_FILES.map((file) =>
-    run(stateWithUnlockedFiles, `READ ${file.id}`).lines.map(({ text }) => text).join(" "),
-  );
-  assert.equal(new Set(storyTexts).size, 6);
-  assert.equal(run(createStoryState(), "READ MISSING.FILE").lines[0].text.includes("FILE NOT FOUND"), true);
-
+test("all archive records contain distinct readable story text", () => {
   const state = unlockEndingPath();
-  const readAgain = run(state, "READ BOOT.LOG").state;
-  assert.equal(readAgain.discoveredFiles.length, state.discoveredFiles.length);
-  assert.equal(readAgain.storyClues.length, state.storyClues.length);
+  const texts = SECRET_FILES.map((file) =>
+    run(state, `READ ${file.id}`).lines.map(({ text }) => text).join(" "),
+  );
+  assert.equal(new Set(texts).size, 6);
+  assert.match(run(state, "READ MISSING.FILE").lines[0].text, /FILE NOT FOUND/);
+  const repeated = run(state, "READ BOOT.LOG").state;
+  assert.equal(repeated.discoveredFiles.length, 6);
+  assert.equal(repeated.storyClues.length, 6);
 });
 
-test("CAMERA menu and all three recordings are fictional and uniquely counted", () => {
-  const menu = run(createStoryState(), "CAMERA");
+test("CAMERA menu and three recordings count unique views and repeat visits", () => {
+  assert.match(run(createStoryState(), "CAMERA").lines[0].text, /SEALED/);
+  let state = startGame();
+  const menu = run(state, "CAMERA");
   assert.equal(menu.actions.length, 3);
-  let state = createStoryState();
   for (const id of ["01", "02", "03"]) {
     const result = run(state, `CAMERA ${id}`);
     assert.equal(result.camera.id, id);
+    assert.equal(result.camera.firstView, true);
     assert.match(result.lines[1].text, /no real camera/i);
     state = result.state;
   }
-  state = run(state, "CAMERA 02").state;
-  assert.deepEqual(state.cameraViews, ["01", "02", "03"]);
-  assert.equal(state.storyClues.filter((clue) => clue === "CAM_02").length, 1);
+  const revisit = run(state, "CAMERA 02");
+  assert.equal(revisit.camera.firstView, false);
+  assert.equal(revisit.camera.visitCount, 2);
+  assert.deepEqual(revisit.state.cameraDiscoveries, ["01", "02", "03"]);
+  assert.deepEqual(revisit.state.cameraViews, ["01", "02", "03"]);
+  assert.equal(revisit.state.cameraVisitCounts["02"], 2);
+  assert.equal(revisit.state.storyClues.length, 3);
   assert.match(run(state, "CAMERA 99").lines[0].text, /COMMAND NOT RECOGNIZED/);
 });
 
-test("STATUS accurately reports counts, decisions, clues, requirements, and stable integrity", () => {
-  const state = unlockEndingPath({ signal: "SEVER LINK", evidence: "PURGE FOOTAGE", nisa: "REPORT NISA" });
+test("STATUS reports accurate saved counts, decisions, clues, and fixed integrity", () => {
+  const state = unlockEndingPath({ signal: "FOLLOW SIGNAL", nisa: "TRUST NISA", evidence: "PRESERVE FOOTAGE" });
   const first = run(state, "STATUS");
   const second = run(first.state, "STATUS");
-  const text = first.lines.map(({ text: value }) => value).join(" ");
+  const text = first.lines.map(({ text: line }) => line).join(" ");
   assert.match(text, /RECORDS OPENED: 6\/6/);
   assert.match(text, /CCTV RECORDINGS VIEWED: 3\/3/);
-  assert.match(text, /STORY CLUES DISCOVERED: 10\/10/);
-  assert.match(text, /TRACE: SEVER/);
-  assert.match(text, /NISA: REPORT/);
-  assert.match(text, /FOOTAGE: PURGE/);
-  assert.match(text, /FINAL REQUIREMENTS: MET/);
-  assert.equal(first.lines[1].text, second.lines[1].text);
+  assert.match(text, /CLUES: 6\/6/);
+  assert.match(text, /TRACE: FOLLOW/);
+  assert.match(text, /NISA: TRUST/);
+  assert.match(text, /FOOTAGE: PRESERVE/);
+  assert.match(text, /FINAL INVESTIGATION: COMPLETE/);
+  assert.match(text, /61% \/\/ FIXED MIRROR CHECKSUM/);
+  assert.equal(first.lines[2].text, second.lines[2].text);
 });
 
-test("TRACE follows the selected route and both choices require opening TRACE", () => {
-  assert.match(run(createStoryState(), "CHOOSE FOLLOW SIGNAL").lines[0].text, /RUN TRACE FIRST/);
-  let state = run(createStoryState(), "TRACE").state;
+test("TRACE must be run first and the route reflects the selected signal", () => {
+  assert.match(run(startGame(), "CHOOSE FOLLOW SIGNAL").lines[0].text, /RUN TRACE FIRST/);
+  let state = advance(startGame(), "TRACE", "CHOOSE TRUST NISA").state;
   state = run(state, "CHOOSE FOLLOW SIGNAL").state;
-  assert.match(run(state, "TRACE").lines[1].text, /FOLLOWED SIGNAL/);
+  assert.match(run(state, "TRACE").lines[1].text, /NISA \/ SESSION 57.*FOLLOWED SIGNAL/);
   state = run(state, "CHOOSE SEVER LINK").state;
   assert.match(run(state, "TRACE").lines[1].text, /LINK SEVERED/);
 });
 
-test("Nisa and footage choices require their source and can be changed later", () => {
-  assert.match(run(createStoryState(), "CHOOSE TRUST NISA").lines[0].text, /READ NISA\.MEMO FIRST/);
-  assert.match(run(createStoryState(), "CHOOSE PRESERVE FOOTAGE").lines[0].text, /OPEN CAMERA 03 FIRST/);
+test("choices require their source, can be changed, and do not duplicate repeated events", () => {
+  assert.match(run(startGame(), "CHOOSE TRUST NISA").lines[0].text, /READ NISA\.MEMO FIRST/);
+  assert.match(run(startGame(), "CHOOSE PRESERVE FOOTAGE").lines[0].text, /OPEN CAMERA 03 FIRST/);
 
-  let state = advance(createStoryState(), "READ BOOT.LOG", "READ NISA.MEMO", "CHOOSE TRUST NISA").state;
-  state = run(state, "CHOOSE REPORT NISA").state;
+  let state = advance(startGame(), "READ BOOT.LOG", "READ NISA.MEMO", "CHOOSE TRUST NISA").state;
+  const count = state.choiceHistory.length;
+  const repeated = run(state, "CHOOSE TRUST NISA");
+  assert.equal(repeated.state.choiceHistory.length, count);
+  assert.match(repeated.lines[0].text, /ALREADY SAVED/);
+  state = run(repeated.state, "CHOOSE REPORT NISA").state;
   assert.equal(state.choices.nisa, "report");
-  state = advance(state, "READ CAM_INDEX", "CAMERA 03", "CHOOSE PRESERVE FOOTAGE", "CHOOSE PURGE FOOTAGE").state;
+  state = advance(state, "CAMERA 01", "CAMERA 02", "CAMERA 03", "CHOOSE PRESERVE FOOTAGE", "CHOOSE PURGE FOOTAGE").state;
   assert.equal(state.choices.evidence, "purge");
+  assert.equal(state.choiceHistory.length, 4);
 });
 
-test("RESCUE NISA is unlocked only by trust, preserved evidence, and full investigation", () => {
-  const state = unlockEndingPath({ nisa: "TRUST NISA", evidence: "PRESERVE FOOTAGE", signal: "FOLLOW SIGNAL" });
+test("Nisa choice changes the Mirror Map unlock route without creating a dead end", () => {
+  let state = advance(startGame(), "READ BOOT.LOG", "READ NISA.MEMO", "CHOOSE TRUST NISA", "CAMERA 01", "CAMERA 02", "READ CAM_INDEX", "READ INCIDENT_57", "TRACE", "CHOOSE SEVER LINK").state;
+  assert.match(run(state, "READ MIRROR_MAP").lines[0].text, /TRUST NISA, THEN CHOOSE FOLLOW SIGNAL/);
+  state = run(state, "CHOOSE FOLLOW SIGNAL").state;
+  assert.equal(run(state, "READ MIRROR_MAP").state.discoveredFiles.includes("MIRROR_MAP"), true);
+
+  state = run(state, "CHOOSE REPORT NISA").state;
+  state = run(state, "CHOOSE SEVER LINK").state;
+  assert.equal(run(state, "READ MIRROR_MAP").state.discoveredFiles.includes("MIRROR_MAP"), true);
+});
+
+test("RESCUE NISA ending requires trust, follow, and preserved footage", () => {
+  const state = unlockEndingPath();
   const ending = run(state, "CHOOSE RESCUE NISA");
   assert.equal(ending.state.ending, "RESCUE NISA");
   assert.match(ending.lines[0].text, /ENDING 01/);
-  assert.ok(ending.state.storyClues.length >= 10);
+  assert.ok(ending.state.storyClues.length >= 6);
+  assert.match(run(ending.state, "STATUS").lines.map(({ text }) => text).join(" "), /ENDING: RESCUE NISA/);
 
   const reported = unlockEndingPath({ nisa: "REPORT NISA" });
   assert.match(run(reported, "CHOOSE RESCUE NISA").lines[0].text, /RESCUE NISA LOCKED/);
 });
 
-test("SHUT DOWN NODE follows the severed trace and remains reachable", () => {
-  const state = unlockEndingPath({ signal: "SEVER LINK" });
+test("SHUT DOWN NODE ending requires report and sever, and is reachable", () => {
+  const state = unlockEndingPath({ nisa: "REPORT NISA", signal: "SEVER LINK", evidence: "PURGE FOOTAGE" });
   const ending = run(state, "CHOOSE SHUT DOWN NODE");
   assert.equal(ending.state.ending, "SHUT DOWN NODE");
   assert.match(ending.lines[0].text, /ENDING 02/);
 
-  const following = unlockEndingPath({ signal: "FOLLOW SIGNAL" });
-  assert.match(run(following, "CHOOSE SHUT DOWN NODE").lines[0].text, /RUN TRACE AGAIN AND CHOOSE SEVER/);
+  const trusting = unlockEndingPath({ nisa: "TRUST NISA", signal: "FOLLOW SIGNAL" });
+  assert.match(run(trusting, "CHOOSE SHUT DOWN NODE").lines[0].text, /REPORT NISA AND CHOOSE SEVER LINK/);
 });
 
-test("PUBLISH EVIDENCE requires preservation and four opened records", () => {
+test("PUBLISH EVIDENCE requires preserved footage and is reachable", () => {
   const state = unlockEndingPath();
   assert.equal(run(state, "CHOOSE PUBLISH EVIDENCE").state.ending, "PUBLISH EVIDENCE");
   const purged = unlockEndingPath({ evidence: "PURGE FOOTAGE" });
   assert.match(run(purged, "CHOOSE PUBLISH EVIDENCE").lines[0].text, /PRESERVE CAMERA 03 FOOTAGE/);
 });
 
-test("local save restores all progress, validates data, and reports storage failures", () => {
+test("local storage restores every state category and sanitizes invalid values", () => {
   const values = new Map();
   const storage = {
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value),
   };
-  const progress = unlockEndingPath({ signal: "SEVER LINK" });
+  const progress = unlockEndingPath({ nisa: "REPORT NISA", signal: "SEVER LINK", evidence: "PURGE FOOTAGE" });
   progress.ending = "SHUT DOWN NODE";
   assert.equal(saveStoryState(progress, storage), true);
   assert.equal(values.has(STORY_STORAGE_KEY), true);
@@ -206,11 +222,16 @@ test("local save restores all progress, validates data, and reports storage fail
   assert.equal(loaded.available, true);
   assert.equal(loaded.saved, true);
   assert.deepEqual(loaded.state, normalizeStoryState(progress));
+  assert.deepEqual(loaded.state.cameraDiscoveries, ["01", "02", "03"]);
+  assert.equal(loaded.state.cameraVisitCounts["03"], 1);
+  assert.equal(loaded.state.choiceHistory.length, 3);
   assert.equal(loadStoryState({ getItem: () => "not-json" }).corrupted, true);
   assert.equal(saveStoryState(progress, { setItem: () => { throw new Error("blocked"); } }), false);
 });
 
-test("EXIT preserves local progress and unknown commands fail explicitly", () => {
-  assert.equal(run(createStoryState(), "EXIT").exit, true);
-  assert.match(run(createStoryState(), "FORMAT C:").lines[0].text, /COMMAND NOT RECOGNIZED/);
+test("EXIT leaves the local game state intact and unknown commands fail explicitly", () => {
+  const state = unlockEndingPath();
+  assert.equal(run(state, "EXIT").exit, true);
+  assert.deepEqual(run(state, "EXIT").state, state);
+  assert.match(run(state, "FORMAT C:").lines[0].text, /COMMAND NOT RECOGNIZED/);
 });

@@ -1,0 +1,171 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import {
+  getSavedLanguage,
+  LANGUAGE_STORAGE_KEY,
+  saveLanguage,
+  t,
+  translateStoryText,
+  UI_TEXT,
+} from "../i18n.js";
+import {
+  createStoryState,
+  normalizeServerCommand,
+  processServerCommand,
+  saveStoryState,
+  SECRET_FILES,
+  STORY_CLUES,
+  STORY_STORAGE_KEY,
+} from "../server-story.js";
+
+const memoryStorage = () => {
+  const values = new Map();
+  return {
+    values,
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  };
+};
+
+test("Turkish is the default and language preference is saved separately", () => {
+  const storage = memoryStorage();
+  assert.equal(getSavedLanguage(storage), "tr");
+  assert.equal(saveLanguage("en", storage), true);
+  assert.equal(getSavedLanguage(storage), "en");
+
+  const state = processServerCommand(createStoryState(), "START INVESTIGATION").state;
+  assert.equal(saveStoryState(state, storage), true);
+  const storyBeforeLanguageChange = storage.getItem(STORY_STORAGE_KEY);
+  assert.equal(saveLanguage("tr", storage), true);
+  assert.equal(storage.getItem(STORY_STORAGE_KEY), storyBeforeLanguageChange);
+  assert.equal(storage.getItem(LANGUAGE_STORAGE_KEY), "tr");
+});
+
+test("all static localization keys in the page have Turkish and English values", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const keys = [...html.matchAll(/data-i18n(?:-aria|-title|-alt|-placeholder|-data-text)="([^"]+)"/g)]
+    .map((match) => match[1]);
+  assert.ok(keys.length > 0);
+  for (const key of new Set(keys)) {
+    assert.ok(UI_TEXT[key], `missing UI translation key: ${key}`);
+    assert.equal(typeof t(key, "tr"), "string");
+    assert.equal(typeof t(key, "en"), "string");
+    assert.notEqual(t(key, "tr"), key);
+    assert.notEqual(t(key, "en"), key);
+  }
+});
+
+test("all archive files, clue labels, and camera text have Turkish translations", () => {
+  for (const file of SECRET_FILES) {
+    assert.notEqual(translateStoryText(file.title, "tr"), file.title, `${file.id} title`);
+    for (const line of file.lines) {
+      assert.notEqual(translateStoryText(line, "tr"), line, `${file.id}: ${line}`);
+    }
+  }
+  for (const clue of STORY_CLUES) {
+    assert.notEqual(translateStoryText(clue.label, "tr"), clue.label, clue.id);
+  }
+  for (const line of [
+    "CAM_01 // SERVICE CORRIDOR // 03:17:08",
+    "STATIC ████ SERVICE CORRIDOR ████ FRAME 0001",
+    "FRAME 0013: signal lost. A voice whispers, 'you came back.'",
+    "CAM_02 // SERVER RACKS // 03:17:41",
+    "FRAME 0010: the shape is closer. No intervening frames exist.",
+    "CAM_03 // UNASSIGNED SOURCE // LIVE BUFFER",
+    "The feed records the viewer-shaped reflection, then cuts to black.",
+  ]) {
+    assert.notEqual(translateStoryText(line, "tr"), line, line);
+  }
+});
+
+test("Turkish commands normalize to the same language-independent story actions", () => {
+  const aliases = new Map([
+    ["ARAŞTIRMAYI BAŞLAT", "START INVESTIGATION"],
+    ["yardım", "HELP"],
+    ["dosyalar", "FILES"],
+    ["durum", "STATUS"],
+    ["kamera 01", "CAMERA 01"],
+    ["iz sür", "TRACE"],
+    ["oku BOOT.LOG", "READ BOOT.LOG"],
+    ["seç Nisa'ya güven", "CHOOSE TRUST NISA"],
+    ["seç Nisa'yı bildir", "CHOOSE REPORT NISA"],
+    ["sinyali takip et", "CHOOSE FOLLOW SIGNAL"],
+    ["bağlantıyı kes", "CHOOSE SEVER LINK"],
+    ["görüntüyü koru", "CHOOSE PRESERVE FOOTAGE"],
+    ["görüntüyü sil", "CHOOSE PURGE FOOTAGE"],
+    ["nisa'yı kurtar", "CHOOSE RESCUE NISA"],
+    ["düğümü kapat", "CHOOSE SHUT DOWN NODE"],
+    ["kanıtı yayınla", "CHOOSE PUBLISH EVIDENCE"],
+    ["çıkış", "EXIT"],
+  ]);
+  for (const [localized, canonical] of aliases) {
+    assert.equal(normalizeServerCommand(localized), canonical, localized);
+  }
+  assert.deepEqual(
+    processServerCommand(createStoryState(), "ARAŞTIRMAYI BAŞLAT").state,
+    processServerCommand(createStoryState(), "START INVESTIGATION").state,
+  );
+});
+
+test("dynamic story notices and all five chapter headings are translated", () => {
+  const chapters = [
+    ["CHAPTER 1 // CONNECTION", "BÖLÜM 1 // BAĞLANTI"],
+    ["CHAPTER 2 // NISA", "BÖLÜM 2 // NİSA"],
+    ["CHAPTER 3 // CAMERA ARCHIVE", "BÖLÜM 3 // KAMERA ARŞİVİ"],
+    ["CHAPTER 4 // TRACE", "BÖLÜM 4 // İZ SÜRME"],
+    ["CHAPTER 5 // LAST PACKET", "BÖLÜM 5 // SON PAKET"],
+  ];
+  for (const [source, expected] of chapters) {
+    assert.equal(translateStoryText(source, "tr"), expected);
+    assert.equal(translateStoryText(source, "en"), source);
+  }
+
+  let state = createStoryState();
+  const commands = [
+    "", "FILES", "STATUS", "READ unknown", "CAMERA", "CAMERA 09", "TRACE",
+    "CHOOSE TRUST NISA", "HELP", "START INVESTIGATION", "START INVESTIGATION",
+    "FILES", "READ NISA.MEMO", "READ missing", "READ BOOT.LOG", "READ NISA.MEMO",
+    "CHOOSE TRUST NISA", "CHOOSE TRUST NISA", "CHOOSE REPORT NISA", "CAMERA",
+    "CAMERA 01", "CAMERA 01", "CAMERA 02", "READ CAM_INDEX", "READ INCIDENT_57",
+    "TRACE", "TRACE", "CHOOSE FOLLOW SIGNAL", "CHOOSE FOLLOW SIGNAL",
+    "CHOOSE SEVER LINK", "READ INCIDENT_57", "FILES", "READ MIRROR_MAP",
+    "CAMERA 03", "CAMERA 03", "CHOOSE PRESERVE FOOTAGE",
+    "CHOOSE PRESERVE FOOTAGE", "CHOOSE PURGE FOOTAGE", "READ LAST_PACKET",
+    "CHOOSE RESCUE NISA", "CHOOSE PUBLISH EVIDENCE", "CHOOSE SHUT DOWN NODE",
+    "HELP", "STATUS", "EXIT",
+  ];
+  for (const command of commands) {
+    const result = processServerCommand(state, command);
+    state = result.state;
+    for (const { text } of result.lines) {
+      assert.notEqual(translateStoryText(text, "tr"), text, `${command}: ${text}`);
+      assert.equal(translateStoryText(text, "en"), text);
+    }
+  }
+});
+
+test("all three ending titles and their narrative lines are localized", () => {
+  for (const [ending, expectedTitle] of [
+    ["RESCUE NISA", "SON 01 // ÖTEKİ TARAF"],
+    ["SHUT DOWN NODE", "SON 02 // MÜHÜRLÜ ODA"],
+    ["PUBLISH EVIDENCE", "SON 03 // AÇIK SİNYAL"],
+  ]) {
+    const nisa = ending === "SHUT DOWN NODE" ? "REPORT NISA" : "TRUST NISA";
+    const signal = ending === "SHUT DOWN NODE" ? "SEVER LINK" : "FOLLOW SIGNAL";
+    let state = createStoryState();
+    for (const command of [
+      "START INVESTIGATION", "READ BOOT.LOG", "READ NISA.MEMO",
+      `CHOOSE ${nisa}`, "CAMERA 01", "CAMERA 02", "READ CAM_INDEX",
+      "READ INCIDENT_57", "TRACE", `CHOOSE ${signal}`, "READ MIRROR_MAP",
+      "CAMERA 03", "CHOOSE PRESERVE FOOTAGE", "READ LAST_PACKET",
+    ]) {
+      state = processServerCommand(state, command).state;
+    }
+    const result = processServerCommand(state, `CHOOSE ${ending}`);
+    assert.equal(translateStoryText(result.lines[0].text, "tr"), expectedTitle);
+    for (const { text } of result.lines.slice(1)) {
+      assert.notEqual(translateStoryText(text, "tr"), text, `${ending}: ${text}`);
+    }
+  }
+});

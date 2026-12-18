@@ -166,14 +166,17 @@ export function normalizeStoryState(value) {
     key,
     allowed.has(legacyChoices[key]) ? legacyChoices[key] : null,
   ]));
-  const choiceHistory = Array.isArray(state.choiceHistory)
+  const savedChoiceHistory = Array.isArray(state.choiceHistory)
     ? state.choiceHistory
       .filter((entry) => entry && CHOICE_VALUES[entry.key]?.has(entry.value))
       .slice(-30)
       .map(({ key, value }) => ({ key, value }))
     : [];
+  const choiceHistory = savedChoiceHistory.length
+    ? savedChoiceHistory
+    : Object.entries(choices).filter(([, value]) => value).map(([key, value]) => ({ key, value }));
   return {
-    gameStarted: Boolean(state.gameStarted || discoveredFiles.length || cameraViews.length || state.ending),
+    gameStarted: Boolean(state.gameStarted || discoveredFiles.length || cameraViews.length || state.ending || state.traceVisited || Object.values(choices).some(Boolean)),
     discoveredFiles,
     cameraViews,
     cameraDiscoveries,
@@ -188,7 +191,8 @@ export function normalizeStoryState(value) {
 
 export function getCurrentChapter(state) {
   if (!state.gameStarted) return { number: 1, title: "CONNECTION" };
-  if (!state.discoveredFiles.includes("BOOT.LOG") || !state.discoveredFiles.includes("NISA.MEMO")) {
+  if (!state.discoveredFiles.includes("BOOT.LOG")) return { number: 1, title: "CONNECTION" };
+  if (!state.discoveredFiles.includes("NISA.MEMO")) {
     return { number: 2, title: "NISA" };
   }
   if (!state.discoveredFiles.includes("CAM_INDEX") || !state.discoveredFiles.includes("INCIDENT_57")) {
@@ -200,6 +204,7 @@ export function getCurrentChapter(state) {
 
 export function getNextObjective(state) {
   if (!state.gameStarted) return "Select START INVESTIGATION to begin the local story.";
+  if (state.ending) return `ENDING RECORDED: ${state.ending}. Select NEW GAME to replay.`;
   if (!state.discoveredFiles.includes("BOOT.LOG")) return "Open BOOT.LOG to learn why the server restarted.";
   if (!state.discoveredFiles.includes("NISA.MEMO")) return "Read NISA.MEMO and decide whether to trust her.";
   if (!state.cameraViews.includes("01")) return "Review CAMERA 01 and find the moving corridor figure.";
@@ -215,7 +220,7 @@ export function getNextObjective(state) {
   if (!state.cameraViews.includes("03")) return "Open CAMERA 03 and inspect the unassigned source.";
   if (!state.choices.evidence) return "Choose PRESERVE FOOTAGE or PURGE FOOTAGE for CAMERA 03.";
   if (!state.discoveredFiles.includes("LAST_PACKET")) return "Read LAST_PACKET to reveal the final message.";
-  const endings = getEndingActions(state).map(({ label }) => label);
+  const endings = getEndingActions(state).filter(({ disabled }) => !disabled).map(({ label }) => label);
   if (endings.length) return `Choose an ending: ${endings.join(" / ")}.`;
   return "Revisit NISA.MEMO, CAMERA 03, or TRACE to change a decision and unlock an ending.";
 }
@@ -256,6 +261,79 @@ export function saveStoryState(state, storage) {
   } catch {
     return false;
   }
+}
+
+export function normalizeServerCommand(rawCommand) {
+  const command = String(rawCommand ?? "").trim().replace(/\s+/g, " ");
+  const upper = command.toUpperCase();
+  const aliases = [
+    ["ARAŞTIRMAYI BAŞLAT", "START INVESTIGATION"],
+    ["ARASTIRMAYI BASLAT", "START INVESTIGATION"],
+    ["NİSA'YI KURTAR", "CHOOSE RESCUE NISA"],
+    ["NISA'YI KURTAR", "CHOOSE RESCUE NISA"],
+    ["DÜĞÜMÜ KAPAT", "CHOOSE SHUT DOWN NODE"],
+    ["DUGUMU KAPAT", "CHOOSE SHUT DOWN NODE"],
+    ["KANITI YAYINLA", "CHOOSE PUBLISH EVIDENCE"],
+    ["NİSA'YA GÜVEN", "CHOOSE TRUST NISA"],
+    ["NISA'YA GÜVEN", "CHOOSE TRUST NISA"],
+    ["NISA'YA GUVEN", "CHOOSE TRUST NISA"],
+    ["NİSA'YI BİLDİR", "CHOOSE REPORT NISA"],
+    ["NISA'YI BİLDİR", "CHOOSE REPORT NISA"],
+    ["NISA'YI BILDIR", "CHOOSE REPORT NISA"],
+    ["SİNYALİ TAKİP ET", "CHOOSE FOLLOW SIGNAL"],
+    ["SİNYALİ TAKIP ET", "CHOOSE FOLLOW SIGNAL"],
+    ["SINYALI TAKIP ET", "CHOOSE FOLLOW SIGNAL"],
+    ["BAĞLANTIYI KES", "CHOOSE SEVER LINK"],
+    ["BAGLANTIYI KES", "CHOOSE SEVER LINK"],
+    ["GÖRÜNTÜYÜ KORU", "CHOOSE PRESERVE FOOTAGE"],
+    ["GORUNTUYU KORU", "CHOOSE PRESERVE FOOTAGE"],
+    ["GÖRÜNTÜYÜ SİL", "CHOOSE PURGE FOOTAGE"],
+    ["GÖRÜNTÜYÜ SIL", "CHOOSE PURGE FOOTAGE"],
+    ["GORUNTUYU SIL", "CHOOSE PURGE FOOTAGE"],
+    ["İZ SÜR", "TRACE"],
+    ["IZ SÜR", "TRACE"],
+    ["IZ SUR", "TRACE"],
+    ["YARDIM", "HELP"],
+    ["DOSYALAR", "FILES"],
+    ["DURUM", "STATUS"],
+    ["KAMERA", "CAMERA"],
+    ["ÇIKIŞ", "EXIT"],
+    ["CIKIS", "EXIT"],
+  ];
+  for (const [alias, canonical] of aliases) {
+    if (upper === alias) return canonical;
+    if (upper.startsWith(`${alias} `)) return `${canonical}${command.slice(alias.length)}`;
+  }
+  if (upper.startsWith("OKU ")) return `READ ${command.slice(4)}`;
+  if (upper.startsWith("SEÇ ") || upper.startsWith("SEC ") || upper.startsWith("CHOOSE ")) {
+    const rawChoice = command.slice(command.indexOf(" ") + 1);
+    const choiceUpper = rawChoice.toUpperCase();
+    const choiceAliases = new Map([
+      ["NİSA'YA GÜVEN", "TRUST NISA"],
+      ["NISA'YA GÜVEN", "TRUST NISA"],
+      ["NISA'YA GUVEN", "TRUST NISA"],
+      ["NİSA'YI BİLDİR", "REPORT NISA"],
+      ["NISA'YI BİLDİR", "REPORT NISA"],
+      ["NISA'YI BILDIR", "REPORT NISA"],
+      ["SİNYALİ TAKİP ET", "FOLLOW SIGNAL"],
+      ["SİNYALİ TAKIP ET", "FOLLOW SIGNAL"],
+      ["SINYALI TAKIP ET", "FOLLOW SIGNAL"],
+      ["BAĞLANTIYI KES", "SEVER LINK"],
+      ["BAGLANTIYI KES", "SEVER LINK"],
+      ["GÖRÜNTÜYÜ KORU", "PRESERVE FOOTAGE"],
+      ["GORUNTUYU KORU", "PRESERVE FOOTAGE"],
+      ["GÖRÜNTÜYÜ SİL", "PURGE FOOTAGE"],
+      ["GÖRÜNTÜYÜ SIL", "PURGE FOOTAGE"],
+      ["GORUNTUYU SIL", "PURGE FOOTAGE"],
+      ["NİSA'YI KURTAR", "RESCUE NISA"],
+      ["NISA'YI KURTAR", "RESCUE NISA"],
+      ["DÜĞÜMÜ KAPAT", "SHUT DOWN NODE"],
+      ["DUGUMU KAPAT", "SHUT DOWN NODE"],
+      ["KANITI YAYINLA", "PUBLISH EVIDENCE"],
+    ]);
+    return `CHOOSE ${choiceAliases.get(choiceUpper) ?? choiceUpper.replaceAll("_", " ")}`;
+  }
+  return command;
 }
 
 function line(text, type = "dim") {
@@ -307,17 +385,15 @@ function endingReadiness(state) {
 
 function getEndingActions(state) {
   if (!endingReadiness(state).ready) return [];
-  const actions = [];
-  if (state.choices.nisa === "report" && state.choices.signal === "sever") {
-    actions.push({ label: "SHUT DOWN NODE", command: "CHOOSE SHUT DOWN NODE" });
-  }
-  if (state.choices.nisa === "trust" && state.choices.signal === "follow" && state.choices.evidence === "preserve") {
-    actions.push({ label: "RESCUE NISA", command: "CHOOSE RESCUE NISA" });
-  }
-  if (state.choices.evidence === "preserve" && state.discoveredFiles.length >= 4) {
-    actions.push({ label: "PUBLISH EVIDENCE", command: "CHOOSE PUBLISH EVIDENCE" });
-  }
-  return actions;
+  return ["RESCUE NISA", "SHUT DOWN NODE", "PUBLISH EVIDENCE"].map((label) => {
+    const reason = endingPrerequisiteMessage(label, state);
+    return {
+      label,
+      command: `CHOOSE ${label}`,
+      disabled: Boolean(reason),
+      reason: reason ?? `Choose ${label}`,
+    };
+  });
 }
 
 function attachEndingActions(result) {
@@ -356,7 +432,7 @@ function recordChoice(state, key, value) {
 
 export function processServerCommand(previousState, rawCommand) {
   const state = normalizeStoryState(previousState);
-  const command = String(rawCommand ?? "").trim().replace(/\s+/g, " ");
+  const command = normalizeServerCommand(rawCommand);
   const upper = command.toUpperCase();
   const result = { state, lines: [], actions: [], camera: null, exit: false };
 
@@ -377,8 +453,8 @@ export function processServerCommand(previousState, rawCommand) {
     return result;
   }
 
-  if (state.ending && !["HELP", "EXIT"].includes(upper)) {
-    result.lines.push(line("! SESSION TERMINATED // TYPE HELP OR EXIT. NEW GAME STARTS A SEPARATE STORY.", "red"));
+  if (state.ending && !["HELP", "STATUS", "FILES", "EXIT"].includes(upper)) {
+    result.lines.push(line("! SESSION TERMINATED // TYPE HELP, STATUS, FILES, OR EXIT. USE NEW GAME TO START OVER.", "red"));
     return result;
   }
 
@@ -435,7 +511,6 @@ export function processServerCommand(previousState, rawCommand) {
     if (!state.discoveredFiles.includes(file.id)) state.discoveredFiles.push(file.id);
     if (FILE_CLUES[file.id]) addClue(state, FILE_CLUES[file.id]);
     result.lines.push(line(file.title, "white"));
-    file.lines.forEach((text) => result.lines.push(line(text, "dim")));
     const fileLines = [...file.lines];
     if (file.id === "INCIDENT_57" && state.choices.nisa === "report") {
       fileLines[2] = "The archive countersigned Nisa's report using a credential that was revoked before the incident.";
@@ -462,12 +537,15 @@ export function processServerCommand(previousState, rawCommand) {
     result.lines.push(line("NODE_57 // STATUS: CORRUPTED BUT RESPONSIVE", "red"));
     result.lines.push(line(`CHAPTER ${chapter.number}/5 // ${chapter.title} // NEXT OBJECTIVE: ${getNextObjective(state)}`, "white"));
     result.lines.push(line(`ARCHIVE MIRROR INTEGRITY: 61% // FIXED MIRROR CHECKSUM // RECORDS OPENED: ${state.discoveredFiles.length}/6`, "white"));
-    result.lines.push(line(`CCTV RECORDINGS INSPECTED: ${state.cameraDiscoveries.length}/3 (${state.cameraDiscoveries.map((id) => `CAM_${id}`).join(", ") || "NONE"}) // TOTAL VISITS: ${Object.values(state.cameraVisitCounts).reduce((sum, count) => sum + count, 0)}`, "dim"));
+    result.lines.push(line(`CCTV RECORDINGS VIEWED: ${state.cameraDiscoveries.length}/3 (${state.cameraDiscoveries.map((id) => `CAM_${id}`).join(", ") || "NONE"}) // TOTAL VISITS: ${Object.values(state.cameraVisitCounts).reduce((sum, count) => sum + count, 0)}`, "dim"));
     result.lines.push(line(`NISA: ${state.choices.nisa?.toUpperCase() ?? "UNDECIDED"} // CAMERA 03 FOOTAGE: ${state.choices.evidence?.toUpperCase() ?? "UNDECIDED"}`, "dim"));
     result.lines.push(line(`CLUES: ${state.storyClues.length}/6 // TRACE: ${state.choices.signal?.toUpperCase() ?? "UNRESOLVED"} // ENDING: ${state.ending ?? "NONE"}`, "dim"));
     result.lines.push(line(`FINAL INVESTIGATION: ${readiness.ready ? "COMPLETE" : readiness.missing.join(" · ")}`, readiness.ready ? "ok" : "red"));
+    const rescueReady = readiness.ready && state.choices.nisa === "trust" && state.choices.signal === "follow" && state.choices.evidence === "preserve";
+    const shutdownReady = readiness.ready && state.choices.nisa === "report" && state.choices.signal === "sever";
+    const publishReady = readiness.ready && state.choices.evidence === "preserve" && state.discoveredFiles.length >= 4;
     result.lines.push(line(
-      `RESCUE NISA: ${state.choices.nisa === "trust" && state.choices.evidence === "preserve" && readiness.ready ? "READY" : "TRUST NISA + PRESERVE CAM_03"} // SHUT DOWN NODE: ${state.choices.signal === "sever" && readiness.ready ? "READY" : "SEVER LINK"} // PUBLISH EVIDENCE: ${state.choices.evidence === "preserve" && state.discoveredFiles.length >= 4 && readiness.ready ? "READY" : "PRESERVE CAM_03 + OPEN 4 FILES"}`,
+      `RESCUE NISA: ${rescueReady ? "READY" : "TRUST + FOLLOW + PRESERVE"} // SHUT DOWN NODE: ${shutdownReady ? "READY" : "REPORT + SEVER"} // PUBLISH EVIDENCE: ${publishReady ? "READY" : "PRESERVE + 4 FILES"}${readiness.ready ? "" : " + COMPLETE INVESTIGATION"}`,
       "dim",
     ));
     result.lines.push(line("03:17:08 — POWER LOSS RECORDED; CURRENT DRAW CONTINUES.", "dim"));
@@ -556,13 +634,24 @@ export function processServerCommand(previousState, rawCommand) {
         result.lines.push(line("! DECISION UNAVAILABLE // READ NISA.MEMO FIRST.", "red"));
         return result;
       }
-      state.choices.nisa = choice === "TRUST NISA" ? "trust" : "report";
+      const decision = choice === "TRUST NISA" ? "trust" : "report";
+      const change = recordChoice(state, "nisa", decision);
       result.lines.push(line(
-        choice === "TRUST NISA"
-          ? "CHOICE SAVED: YOU TRUST NISA. NODE_57 REPLIES, 'THEN DON'T LOOK AWAY.'"
-          : "CHOICE SAVED: YOU REPORT NISA. THE ARCHIVE ACKNOWLEDGES YOU AS AN OPERATOR.",
+        change === "unchanged"
+          ? `DECISION ALREADY SAVED: ${choice}. NO DUPLICATE STORY EVENT WAS CREATED.`
+          : change === "changed"
+            ? `DECISION UPDATED: ${choice}. THE PREVIOUS CHOICE REMAINS IN YOUR HISTORY.`
+            : choice === "TRUST NISA"
+              ? "CHOICE SAVED: YOU TRUST NISA. NODE_57 REPLIES, 'THEN DON'T LOOK AWAY.'"
+              : "CHOICE SAVED: YOU REPORT NISA. THE ARCHIVE ACKNOWLEDGES YOU AS AN OPERATOR.",
         choice === "TRUST NISA" ? "ok" : "red",
       ));
+      if (change !== "unchanged") {
+        result.lines.push(line(choice === "TRUST NISA"
+          ? "NISA'S CHANNEL OPENS // UNKNOWN_NODE_57: I REMEMBER YOUR VOICE."
+          : "ARCHIVE AUTHORITY INCREASED // UNKNOWN_NODE_57: YOU AREN'T THE ONLY ONE REPORTING ME.",
+        "dim"));
+      }
       attachEndingActions(result);
       return result;
     }
@@ -571,11 +660,16 @@ export function processServerCommand(previousState, rawCommand) {
         result.lines.push(line("! DECISION UNAVAILABLE // OPEN CAMERA 03 FIRST.", "red"));
         return result;
       }
-      state.choices.evidence = choice === "PRESERVE FOOTAGE" ? "preserve" : "purge";
+      const decision = choice === "PRESERVE FOOTAGE" ? "preserve" : "purge";
+      const change = recordChoice(state, "evidence", decision);
       result.lines.push(line(
-        choice === "PRESERVE FOOTAGE"
-          ? "CHOICE SAVED: CAMERA 03 FOOTAGE IS PRESERVED IN THE LOCAL STORY ARCHIVE."
-          : "CHOICE SAVED: CAMERA 03 FOOTAGE IS MARKED PURGED. THE SOURCE STILL PLAYS.",
+        change === "unchanged"
+          ? `DECISION ALREADY SAVED: ${choice}. THE CAMERA CLUE WAS NOT DUPLICATED.`
+          : change === "changed"
+            ? `DECISION UPDATED: ${choice}. THE PREVIOUS CHOICE REMAINS IN YOUR HISTORY.`
+            : choice === "PRESERVE FOOTAGE"
+              ? "CHOICE SAVED: CAMERA 03 FOOTAGE IS PRESERVED IN THE LOCAL STORY ARCHIVE."
+              : "CHOICE SAVED: CAMERA 03 FOOTAGE IS MARKED PURGED. THE SOURCE STILL PLAYS.",
         choice === "PRESERVE FOOTAGE" ? "ok" : "red",
       ));
       attachEndingActions(result);
@@ -586,13 +680,28 @@ export function processServerCommand(previousState, rawCommand) {
         result.lines.push(line("! DECISION UNAVAILABLE // RUN TRACE FIRST.", "red"));
         return result;
       }
-      state.choices.signal = choice === "FOLLOW SIGNAL" ? "follow" : "sever";
+      const decision = choice === "FOLLOW SIGNAL" ? "follow" : "sever";
+      const change = recordChoice(state, "signal", decision);
       result.lines.push(line(
-        choice === "FOLLOW SIGNAL"
-          ? "CHOICE SAVED: YOU FOLLOW THE LOOP. A SECOND CURSOR APPEARS."
-          : "CHOICE SAVED: THE LINK IS SEVERED. UNKNOWN_NODE_57 KEEPS TALKING.",
+        change === "unchanged"
+          ? `DECISION ALREADY SAVED: ${choice}. NO DUPLICATE TRACE EVENT WAS CREATED.`
+          : change === "changed"
+            ? `DECISION UPDATED: ${choice}. THE PREVIOUS CHOICE REMAINS IN YOUR HISTORY.`
+            : choice === "FOLLOW SIGNAL"
+              ? "CHOICE SAVED: YOU FOLLOW THE LOOP. A SECOND CURSOR APPEARS."
+              : "CHOICE SAVED: THE LINK IS SEVERED. UNKNOWN_NODE_57 KEEPS TALKING.",
         choice === "FOLLOW SIGNAL" ? "red" : "ok",
       ));
+      if (change !== "unchanged") {
+        result.lines.push(line(choice === "FOLLOW SIGNAL"
+          ? state.choices.nisa === "report"
+            ? "UNKNOWN_NODE_57: YOU GAVE THEM A ROUTE. THEY SENT YOU THE WRONG ONE."
+            : "UNKNOWN_NODE_57: THAT'S THE WAY I CAME IN."
+          : state.choices.nisa === "trust"
+            ? "NISA: THE LINE IS QUIET. I CAN STILL HEAR YOU."
+            : "UNKNOWN_NODE_57: YOU CLOSED THE WRONG DOOR.",
+        "dim"));
+      }
       const readiness = endingReadiness(state);
       if (readiness.ready) {
         result.lines.push(line("FINAL DECISION UNLOCKED // SELECT AN AVAILABLE ENDING.", "white"));
@@ -618,15 +727,29 @@ export function processServerCommand(previousState, rawCommand) {
         return result;
       }
       const endings = {
-        "RESCUE NISA": state.choices.signal === "follow"
-          ? "ENDING 01 // THE OTHER SIDE: Nisa takes your hand through the mirror route. The signal follows both of you."
-          : "ENDING 01 // THE LAST OPERATOR: You pull Nisa from the buffer. The archive seals behind you, still whispering.",
-        "SHUT DOWN NODE": "ENDING 02 // SEALED ROOM: You sever the relay. NODE_57 goes silent; one final knock answers from your side.",
-        "PUBLISH EVIDENCE": "ENDING 03 // PUBLIC SIGNAL: The evidence reaches every mirror. Across the network, dormant screens wake at 03:17.",
+        "RESCUE NISA": [
+          "ENDING 01 // THE OTHER SIDE",
+          "Nisa reaches through the mirror route and takes your hand.",
+          "The preserved footage proves which face is hers.",
+          "You pull her out. The signal follows both of you.",
+        ],
+        "SHUT DOWN NODE": [
+          "ENDING 02 // SEALED ROOM",
+          "Your report gives the archive authority to isolate the relay.",
+          "You sever the link. NODE_57 goes silent.",
+          "One final knock answers from your side of the screen.",
+        ],
+        "PUBLISH EVIDENCE": [
+          "ENDING 03 // PUBLIC SIGNAL",
+          "You release the preserved evidence and the six recovered files.",
+          "Across the network, dormant screens wake at 03:17.",
+          "The world believes the footage. Something in the mirrors does too.",
+        ],
       };
       state.ending = ending;
-      result.lines.push(line(endings[ending], "red"));
+      endings[ending].forEach((text, index) => result.lines.push(line(text, index === 0 ? "red" : "dim")));
       result.lines.push(line("ENDING SAVED LOCALLY // TYPE EXIT TO RETURN OR HELP TO REVIEW THE SESSION.", "dim"));
+      result.ending = ending;
       return result;
     }
     result.lines.push(line("! UNKNOWN CHOICE // TYPE HELP OR STATUS FOR VALID STORY CHOICES AND REQUIREMENTS.", "red"));

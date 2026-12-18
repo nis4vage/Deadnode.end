@@ -1,10 +1,23 @@
 import "./style.css";
 import {
   createStoryState,
+  getCurrentChapter,
+  getNextObjective,
   loadStoryState,
   processServerCommand,
   saveStoryState,
+  STORY_CLUES,
 } from "./server-story.js";
+import {
+  getSavedLanguage,
+  localizeDom,
+  saveLanguage,
+  t,
+  translateStoryText,
+} from "./i18n.js";
+import cameraOneScene from "./attached_assets/generated_images/dead-node-cctv-figure.jpg?url";
+import cameraTwoScene from "./attached_assets/generated_images/dead-node-cursed-server-room.jpg?url";
+import cameraThreeScene from "./attached_assets/generated_images/dead-node-merged-faces.jpg?url";
 
 /* ============================================================
    DEAD NODE — homepage simulation
@@ -12,6 +25,8 @@ import {
    ============================================================ */
 
 const $ = (sel) => document.querySelector(sel);
+let currentLanguage = getSavedLanguage();
+localizeDom(document, currentLanguage);
 
 /* ---------------- Clock ---------------- */
 const clockEl = $("#clock");
@@ -50,7 +65,11 @@ function updateUptime() {
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
-  uptimeEl.textContent = `${d}d ${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m`;
+  uptimeEl.textContent = t("home.uptimeFormat", currentLanguage, {
+    d,
+    h: String(h).padStart(2, "0"),
+    m: String(m).padStart(2, "0"),
+  });
 }
 updateUptime();
 setInterval(updateUptime, 30_000);
@@ -78,11 +97,12 @@ function pushLog(text, cls = "") {
   const pad = (n) => String(n).padStart(2, "0");
   const line = document.createElement("p");
   line.className = `log__line ${cls}`.trim();
+  line.dataset.sourceText = text;
   const time = document.createElement("span");
   time.className = "log__time";
   time.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
   line.appendChild(time);
-  line.appendChild(document.createTextNode(text));
+  line.appendChild(document.createTextNode(translateStoryText(text, currentLanguage)));
   logEl.appendChild(line);
   while (logEl.children.length > 40) logEl.removeChild(logEl.firstChild);
   logEl.scrollTop = logEl.scrollHeight;
@@ -403,15 +423,15 @@ function showNodePanel(key) {
   nodePanelTitle.textContent = meta.name;
   nodePanelName.textContent = meta.name;
   nodePanelIp.textContent = meta.ip;
-  nodePanelStatus.textContent = meta.status;
+  setLocalizedText(nodePanelStatus, meta.status);
   nodePanelStatus.className = `node-panel__status ${meta.statusCls || ""}`.trim();
-  nodePanelActivity.textContent = meta.activity;
+  setLocalizedText(nodePanelActivity, meta.activity);
   nodePanelWarning.hidden = key !== "hub";
   const isHub = key === "hub";
   nodePanelHidden.hidden = false;
-  nodePanelHiddenText.textContent = (isHub ? HUB_HIDDEN_TX : SAT_HIDDEN_TX)[
+  setLocalizedText(nodePanelHiddenText, (isHub ? HUB_HIDDEN_TX : SAT_HIDDEN_TX)[
     Math.floor(Math.random() * (isHub ? HUB_HIDDEN_TX : SAT_HIDDEN_TX).length)
-  ];
+  ]);
   nodePanel.hidden = false;
   pushLog(
     isHub
@@ -498,6 +518,8 @@ const connectBtn = $("#connect-btn");
 const disconnectBtn = $("#disconnect-btn");
 const serverAbortBtn = $("#server-abort-btn");
 const serverNewGameBtn = $("#server-new-game-btn");
+const serverSoundToggle = $("#server-sound-toggle");
+const serverMotionToggle = $("#server-motion-toggle");
 const modalClose = $("#modal-close");
 const statusText = $("#status-text");
 const statusDot = document.querySelector(".status-dot");
@@ -511,15 +533,265 @@ const serverTerminalForm = $("#server-terminal-form");
 const serverTerminalInput = $("#server-terminal-input");
 const serverStoryChoices = $("#server-story-choices");
 const serverCamera = $("#server-camera");
-const serverCameraFeed = $("#server-camera-feed");
+const serverTutorial = $("#server-tutorial");
+const serverGameplay = $("#server-gameplay");
+const startInvestigationBtn = $("#start-investigation-btn");
+const serverChapter = $("#server-chapter");
+const serverObjective = $("#server-objective");
+const serverClueCount = $("#server-clue-count");
+const serverClueList = $("#server-clue-list");
+const serverChoiceHistory = $("#server-choice-history-text");
+const serverTraceMap = $("#server-trace-map");
+const serverTraceDestination = $("#server-trace-destination");
+const serverCameraTitle = $("#server-camera-title");
+const serverCameraImage = $("#server-camera-image");
+const serverCameraTimestamp = $("#server-camera-timestamp");
+const serverCameraSignal = $("#server-camera-signal");
+const serverCameraAlert = $("#server-camera-alert");
+const serverCameraCaption = $("#server-camera-caption");
+const serverCameraFrame = $("#server-camera-frame");
+const serverCameraTimeline = $("#server-camera-timeline");
+const serverCameraScreen = $("#server-camera-screen");
+const cameraPlayBtn = $("#camera-play-btn");
+const cameraPauseBtn = $("#camera-pause-btn");
+const cameraCloseBtn = $("#camera-close-btn");
+const serverEnding = $("#server-ending");
+const serverEndingTitle = $("#server-ending-title");
+const serverEndingCopy = $("#server-ending-copy");
+const endingNewGameBtn = $("#ending-new-game-btn");
 
 let connecting = false;
 let connected = false;
 let sequenceTimers = [];
+let currentStoryActions = [];
+let currentModalStatusKey = "modal.connecting";
+setLocalizedText(statusText, "UNKNOWN_NODE_57 — SIGNAL PRESENT");
+setLocalizedText(warningText, "UNAUTHORIZED CONNECTION DETECTED");
 const loadedStory = loadStoryState();
 let serverStoryState = loadedStory.state;
 let storyPersistenceAvailable = loadedStory.available;
 let storySaveCorrupted = loadedStory.corrupted;
+let activeCameraFeed = null;
+let cameraPlaybackTimer = null;
+let cameraElapsed = 0;
+const CAMERA_PLAYBACK_DURATION = 12_000;
+const CAMERA_SCENES = {
+  "01": {
+    src: cameraOneScene,
+    alt: "Fictional green-tinted CCTV still of an abandoned service corridor with an unnaturally tall figure",
+    timestamp: "03:17:08",
+    signal: "61%",
+    clue: "MOTION ALERT // THE FIGURE IS CLOSER THAN THE LAST FRAME.",
+  },
+  "02": {
+    src: cameraTwoScene,
+    alt: "Fictional CCTV still of a dark server room with broken CRTs, faces, and figures behind the racks",
+    timestamp: "03:17:41",
+    signal: "38%",
+    clue: "FRAME CORRUPTION // EVERY MONITOR SHOWS THE SAME FACE.",
+  },
+  "03": {
+    src: cameraThreeScene,
+    alt: "Fictional CCTV still of overlapping human faces looking outward from an impossible dark room",
+    timestamp: "03:17:57",
+    signal: "07%",
+    clue: "UNASSIGNED SOURCE // ONE OF THE FACES IS MOUTHING YOUR LAST CHOICE.",
+  },
+};
+
+const ENDING_PRESENTATIONS = {
+  "RESCUE NISA": {
+    title: "ENDING 01 // THE OTHER SIDE",
+    copy: "You trusted Nisa, followed her signal, and preserved the frame that proved her identity. You pull her from the mirror route. The signal follows both of you into the waking world.",
+  },
+  "SHUT DOWN NODE": {
+    title: "ENDING 02 // SEALED ROOM",
+    copy: "You reported Nisa and severed the route. The archive isolates UNKNOWN_NODE_57 and the relay goes dark. One final knock answers from your side of the screen.",
+  },
+  "PUBLISH EVIDENCE": {
+    title: "ENDING 03 // PUBLIC SIGNAL",
+    copy: "You preserved the footage and recovered the archive. The evidence reaches every mirror. At 03:17, dormant screens around the world wake up.",
+  },
+};
+
+function setLocalizedText(element, sourceText) {
+  if (!element) return;
+  element.dataset.sourceText = sourceText;
+  element.textContent = translateStoryText(sourceText, currentLanguage);
+}
+
+function updateLocalizedDynamicText() {
+  document.querySelectorAll("[data-source-text]").forEach((element) => {
+    element.textContent = translateStoryText(element.dataset.sourceText, currentLanguage);
+  });
+  if (statusText?.dataset.sourceText) {
+    statusText.textContent = translateStoryText(statusText.dataset.sourceText, currentLanguage);
+  }
+  if (warningText?.dataset.sourceText) {
+    warningText.textContent = translateStoryText(warningText.dataset.sourceText, currentLanguage);
+  }
+  if (!modal.hidden) modalStatus.textContent = t(currentModalStatusKey, currentLanguage);
+  updateSoundUi();
+  updateMotionUi();
+  renderStoryProgress();
+  renderServerChoices(currentStoryActions);
+  refreshCameraLanguage();
+}
+
+function setLanguage(language) {
+  if (!["tr", "en"].includes(language) || language === currentLanguage) return;
+  currentLanguage = language;
+  saveLanguage(currentLanguage);
+  localizeDom(document, currentLanguage);
+  updateUptime();
+  updateLocalizedDynamicText();
+}
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-language]");
+  if (button) setLanguage(button.dataset.language);
+});
+
+function renderStoryProgress() {
+  const chapter = getCurrentChapter(serverStoryState);
+  setLocalizedText(serverChapter, `CHAPTER ${chapter.number} // ${chapter.title}`);
+  setLocalizedText(serverObjective, getNextObjective(serverStoryState));
+  serverClueCount.textContent = `${serverStoryState.storyClues.length}/${STORY_CLUES.length}`;
+  serverClueList.replaceChildren();
+  STORY_CLUES.forEach((clue) => {
+    const item = document.createElement("li");
+    const found = serverStoryState.storyClues.includes(clue.id);
+    item.className = found ? "server-interface__clue--found" : "server-interface__clue--missing";
+    item.textContent = `${translateStoryText(found ? "RECOVERED" : "UNRESOLVED", currentLanguage)} // ${translateStoryText(clue.label, currentLanguage)}`;
+    serverClueList.appendChild(item);
+  });
+  const choiceLabels = {
+    nisa: { label: "NISA", value: { trust: "TRUST NISA", report: "REPORT NISA" } },
+    evidence: { label: "CAM_03 FOOTAGE", value: { preserve: "PRESERVE FOOTAGE", purge: "PURGE FOOTAGE" } },
+    signal: { label: "TRACE", value: { follow: "FOLLOW SIGNAL", sever: "SEVER LINK" } },
+  };
+  const history = serverStoryState.choiceHistory.map(({ key, value }) => {
+    const label = translateStoryText(choiceLabels[key]?.label ?? key, currentLanguage);
+    const choice = translateStoryText(choiceLabels[key]?.value[value] ?? value, currentLanguage);
+    return `${label}: ${choice}`;
+  });
+  serverChoiceHistory.textContent = history.length ? history.join(" → ") : t("server.noDecisions", currentLanguage);
+  serverTraceMap.hidden = !serverStoryState.traceVisited;
+  const routeChoice = serverStoryState.choices.signal;
+  setLocalizedText(serverTraceDestination, routeChoice === "sever"
+    ? "ARCHIVE // LINK SEVERED"
+    : routeChoice === "follow"
+      ? (serverStoryState.choices.nisa === "report" ? "ARCHIVE AUTHORITY" : "NISA / SESSION 57")
+      : "NISA / SESSION 57");
+  serverTraceMap.dataset.signal = routeChoice ?? "pending";
+  serverTutorial.hidden = serverStoryState.gameStarted;
+  serverGameplay.hidden = !serverStoryState.gameStarted;
+  renderEnding();
+}
+
+function renderEnding() {
+  const ending = serverStoryState.ending;
+  const presentation = ENDING_PRESENTATIONS[ending];
+  serverEnding.hidden = !presentation;
+  if (!presentation) {
+    serverEnding.removeAttribute("data-ending");
+    return;
+  }
+  serverEnding.dataset.ending = ending.toLowerCase().replaceAll(" ", "-");
+  setLocalizedText(serverEndingTitle, presentation.title);
+  setLocalizedText(serverEndingCopy, presentation.copy);
+}
+
+function refreshCameraLanguage() {
+  if (!activeCameraFeed || serverCamera.hidden) return;
+  const feed = activeCameraFeed;
+  const scene = CAMERA_SCENES[feed.id];
+  setLocalizedText(serverCameraTitle, feed.title);
+  serverCameraImage.alt = translateStoryText(scene.alt, currentLanguage);
+  setLocalizedText(serverCameraSignal, `SIGNAL ${scene.signal}`);
+  setLocalizedText(serverCameraCaption, feed.firstView
+    ? `FIRST INSPECTION // VISIT ${feed.visitCount}`
+    : `REVISIT ${feed.visitCount} // SUBJECT POSITION CHANGED`);
+  if (!feed.alertShown) {
+    setLocalizedText(serverCameraAlert, feed.firstView
+      ? "MOTION DETECTED // PLAYBACK RUNNING."
+      : "MOTION DETECTED // SUBJECT MOVED SINCE LAST VISIT.");
+  } else {
+    setLocalizedText(serverCameraAlert, scene.clue);
+  }
+  setLocalizedText(serverCameraFrame, `FRAME ${String(Math.round((cameraElapsed / CAMERA_PLAYBACK_DURATION) * 300)).padStart(4, "0")}`);
+  cameraPlayBtn.title = translateStoryText(cameraPlayBtn.disabled ? "Recording is playing" : "Play or replay this recording", currentLanguage);
+  cameraPauseBtn.title = translateStoryText(cameraPauseBtn.disabled ? "Recording is paused" : "Pause the recording", currentLanguage);
+}
+
+function stopCameraPlayback() {
+  if (cameraPlaybackTimer) window.clearInterval(cameraPlaybackTimer);
+  cameraPlaybackTimer = null;
+}
+
+function updateCameraPlaybackControls(playing) {
+  cameraPlayBtn.disabled = playing;
+  cameraPlayBtn.title = translateStoryText(playing ? "Recording is playing" : "Play or replay this recording", currentLanguage);
+  cameraPauseBtn.disabled = !playing;
+  cameraPauseBtn.title = translateStoryText(playing ? "Pause the recording" : "Recording is paused", currentLanguage);
+  serverCameraScreen.classList.toggle("server-interface__camera-screen--playing", playing);
+}
+
+function playCameraPlayback() {
+  if (!activeCameraFeed) return;
+  if (cameraElapsed >= CAMERA_PLAYBACK_DURATION) cameraElapsed = 0;
+  stopCameraPlayback();
+  updateCameraPlaybackControls(true);
+  cameraPlaybackTimer = window.setInterval(() => {
+    cameraElapsed = Math.min(CAMERA_PLAYBACK_DURATION, cameraElapsed + 250);
+    const progress = Math.round((cameraElapsed / CAMERA_PLAYBACK_DURATION) * 100);
+    serverCameraTimeline.value = progress;
+    setLocalizedText(serverCameraFrame, `FRAME ${String(Math.round(progress * 3)).padStart(4, "0")}`);
+    if (cameraElapsed >= 4_000 && !activeCameraFeed.alertShown) {
+      activeCameraFeed.alertShown = true;
+      serverCameraAlert.textContent = CAMERA_SCENES[activeCameraFeed.id].clue;
+      appendServerTerminalLine(CAMERA_SCENES[activeCameraFeed.id].clue, "red");
+      playCctvStatic();
+    }
+    if (cameraElapsed >= CAMERA_PLAYBACK_DURATION) {
+      stopCameraPlayback();
+      setLocalizedText(serverCameraCaption, "BUFFER COMPLETE // REPLAY OR SELECT ANOTHER CAMERA");
+      updateCameraPlaybackControls(false);
+    }
+  }, 250);
+}
+
+function renderCameraFeed(feed) {
+  if (!feed) return;
+  stopCameraPlayback();
+  cameraElapsed = 0;
+  activeCameraFeed = { ...feed, alertShown: false };
+  const scene = CAMERA_SCENES[feed.id];
+  serverCamera.hidden = false;
+  setLocalizedText(serverCameraTitle, feed.title);
+  serverCameraImage.src = scene.src;
+  serverCameraImage.alt = translateStoryText(scene.alt, currentLanguage);
+  serverCameraTimestamp.textContent = scene.timestamp;
+  setLocalizedText(serverCameraSignal, `SIGNAL ${scene.signal}`);
+  setLocalizedText(serverCameraCaption, feed.firstView
+    ? `FIRST INSPECTION // VISIT ${feed.visitCount}`
+    : `REVISIT ${feed.visitCount} // SUBJECT POSITION CHANGED`);
+  setLocalizedText(serverCameraAlert, feed.firstView ? "MOTION DETECTED // PLAYBACK RUNNING." : "MOTION DETECTED // SUBJECT MOVED SINCE LAST VISIT.");
+  serverCameraTimeline.value = 0;
+  setLocalizedText(serverCameraFrame, "FRAME 0000");
+  serverCameraScreen.dataset.camera = feed.id;
+  serverCameraScreen.classList.toggle("server-interface__camera-screen--repeat", feed.visitCount > 1);
+  playCameraPlayback();
+  playCctvStatic();
+  serverCamera.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+function closeCameraFeed() {
+  stopCameraPlayback();
+  activeCameraFeed = null;
+  serverCamera.hidden = true;
+  updateCameraPlaybackControls(false);
+}
 
 function clearSequence() {
   sequenceTimers.forEach(clearTimeout);
@@ -547,22 +819,28 @@ function showServerInterface() {
   connected = true;
   connectBtn.hidden = true;
   disconnectBtn.hidden = false;
-  if (statusText) statusText.textContent = "UNKNOWN_NODE_57 — LINK ACTIVE";
+  if (statusText) setLocalizedText(statusText, "UNKNOWN_NODE_57 — LINK ACTIVE");
   if (statusDot) {
     statusDot.style.background = "var(--red-bright)";
     statusDot.style.boxShadow = "0 0 10px var(--red-glow)";
   }
-  if (warningText) warningText.textContent = "UNKNOWN SERVER DETECTED";
+  if (warningText) setLocalizedText(warningText, "UNKNOWN SERVER DETECTED");
   app.hidden = true;
   topbar.hidden = true;
   footer.hidden = true;
   serverInterface.hidden = false;
   window.location.hash = "unknown-server";
+  renderStoryProgress();
   if (wasHidden) announceStoryProgress();
-  if (!window.matchMedia("(pointer: coarse)").matches) serverTerminalInput.focus();
+  window.setTimeout(() => {
+    if (soundEnabled) startServerAmbientAudio();
+  }, 0);
+  if (serverStoryState.gameStarted && !window.matchMedia("(pointer: coarse)").matches) serverTerminalInput.focus();
 }
 
 function returnToArchive() {
+  closeCameraFeed();
+  stopServerAmbientAudio();
   serverInterface.hidden = true;
   app.hidden = false;
   topbar.hidden = false;
@@ -593,21 +871,22 @@ modal.addEventListener("click", (e) => {
 modalClose.addEventListener("click", closeModal);
 
 const STEPS = [
-  { delay: 300,  bar: 8,  status: "Locating UNKNOWN_SERVER…",                   line: ["t-dim", "> initiating handshake protocol v0.57"] },
-  { delay: 900,  bar: 20, status: "Routing through 6 relays…",                  line: ["t-dim", "> relays: ICE-01 · VESNA-2 · ▓▓▓ · MOTHER-9 · OKO-4 · ▓▓▓"] },
-  { delay: 1600, bar: 34, status: "Negotiating encryption…",                    line: ["t-white", "> cipher exchange: LATTICE-256 (broken)"] },
-  { delay: 2200, bar: 46, status: "Receiving remote response…",                 line: ["t-ok", "< UNKNOWN_NODE_57: who is there?"] },
-  { delay: 2800, bar: 58, status: "Unexpected reply received.",                 line: ["t-red", "! anomaly: node answered before query was sent"] },
-  { delay: 3400, bar: 70, status: "Verifying archive mirror…",                  line: ["t-dim", "> mirror segment 7 checksum FAILED — retrying"] },
-  { delay: 4000, bar: 82, status: "Mirror integrity 61% — proceeding anyway.",  line: ["t-white", "> warning: 39% of archive unreadable"] },
-  { delay: 4700, bar: 92, status: "Final gate…",                                line: ["t-ok", "< UNKNOWN_NODE_57: you may look. do not touch."] },
-  { delay: 5400, bar: 100, status: "Handshake complete. Awaiting response.",    line: ["t-dim", "> handshake complete // remote identity unresolved"] },
+  { delay: 300,  bar: 8,  statusKey: "modal.locating", line: ["t-dim", "> initiating handshake protocol v0.57"] },
+  { delay: 900,  bar: 20, statusKey: "modal.routing", line: ["t-dim", "> relays: ICE-01 · VESNA-2 · ▓▓▓ · MOTHER-9 · OKO-4 · ▓▓▓"] },
+  { delay: 1600, bar: 34, statusKey: "modal.negotiating", line: ["t-white", "> cipher exchange: LATTICE-256 (broken)"] },
+  { delay: 2200, bar: 46, statusKey: "modal.receiving", line: ["t-ok", "< UNKNOWN_NODE_57: who is there?"] },
+  { delay: 2800, bar: 58, statusKey: "modal.unexpected", line: ["t-red", "! anomaly: node answered before query was sent"] },
+  { delay: 3400, bar: 70, statusKey: "modal.verifying", line: ["t-dim", "> mirror segment 7 checksum FAILED — retrying"] },
+  { delay: 4000, bar: 82, statusKey: "modal.mirrorIntegrity", line: ["t-white", "> warning: 39% of archive unreadable"] },
+  { delay: 4700, bar: 92, statusKey: "modal.finalGate", line: ["t-ok", "< UNKNOWN_NODE_57: you may look. do not touch."] },
+  { delay: 5400, bar: 100, statusKey: "modal.handshakeComplete", line: ["t-dim", "> handshake complete // remote identity unresolved"] },
 ];
 
 function appendLine(cls, text) {
   const span = document.createElement("span");
   span.className = cls;
-  span.textContent = text + "\n";
+  span.dataset.sourceText = text;
+  span.textContent = `${translateStoryText(text, currentLanguage)}\n`;
   modalTerminal.appendChild(span);
   modalTerminal.scrollTop = modalTerminal.scrollHeight;
 }
@@ -617,7 +896,8 @@ connectBtn.addEventListener("click", () => {
   connecting = true;
   modalTerminal.textContent = "";
   modalBar.style.width = "0%";
-  modalStatus.textContent = "CONNECTING TO UNKNOWN SERVER";
+  currentModalStatusKey = "modal.connect";
+  modalStatus.textContent = t(currentModalStatusKey, currentLanguage);
   modalStatus.classList.add("modal__status--connecting");
   appendLine("t-dim", "> CONNECTING TO UNKNOWN SERVER");
   openModal();
@@ -626,21 +906,24 @@ connectBtn.addEventListener("click", () => {
     sequenceTimers.push(setTimeout(() => {
       appendLine(step.line[0], step.line[1]);
       modalBar.style.width = step.bar + "%";
-      modalStatus.textContent = step.status;
+      currentModalStatusKey = step.statusKey;
+      modalStatus.textContent = t(step.statusKey, currentLanguage);
     }, step.delay));
   });
 
   sequenceTimers.push(setTimeout(() => {
     triggerConnectionImpact();
     modalStatus.classList.remove("modal__status--connecting");
-    modalStatus.textContent = "SIGNAL INTEGRITY BREACH";
+    currentModalStatusKey = "modal.signalBreach";
+    modalStatus.textContent = t(currentModalStatusKey, currentLanguage);
     appendLine("t-red", "! redaction layer destabilized");
   }, 6100));
 
   sequenceTimers.push(setTimeout(() => {
-    modalStatus.textContent = "UNKNOWN SERVER DETECTED";
+    currentModalStatusKey = "modal.serverDetected";
+    modalStatus.textContent = t(currentModalStatusKey, currentLanguage);
     appendLine("t-red", "! UNKNOWN SERVER DETECTED — trace initiated");
-    if (warningText) warningText.textContent = "UNKNOWN SERVER DETECTED";
+    if (warningText) setLocalizedText(warningText, "UNKNOWN SERVER DETECTED");
   }, 6900));
 
   sequenceTimers.push(setTimeout(() => {
@@ -648,7 +931,7 @@ connectBtn.addEventListener("click", () => {
     connecting = false;
     connectBtn.hidden = true;
     disconnectBtn.hidden = false;
-    if (statusText) statusText.textContent = "UNKNOWN_NODE_57 — LINK ACTIVE";
+    if (statusText) setLocalizedText(statusText, "UNKNOWN_NODE_57 — LINK ACTIVE");
     if (statusDot) {
       statusDot.style.background = "var(--red-bright)";
       statusDot.style.boxShadow = "0 0 10px var(--red-glow)";
@@ -671,8 +954,8 @@ function disconnectFromServer() {
   document.body.classList.remove("connection-impact");
   modalStatus.classList.remove("modal__status--connecting");
   returnToArchive();
-  if (statusText) statusText.textContent = "UNKNOWN_NODE_57 — SIGNAL PRESENT";
-  if (warningText) warningText.textContent = "UNAUTHORIZED CONNECTION DETECTED";
+  if (statusText) setLocalizedText(statusText, "UNKNOWN_NODE_57 — SIGNAL PRESENT");
+  if (warningText) setLocalizedText(warningText, "UNAUTHORIZED CONNECTION DETECTED");
   if (statusDot) {
     statusDot.style.background = "var(--ok)";
     statusDot.style.boxShadow = "0 0 10px rgba(61, 220, 132, 0.6)";
@@ -685,6 +968,7 @@ disconnectBtn.addEventListener("click", disconnectFromServer);
 serverAbortBtn.addEventListener("click", disconnectFromServer);
 
 function announceStoryProgress() {
+  renderStoryProgress();
   if (!storyPersistenceAvailable) {
     appendServerTerminalLine(
       storySaveCorrupted
@@ -694,27 +978,29 @@ function announceStoryProgress() {
     );
     return;
   }
-  const hasProgress =
+  const hasProgress = serverStoryState.gameStarted && (
     serverStoryState.discoveredFiles.length > 0 ||
     serverStoryState.cameraViews.length > 0 ||
     serverStoryState.choices.nisa ||
     serverStoryState.choices.evidence ||
     serverStoryState.choices.signal ||
-    serverStoryState.ending;
+    serverStoryState.ending
+  );
   if (!hasProgress) return;
   appendServerTerminalLine(
-    `LOCAL STORY SAVE RESTORED // ${serverStoryState.discoveredFiles.length}/6 FILES · ${serverStoryState.cameraViews.length}/3 CAMERAS · ${serverStoryState.storyClues.length}/10 CLUES`,
+    `LOCAL STORY SAVE RESTORED // ${serverStoryState.discoveredFiles.length}/6 FILES · ${serverStoryState.cameraDiscoveries.length}/3 CAMERAS · ${serverStoryState.storyClues.length}/6 CLUES`,
     "ok",
   );
   if (serverStoryState.ending) {
-    appendServerTerminalLine(`ENDING IN PROGRESS: ${serverStoryState.ending} // TYPE HELP OR EXIT.`, "red");
+    appendServerTerminalLine(`ENDING RECORDED: ${serverStoryState.ending} // TYPE STATUS, FILES, OR EXIT.`, "red");
   }
 }
 
 function appendServerTerminalLine(text, type = "dim") {
   const entry = document.createElement("p");
   entry.className = `server-interface__terminal-line t-${type}`;
-  entry.textContent = text;
+  entry.dataset.sourceText = text;
+  entry.textContent = translateStoryText(text, currentLanguage);
   serverTerminal.appendChild(entry);
   while (serverTerminal.children.length > 90) {
     serverTerminal.removeChild(serverTerminal.children[5]);
@@ -723,26 +1009,26 @@ function appendServerTerminalLine(text, type = "dim") {
 }
 
 function renderServerChoices(actions) {
+  currentStoryActions = actions;
   serverStoryChoices.replaceChildren();
   serverStoryChoices.hidden = actions.length === 0;
   actions.forEach((action) => {
     const button = document.createElement("button");
-    button.className = "btn btn--ghost";
+    button.className = `btn btn--ghost${action.disabled ? " server-interface__choice--sealed" : ""}`;
     button.type = "button";
     button.dataset.terminalCommand = action.command;
-    button.textContent = action.label;
+    button.textContent = translateStoryText(action.label, currentLanguage);
+    button.disabled = Boolean(action.disabled);
+    if (action.reason) {
+      button.title = translateStoryText(action.reason, currentLanguage);
+      button.setAttribute("aria-label", `${translateStoryText(action.label, currentLanguage)}. ${translateStoryText(action.reason, currentLanguage)}`);
+    }
     serverStoryChoices.appendChild(button);
   });
 }
 
-function renderCameraFeed(feed) {
-  if (!feed) return;
-  serverCamera.hidden = false;
-  serverCameraFeed.textContent = `${feed.title}\n\n${feed.lines.join("\n\n")}`;
-  serverCamera.scrollIntoView({ block: "nearest", behavior: "smooth" });
-}
-
 function resetServerTerminal() {
+  closeCameraFeed();
   serverStoryState = createStoryState();
   storyPersistenceAvailable = saveStoryState(serverStoryState);
   storySaveCorrupted = false;
@@ -750,13 +1036,12 @@ function resetServerTerminal() {
     serverTerminal.removeChild(serverTerminal.lastElementChild);
   }
   serverTerminal.scrollTop = serverTerminal.scrollHeight;
-  serverCamera.hidden = true;
-  serverCameraFeed.textContent = "";
   renderServerChoices([]);
-  appendServerTerminalLine("NEW GAME STARTED // LOCAL STORY SAVE RESET.", "ok");
+  renderStoryProgress();
   if (!storyPersistenceAvailable) {
     appendServerTerminalLine("! LOCAL STORAGE IS UNAVAILABLE // THIS STORY MAY NOT SURVIVE A REFRESH.", "red");
   }
+  startInvestigationBtn.focus();
 }
 
 function runServerCommand(rawCommand) {
@@ -773,9 +1058,11 @@ function runServerCommand(rawCommand) {
   }
   renderServerChoices(result.actions);
   renderCameraFeed(result.camera);
+  renderStoryProgress();
+  if (result.ending) playHorrorSting(0.45);
 
   if (result.camera === null && command.toUpperCase() === "CAMERA") {
-    serverCamera.hidden = true;
+    closeCameraFeed();
   }
 
   if (result.lines.some(({ type }) => type === "red")) {
@@ -796,17 +1083,30 @@ serverTerminalForm.addEventListener("submit", (event) => {
   if (!serverInterface.hidden) serverTerminalInput.focus();
 });
 
+startInvestigationBtn.addEventListener("click", () => {
+  runServerCommand("START INVESTIGATION");
+});
+
+cameraPlayBtn.addEventListener("click", playCameraPlayback);
+cameraPauseBtn.addEventListener("click", () => {
+  stopCameraPlayback();
+  setLocalizedText(serverCameraCaption, "PLAYBACK PAUSED");
+  updateCameraPlaybackControls(false);
+});
+cameraCloseBtn.addEventListener("click", closeCameraFeed);
+endingNewGameBtn.addEventListener("click", () => serverNewGameBtn.click());
+
 serverInterface.addEventListener("click", (event) => {
   const button = event.target.closest("[data-terminal-command]");
   if (!button || !serverInterface.contains(button)) return;
   runServerCommand(button.dataset.terminalCommand);
-  if (!serverInterface.hidden) serverTerminalInput.focus();
+  if (!serverInterface.hidden && serverStoryState.gameStarted && !window.matchMedia("(pointer: coarse)").matches) {
+    serverTerminalInput.focus();
+  }
 });
 
 serverNewGameBtn.addEventListener("click", () => {
-  const accepted = window.confirm(
-    "Start a NEW GAME? This clears saved files, choices, clues, recordings, and ending progress.",
-  );
+  const accepted = window.confirm(t("server.confirmReset", currentLanguage));
   if (accepted) resetServerTerminal();
 });
 
@@ -834,23 +1134,39 @@ if (window.location.hash === "#unknown-server") {
   showServerInterface();
 }
 
-/* ---------------- Sound control (Web Audio, opt-in, session-persistent) ---------------- */
+/* ---------------- Sound control (Web Audio, opt-in, persistent) ---------------- */
 const soundToggle = $("#sound-toggle");
 const soundToggleText = soundToggle?.querySelector(".sound-toggle__text");
 const SOUND_STORAGE_KEY = "dead_node_sound";
 let soundEnabled = false;
 let audioCtx = null;
 let activeAudioCleanup = null;
+let ambientAudioCleanup = null;
+const MOTION_STORAGE_KEY = "dead_node_motion";
+const motionPreferenceQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+let systemMotionReduced = motionPreferenceQuery.matches;
+let motionReduced = systemMotionReduced;
+try {
+  const savedMotion = localStorage.getItem(MOTION_STORAGE_KEY);
+  if (savedMotion !== null) motionReduced = savedMotion === "on" || systemMotionReduced;
+} catch {
+  motionReduced = systemMotionReduced;
+}
 
 try {
-  soundEnabled = sessionStorage.getItem(SOUND_STORAGE_KEY) === "on";
+  const savedPreference = localStorage.getItem(SOUND_STORAGE_KEY);
+  const oldSessionPreference = sessionStorage.getItem(SOUND_STORAGE_KEY);
+  soundEnabled = savedPreference === "on" || (savedPreference === null && oldSessionPreference === "on");
+  if (savedPreference === null && oldSessionPreference !== null) {
+    localStorage.setItem(SOUND_STORAGE_KEY, oldSessionPreference);
+  }
 } catch {
   soundEnabled = false;
 }
 
 function saveSoundPreference() {
   try {
-    sessionStorage.setItem(SOUND_STORAGE_KEY, soundEnabled ? "on" : "off");
+    localStorage.setItem(SOUND_STORAGE_KEY, soundEnabled ? "on" : "off");
   } catch {
     /* ignore storage errors in restricted contexts */
   }
@@ -868,6 +1184,18 @@ function stopActiveAudio() {
   }
 }
 
+function stopServerAmbientAudio() {
+  if (typeof ambientAudioCleanup === "function") {
+    const cleanup = ambientAudioCleanup;
+    ambientAudioCleanup = null;
+    try {
+      cleanup();
+    } catch {
+      /* ignore already-stopped nodes */
+    }
+  }
+}
+
 function ensureAudioContext() {
   if (!audioCtx) {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -878,6 +1206,100 @@ function ensureAudioContext() {
     audioCtx.resume().catch(() => {});
   }
   return audioCtx;
+}
+
+function startServerAmbientAudio() {
+  if (!soundEnabled || !audioCtx || audioCtx.state !== "running" || serverInterface.hidden || ambientAudioCleanup) return;
+  const now = audioCtx.currentTime;
+  const master = audioCtx.createGain();
+  master.gain.setValueAtTime(0.027, now);
+  master.connect(audioCtx.destination);
+
+  const lowpass = audioCtx.createBiquadFilter();
+  lowpass.type = "lowpass";
+  lowpass.frequency.setValueAtTime(180, now);
+  lowpass.connect(master);
+
+  const humA = audioCtx.createOscillator();
+  humA.type = "sine";
+  humA.frequency.setValueAtTime(47, now);
+  const humAGain = audioCtx.createGain();
+  humAGain.gain.setValueAtTime(0.24, now);
+  humA.connect(humAGain);
+  humAGain.connect(lowpass);
+
+  const humB = audioCtx.createOscillator();
+  humB.type = "triangle";
+  humB.frequency.setValueAtTime(53.4, now);
+  const humBGain = audioCtx.createGain();
+  humBGain.gain.setValueAtTime(0.11, now);
+  humB.connect(humBGain);
+  humBGain.connect(lowpass);
+
+  const noiseLength = Math.floor(audioCtx.sampleRate * 1.5);
+  const noiseBuffer = audioCtx.createBuffer(1, noiseLength, audioCtx.sampleRate);
+  const noiseData = noiseBuffer.getChannelData(0);
+  for (let index = 0; index < noiseLength; index++) noiseData[index] = (Math.random() * 2 - 1) * 0.22;
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = noiseBuffer;
+  noise.loop = true;
+  const noiseFilter = audioCtx.createBiquadFilter();
+  noiseFilter.type = "bandpass";
+  noiseFilter.frequency.setValueAtTime(980, now);
+  noiseFilter.Q.setValueAtTime(0.7, now);
+  const noiseGain = audioCtx.createGain();
+  noiseGain.gain.setValueAtTime(0.018, now);
+  noise.connect(noiseFilter);
+  noiseFilter.connect(noiseGain);
+  noiseGain.connect(master);
+
+  humA.start(now);
+  humB.start(now);
+  noise.start(now);
+  ambientAudioCleanup = () => {
+    humA.stop();
+    humB.stop();
+    noise.stop();
+    humA.disconnect();
+    humB.disconnect();
+    noise.disconnect();
+    humAGain.disconnect();
+    humBGain.disconnect();
+    noiseFilter.disconnect();
+    noiseGain.disconnect();
+    lowpass.disconnect();
+    master.disconnect();
+  };
+}
+
+function playCctvStatic() {
+  if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
+  stopActiveAudio();
+  const now = audioCtx.currentTime;
+  const size = Math.floor(audioCtx.sampleRate * 0.2);
+  const buffer = audioCtx.createBuffer(1, size, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let index = 0; index < size; index++) data[index] = (Math.random() * 2 - 1) * (1 - index / size);
+  const source = audioCtx.createBufferSource();
+  source.buffer = buffer;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.setValueAtTime(1700, now);
+  filter.Q.setValueAtTime(0.8, now);
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.055, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+  source.connect(filter);
+  filter.connect(gain);
+  gain.connect(audioCtx.destination);
+  source.start(now);
+  source.stop(now + 0.2);
+  activeAudioCleanup = () => {
+    source.stop();
+    source.disconnect();
+    filter.disconnect();
+    gain.disconnect();
+  };
 }
 
 function playRelayConfirm() {
@@ -999,14 +1421,69 @@ function playHorrorSting(volume = 0.38) {
 }
 
 function updateSoundUi() {
-  if (!soundToggle || !soundToggleText) return;
-  soundToggle.setAttribute("aria-pressed", String(soundEnabled));
-  soundToggle.classList.toggle("sound-toggle--on", soundEnabled);
-  soundToggleText.textContent = soundEnabled ? "SOUND: ON" : "SOUND: OFF";
+  const label = t(soundEnabled ? "sound.on" : "sound.off", currentLanguage);
+  if (soundToggle && soundToggleText) {
+    soundToggle.setAttribute("aria-pressed", String(soundEnabled));
+    soundToggle.classList.toggle("sound-toggle--on", soundEnabled);
+    soundToggleText.textContent = label;
+  }
+  if (serverSoundToggle) {
+    serverSoundToggle.setAttribute("aria-pressed", String(soundEnabled));
+    serverSoundToggle.textContent = t(soundEnabled ? "server.soundOn" : "server.soundOff", currentLanguage);
+    serverSoundToggle.setAttribute("aria-label", t(soundEnabled ? "server.soundOn" : "server.soundOff", currentLanguage));
+  }
+}
+
+function updateMotionUi() {
+  const effectiveReduced = motionReduced || systemMotionReduced;
+  document.body.classList.toggle("server-motion-reduced", effectiveReduced);
+  if (!serverMotionToggle) return;
+  serverMotionToggle.disabled = systemMotionReduced;
+  serverMotionToggle.setAttribute("aria-pressed", String(effectiveReduced));
+  serverMotionToggle.textContent = systemMotionReduced
+    ? t("server.motionSystem", currentLanguage)
+    : effectiveReduced
+      ? t("server.motionReduced", currentLanguage)
+      : t("server.motionReduce", currentLanguage);
+  serverMotionToggle.title = systemMotionReduced
+    ? t("server.motionSystemTitle", currentLanguage)
+    : effectiveReduced
+      ? t("server.motionOnTitle", currentLanguage)
+      : t("server.motionOffTitle", currentLanguage);
+}
+
+function saveMotionPreference() {
+  try {
+    localStorage.setItem(MOTION_STORAGE_KEY, motionReduced ? "on" : "off");
+  } catch {
+    /* motion can still be reduced for this page without storage */
+  }
+}
+
+function setSoundEnabled(enabled) {
+  soundEnabled = enabled;
+  saveSoundPreference();
+  updateSoundUi();
+  if (!soundEnabled) {
+    stopActiveAudio();
+    stopServerAmbientAudio();
+    return;
+  }
+  const context = ensureAudioContext();
+  const startSound = () => {
+    if (!soundEnabled || context !== audioCtx) return;
+    playRelayConfirm();
+    if (connected) startServerAmbientAudio();
+  };
+  if (context?.state === "running") startSound();
+  else context?.resume().then(startSound).catch(() => {});
 }
 
 function unlockAudioOnGesture() {
-  if (soundEnabled) ensureAudioContext();
+  if (!soundEnabled) return;
+  const context = ensureAudioContext();
+  if (context?.state === "running") startServerAmbientAudio();
+  else context?.resume().then(startServerAmbientAudio).catch(() => {});
 }
 
 if (soundEnabled) {
@@ -1015,18 +1492,23 @@ if (soundEnabled) {
 }
 
 soundToggle?.addEventListener("click", () => {
-  soundEnabled = !soundEnabled;
-  saveSoundPreference();
-  if (soundEnabled) {
-    ensureAudioContext();
-    playRelayConfirm();
-  } else {
-    stopActiveAudio();
-  }
-  updateSoundUi();
+  setSoundEnabled(!soundEnabled);
+});
+serverSoundToggle?.addEventListener("click", () => setSoundEnabled(!soundEnabled));
+serverMotionToggle?.addEventListener("click", () => {
+  if (systemMotionReduced) return;
+  motionReduced = !motionReduced;
+  saveMotionPreference();
+  updateMotionUi();
 });
 
 updateSoundUi();
+updateMotionUi();
+motionPreferenceQuery.addEventListener("change", (event) => {
+  systemMotionReduced = event.matches;
+  if (systemMotionReduced) motionReduced = true;
+  updateMotionUi();
+});
 
 /* ---------------- Opening CCTV jumpscare (once per session, user-gated) ---------------- */
 const introScare = $("#intro-scare");
@@ -1101,7 +1583,7 @@ function runOpeningIntro() {
     markIntroSeen();
     introGate.hidden = true;
 
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || motionReduced) {
       finishIntro();
       return;
     }
@@ -1117,20 +1599,20 @@ function runOpeningIntro() {
 
     /* Step 2: Faint overlapping faces emerge in the darkness + subtle buildup hum */
     timers.push(setTimeout(() => {
-      if (introFeedLabel) introFeedLabel.textContent = "FEED UNSTABLE // CAM-57";
+      if (introFeedLabel) setLocalizedText(introFeedLabel, "FEED UNSTABLE // CAM-57");
       setIntroStage("intro-scare--emerge");
       playIntroBuildup(1.26);
     }, 300));
 
     /* Step 3: Faces blend together and swell toward the camera */
     timers.push(setTimeout(() => {
-      if (introFeedLabel) introFeedLabel.textContent = "SIGNAL OVERLAP // DO NOT LOOK";
+      if (introFeedLabel) setLocalizedText(introFeedLabel, "SIGNAL OVERLAP // DO NOT LOOK");
       setIntroStage("intro-scare--merge");
     }, 960));
 
     /* Step 4: Sudden VHS/red glitch distortion, shake, and synchronized horror sting */
     timers.push(setTimeout(() => {
-      if (introFeedLabel) introFeedLabel.textContent = "SIGNAL BREACH // CAM-57";
+      if (introFeedLabel) setLocalizedText(introFeedLabel, "SIGNAL BREACH // CAM-57");
       setIntroStage("intro-scare--strike");
       playHorrorSting(0.42);
     }, 1560));
