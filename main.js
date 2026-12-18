@@ -9,6 +9,7 @@ import {
   STORY_CLUES,
 } from "./server-story.js";
 import { createHorrorAudioSystem } from "./audio-system.js";
+import { createFinalScareSequence } from "./ending-sequence.js";
 import {
   getSavedLanguage,
   localizeDom,
@@ -560,6 +561,9 @@ const serverEnding = $("#server-ending");
 const serverEndingTitle = $("#server-ending-title");
 const serverEndingCopy = $("#server-ending-copy");
 const endingNewGameBtn = $("#ending-new-game-btn");
+const endingScare = $("#ending-scare");
+const finalScareSequence = createFinalScareSequence();
+let endingScareActive = false;
 
 let connecting = false;
 let connected = false;
@@ -693,14 +697,78 @@ function renderStoryProgress() {
 function renderEnding() {
   const ending = serverStoryState.ending;
   const presentation = ENDING_PRESENTATIONS[ending];
-  serverEnding.hidden = !presentation;
   if (!presentation) {
+    serverEnding.hidden = true;
     serverEnding.removeAttribute("data-ending");
+    serverEnding.classList.remove("server-interface__ending--arriving");
     return;
   }
   serverEnding.dataset.ending = ending.toLowerCase().replaceAll(" ", "-");
   setLocalizedText(serverEndingTitle, presentation.title);
   setLocalizedText(serverEndingCopy, presentation.copy);
+  if (endingScareActive) {
+    serverEnding.hidden = true;
+    return;
+  }
+  if (!serverStoryState.finalScarePlayed) {
+    serverStoryState.finalScarePlayed = true;
+    storyPersistenceAvailable = saveStoryState(serverStoryState);
+    startFinalScare();
+    return;
+  }
+  serverEnding.hidden = false;
+  serverEnding.classList.remove("server-interface__ending--arriving");
+}
+
+function startFinalScare() {
+  if (!endingScare) {
+    serverEnding.hidden = false;
+    return;
+  }
+  endingScareActive = true;
+  serverEnding.hidden = true;
+  serverInterface.inert = true;
+  endingScare.hidden = false;
+  endingScare.classList.remove("ending-scare--reveal", "ending-scare--exit");
+  endingScare.dataset.phase = "blackout";
+  document.body.classList.add("ending-scare-active");
+  horrorAudio.silenceForFinalScare();
+
+  finalScareSequence.start({
+    reducedMotion: motionReduced || systemMotionReduced,
+    onReveal: () => {
+      endingScare.dataset.phase = "reveal";
+      endingScare.classList.add("ending-scare--reveal");
+      horrorAudio.playJumpscare({ impactDelay: 0.78 });
+    },
+    onEnding: () => {
+      serverEnding.hidden = false;
+      serverEnding.classList.add("server-interface__ending--arriving");
+      endingScare.dataset.phase = "exit";
+      endingScare.classList.add("ending-scare--exit");
+    },
+    onComplete: finishFinalScare,
+  });
+}
+
+function finishFinalScare() {
+  endingScare.hidden = true;
+  endingScare.classList.remove("ending-scare--reveal", "ending-scare--exit");
+  serverInterface.inert = false;
+  document.body.classList.remove("ending-scare-active");
+  endingScareActive = false;
+  horrorAudio.resumeAfterFinalScare();
+  serverEndingTitle.focus({ preventScroll: true });
+}
+
+function cancelFinalScare() {
+  finalScareSequence.cancel();
+  endingScare.hidden = true;
+  endingScare.classList.remove("ending-scare--reveal", "ending-scare--exit");
+  serverInterface.inert = false;
+  document.body.classList.remove("ending-scare-active");
+  if (endingScareActive) horrorAudio.resumeAfterFinalScare();
+  endingScareActive = false;
 }
 
 function refreshCameraLanguage() {
@@ -1029,6 +1097,7 @@ function renderServerChoices(actions) {
 }
 
 function resetServerTerminal() {
+  cancelFinalScare();
   closeCameraFeed();
   serverStoryState = createStoryState();
   storyPersistenceAvailable = saveStoryState(serverStoryState);
@@ -1047,6 +1116,7 @@ function resetServerTerminal() {
 }
 
 function runServerCommand(rawCommand) {
+  if (endingScareActive) return;
   const command = String(rawCommand ?? "").trim();
   if (!command) return;
   appendServerTerminalLine(`NODE_57@UNKNOWN_SERVER:~$ ${command}`, "white");
@@ -1060,9 +1130,8 @@ function runServerCommand(rawCommand) {
   }
   renderServerChoices(result.actions);
   renderCameraFeed(result.camera);
-  renderStoryProgress();
   horrorAudio.setScene(`chapter-${getCurrentChapter(serverStoryState).number}`);
-  if (result.ending) horrorAudio.playImpact(0.25);
+  renderStoryProgress();
 
   if (result.camera === null && command.toUpperCase() === "CAMERA") {
     closeCameraFeed();

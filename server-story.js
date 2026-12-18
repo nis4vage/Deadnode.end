@@ -130,6 +130,7 @@ export function createStoryState() {
     choiceHistory: [],
     traceVisited: false,
     ending: null,
+    finalScarePlayed: false,
   };
 }
 
@@ -186,6 +187,9 @@ export function normalizeStoryState(value) {
     choiceHistory,
     traceVisited: Boolean(state.traceVisited || legacyChoices.signal),
     ending: ENDINGS.has(ending) ? ending : null,
+    finalScarePlayed: typeof state.finalScarePlayed === "boolean"
+      ? state.finalScarePlayed
+      : Boolean(ENDINGS.has(ending)),
   };
 }
 

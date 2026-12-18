@@ -183,6 +183,7 @@ test("RESCUE NISA ending requires trust, follow, and preserved footage", () => {
   const state = unlockEndingPath();
   const ending = run(state, "CHOOSE RESCUE NISA");
   assert.equal(ending.state.ending, "RESCUE NISA");
+  assert.equal(ending.state.finalScarePlayed, false, "a newly reached ending should play the finale once");
   assert.match(ending.lines[0].text, /ENDING 01/);
   assert.ok(ending.state.storyClues.length >= 6);
   assert.match(run(ending.state, "STATUS").lines.map(({ text }) => text).join(" "), /ENDING: RESCUE NISA/);
@@ -195,6 +196,7 @@ test("SHUT DOWN NODE ending requires report and sever, and is reachable", () => 
   const state = unlockEndingPath({ nisa: "REPORT NISA", signal: "SEVER LINK", evidence: "PURGE FOOTAGE" });
   const ending = run(state, "CHOOSE SHUT DOWN NODE");
   assert.equal(ending.state.ending, "SHUT DOWN NODE");
+  assert.equal(ending.state.finalScarePlayed, false, "a newly reached ending should play the finale once");
   assert.match(ending.lines[0].text, /ENDING 02/);
 
   const trusting = unlockEndingPath({ nisa: "TRUST NISA", signal: "FOLLOW SIGNAL" });
@@ -203,7 +205,9 @@ test("SHUT DOWN NODE ending requires report and sever, and is reachable", () => 
 
 test("PUBLISH EVIDENCE requires preserved footage and is reachable", () => {
   const state = unlockEndingPath();
-  assert.equal(run(state, "CHOOSE PUBLISH EVIDENCE").state.ending, "PUBLISH EVIDENCE");
+  const ending = run(state, "CHOOSE PUBLISH EVIDENCE");
+  assert.equal(ending.state.ending, "PUBLISH EVIDENCE");
+  assert.equal(ending.state.finalScarePlayed, false, "a newly reached ending should play the finale once");
   const purged = unlockEndingPath({ evidence: "PURGE FOOTAGE" });
   assert.match(run(purged, "CHOOSE PUBLISH EVIDENCE").lines[0].text, /PRESERVE CAMERA 03 FOOTAGE/);
 });
@@ -227,6 +231,22 @@ test("local storage restores every state category and sanitizes invalid values",
   assert.equal(loaded.state.choiceHistory.length, 3);
   assert.equal(loadStoryState({ getItem: () => "not-json" }).corrupted, true);
   assert.equal(saveStoryState(progress, { setItem: () => { throw new Error("blocked"); } }), false);
+});
+
+test("final scare playback is saved once and legacy completed endings do not replay it", () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  };
+  const state = createStoryState();
+  assert.equal(state.finalScarePlayed, false);
+  state.ending = "PUBLISH EVIDENCE";
+  state.finalScarePlayed = true;
+  assert.equal(saveStoryState(state, storage), true);
+  assert.equal(loadStoryState(storage).state.finalScarePlayed, true);
+  assert.equal(normalizeStoryState({ ending: "RESCUE NISA" }).finalScarePlayed, true);
+  assert.equal(normalizeStoryState({ ending: "SHUT DOWN NODE", finalScarePlayed: false }).finalScarePlayed, false);
 });
 
 test("EXIT leaves the local game state intact and unknown commands fail explicitly", () => {

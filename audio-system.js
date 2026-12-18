@@ -71,6 +71,7 @@ export function createHorrorAudioSystem({
   let hasUserGesture = false;
   let lastJumpscareTime = -Infinity;
   let transientSequence = 0;
+  let finaleSilenced = false;
 
   function audioTime() {
     return context?.currentTime ?? 0;
@@ -480,11 +481,12 @@ export function createHorrorAudioSystem({
     registerTransient(nodes, sources, duration);
   }
 
-  function playJumpscare() {
-    if (!isEnabled() || !context || context.state !== "running") return;
+  function playJumpscare({ impactDelay = 0 } = {}) {
+    if (!isEnabled() || !context || context.state !== "running") return false;
     const now = audioTime();
-    if (now - lastJumpscareTime < 1.25) return;
+    if (now - lastJumpscareTime < 1.25) return false;
     lastJumpscareTime = now;
+    const impactAt = now + clamp(Number(impactDelay) || 0, 0, 1.5);
     stopTransient();
     const nodes = [];
     const sources = [];
@@ -542,12 +544,11 @@ export function createHorrorAudioSystem({
     burstFilter.frequency.setValueAtTime(1900, now);
     burstFilter.Q.setValueAtTime(0.85, now);
     const burstGain = create(() => context.createGain());
-    makeEnvelope(burstGain, now, 0.085, 0.002, 0.15);
     const delay = create(() => context.createDelay(0.3));
     delay.delayTime.setValueAtTime(0.09, now);
     const echoGain = create(() => context.createGain());
-    echoGain.gain.setValueAtTime(0.075, now);
-    echoGain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    echoGain.gain.setValueAtTime(0.075, impactAt);
+    echoGain.gain.exponentialRampToValueAtTime(0.001, impactAt + 0.38);
     burst.connect(burstFilter);
     burstFilter.connect(burstGain);
     burstGain.connect(outputGain);
@@ -555,31 +556,46 @@ export function createHorrorAudioSystem({
     delay.connect(echoGain);
     echoGain.connect(outputGain);
     sources.push(burst);
-    burst.start(now);
-    burst.stop(now + 0.15);
+    makeEnvelope(burstGain, impactAt, 0.085, 0.002, 0.15);
+    burst.start(impactAt);
+    burst.stop(impactAt + 0.15);
 
     const impact = create(() => context.createOscillator());
     impact.type = "square";
-    impact.frequency.setValueAtTime(92, now);
-    impact.frequency.exponentialRampToValueAtTime(28, now + 0.2);
+    impact.frequency.setValueAtTime(92, impactAt);
+    impact.frequency.exponentialRampToValueAtTime(28, impactAt + 0.2);
     const impactFilter = create(() => context.createBiquadFilter());
     impactFilter.type = "lowpass";
     impactFilter.frequency.setValueAtTime(1900, now);
     const impactGain = create(() => context.createGain());
-    makeEnvelope(impactGain, now, 0.075, 0.002, 0.22);
+    makeEnvelope(impactGain, impactAt, 0.075, 0.002, 0.22);
     impact.connect(impactFilter);
     impactFilter.connect(impactGain);
     impactGain.connect(outputGain);
     sources.push(impact);
-    impact.start(now);
-    impact.stop(now + 0.24);
+    impact.start(impactAt);
+    impact.stop(impactAt + 0.24);
 
-    registerTransient(nodes, sources, 0.82);
+    registerTransient(nodes, sources, Math.max(0.82, impactAt - now + 0.58));
+    return true;
+  }
+
+  function silenceForFinalScare() {
+    finaleSilenced = true;
+    stopTransient();
+    stopSoundscape();
+  }
+
+  function resumeAfterFinalScare() {
+    finaleSilenced = false;
+    if (!isEnabled() || !hasUserGesture) return Promise.resolve(false);
+    return ensureRunning();
   }
 
   function startCurrentScene() {
     if (!isEnabled() || !context || context.state !== "running") return;
     automate(outputGain.gain, 0.78, 0.18);
+    if (finaleSilenced) return;
     if (!ambience) createSoundscape();
     else if (ambience.sceneName !== desiredScene) applyScene(desiredScene);
   }
@@ -671,6 +687,8 @@ export function createHorrorAudioSystem({
     playIntroBuildup,
     playImpact,
     playJumpscare,
+    silenceForFinalScare,
+    resumeAfterFinalScare,
     getState: () => ({
       enabled: Boolean(isEnabled()),
       contextState: context?.state ?? "uninitialized",

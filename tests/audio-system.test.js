@@ -28,8 +28,8 @@ class FakeAudioNode {
   }
   connect(node) { this.connections.push(node); }
   disconnect() { this.disconnected = true; }
-  start() { this.started = true; }
-  stop() { this.stopped = true; }
+  start(when) { this.started = true; this.startTime = when ?? null; }
+  stop(when) { this.stopped = true; this.stopTime = when ?? null; }
 }
 
 class FakeAudioBuffer {
@@ -163,5 +163,37 @@ test("random atmosphere cues and transient timers are cancelled on mute", async 
   assert.equal(timers.size, 0, "muting should clear both ambience and one-shot cleanup timers");
   assert.equal(audio.getState().ambienceRunning, false);
   assert.equal(audio.getState().activeTransient, false);
+  audio.dispose();
+});
+
+test("final scare silences ambient loops and delays its distortion impact", async () => {
+  let enabled = true;
+  const context = new FakeAudioContext();
+  const audio = createHorrorAudioSystem({
+    isEnabled: () => enabled,
+    audioContextFactory: () => context,
+    random: () => 0.5,
+  });
+
+  await audio.unlock();
+  await audio.setScene("chapter-5");
+  assert.equal(audio.getState().ambienceRunning, true);
+  audio.silenceForFinalScare();
+  assert.equal(audio.getState().ambienceRunning, false);
+  const firstScareNode = context.nodes.length;
+
+  assert.equal(audio.playJumpscare({ impactDelay: 0.78 }), true);
+  const scareSources = context.nodes.slice(firstScareNode).filter((node) => node.started);
+  assert.equal(scareSources.filter((node) => node.startTime === context.currentTime).length, 2,
+    "the scream begins at the visual reveal");
+  assert.equal(scareSources.filter((node) => node.startTime === context.currentTime + 0.78).length, 2,
+    "the digital burst and impact follow the scream");
+  assert.equal(audio.getState().activeTransient, true);
+
+  await audio.resumeAfterFinalScare();
+  assert.equal(audio.getState().ambienceRunning, true, "the ending ambience resumes after the scare");
+  enabled = false;
+  await audio.setEnabled(false);
+  assert.equal(audio.getState().ambienceRunning, false);
   audio.dispose();
 });
