@@ -28,7 +28,78 @@
   --rad: 6px;
   --gap: 24px;
   --pad: 20px;
+  --room-photo: url("/media/dead-node-cyber-archive-1280.webp");
   color-scheme: dark;
+}
+
+@font-face {
+  font-family: "Nosifer";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/nosifer-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Nosifer";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/nosifer-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Share Tech Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/share-tech-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Sora";
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("/fonts/sora-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Sora";
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("/fonts/sora-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@supports (background-image: image-set(url("/media/dead-node-cyber-archive-1280.webp") 1x)) {
+  :root {
+    --room-photo: image-set(
+      url("/media/dead-node-cyber-archive-1280.webp") 1x,
+      url("/media/dead-node-cyber-archive-1920.webp") 2x
+    );
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --room-photo: url("/media/dead-node-cyber-archive-640.webp");
+  }
+
+  @supports (background-image: image-set(url("/media/dead-node-cyber-archive-640.webp") 1x)) {
+    :root {
+      --room-photo: image-set(
+        url("/media/dead-node-cyber-archive-640.webp") 1x,
+        url("/media/dead-node-cyber-archive-960.webp") 2x,
+        url("/media/dead-node-cyber-archive-1280.webp") 3x
+      );
+    }
+  }
 }
 
 * {
@@ -65,7 +136,7 @@ body {
   background-image:
     radial-gradient(ellipse 56% 52% at 50% 44%, rgba(3, 2, 4, 0.38) 0%, rgba(3, 2, 4, 0.32) 56%, rgba(2, 1, 2, 0.68) 100%),
     linear-gradient(180deg, rgba(4, 2, 3, 0.28) 0%, rgba(4, 3, 4, 0.12) 38%, rgba(3, 2, 3, 0.74) 100%),
-    url("./attached_assets/generated_images/dead-node-cyber-archive-v2.jpg");
+    var(--room-photo);
   background-color: #030304;
   background-size: cover;
   background-position: center 46%;
@@ -82,7 +153,11 @@ body {
   width: clamp(250px, 32vw, 480px);
   aspect-ratio: 1 / 1;
   pointer-events: none;
-  background-image: url("./attached_assets/generated_images/dead-node-tall-entity.jpg");
+  background-image: url("/media/dead-node-tall-entity-480.webp");
+  background-image: image-set(
+    url("/media/dead-node-tall-entity-480.webp") 1x,
+    url("/media/dead-node-tall-entity-960.webp") 2x
+  );
   background-size: cover;
   background-position: center top;
   mix-blend-mode: screen;
@@ -195,7 +270,11 @@ body {
   left: -1vw;
   width: clamp(200px, 23vw, 350px);
   aspect-ratio: 1 / 1;
-  background-image: url("./attached_assets/generated_images/dead-node-apparition-left.jpg");
+  background-image: url("/media/dead-node-apparition-left-480.webp");
+  background-image: image-set(
+    url("/media/dead-node-apparition-left-480.webp") 1x,
+    url("/media/dead-node-apparition-left-960.webp") 2x
+  );
   filter: contrast(1.26) brightness(0.9) sepia(0.16) hue-rotate(-14deg);
   opacity: 0.1;
   animation: apparition-left-haunt 21s ease-in-out infinite;
@@ -206,7 +285,11 @@ body {
   right: -1vw;
   width: clamp(210px, 24vw, 365px);
   aspect-ratio: 1 / 1;
-  background-image: url("./attached_assets/generated_images/dead-node-cctv-silhouette.jpg");
+  background-image: url("/media/dead-node-cctv-silhouette-480.webp");
+  background-image: image-set(
+    url("/media/dead-node-cctv-silhouette-480.webp") 1x,
+    url("/media/dead-node-cctv-silhouette-960.webp") 2x
+  );
   filter: contrast(1.28) brightness(0.88) sepia(0.2) hue-rotate(-18deg);
   opacity: 0.09;
   animation: apparition-right-haunt 26s ease-in-out infinite;
@@ -942,6 +1025,23 @@ main {
 
 /* ============ NETWORK PANEL ============ */
 .panel--network { margin-top: var(--gap); }
+
+@supports (content-visibility: auto) {
+  #network {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 460px;
+  }
+
+  #signal {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 600px;
+  }
+
+  .nisa-signature {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 220px;
+  }
+}
 
 .netwrap { position: relative; }
 
@@ -2004,7 +2104,11 @@ main {
 .ending-scare__face {
   opacity: 0;
   background-color: #000;
-  background-image: url("./attached_assets/generated_images/dead-node-merged-faces.jpg");
+  background-image: url("/media/dead-node-merged-faces-960.webp");
+  background-image: image-set(
+    url("/media/dead-node-merged-faces-960.webp") 1x,
+    url("/media/dead-node-merged-faces-1440.webp") 2x
+  );
   background-position: center 45%;
   background-repeat: no-repeat;
   background-size: cover;
@@ -2510,7 +2614,11 @@ body.connection-impact .footer {
   inset: 0;
   opacity: 0;
   background-color: #000;
-  background-image: url("./attached_assets/generated_images/dead-node-merged-faces.jpg");
+  background-image: url("/media/dead-node-merged-faces-960.webp");
+  background-image: image-set(
+    url("/media/dead-node-merged-faces-960.webp") 1x,
+    url("/media/dead-node-merged-faces-1440.webp") 2x
+  );
   background-position: center 46%;
   background-repeat: no-repeat;
   background-size: min(94vh, 96vw) auto;

@@ -4,18 +4,62 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="DEAD NODE — analog horror fiction recovered from an abandoned security archive." />
+    <meta name="description" content="Play DEAD NODE, a fictional analog-horror experience inside a corrupted server archive. Investigate hidden files, CCTV feeds, and three branching endings." />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
     <meta name="theme-color" content="#050505" />
-    <title>DEAD NODE // THE UNKNOWN SERVER</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <meta name="color-scheme" content="dark" />
+    <title>DEAD NODE | Analog Horror Server Archive</title>
     <link
-      href="https://fonts.googleapis.com/css2?family=Nosifer&family=Share+Tech+Mono&family=Sora:wght@300;600;800&display=swap"
-      rel="stylesheet"
+      rel="preload"
+      as="image"
+      href="/media/dead-node-cyber-archive-1280.webp"
+      imagesrcset="/media/dead-node-cyber-archive-1280.webp 1x, /media/dead-node-cyber-archive-1920.webp 2x"
+      media="(min-width: 641px)"
+      fetchpriority="high"
     />
-    <meta property="og:image" content="https://bolt.new/static/og_default.png">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:image" content="https://bolt.new/static/og_default.png">
+    <link
+      rel="preload"
+      as="image"
+      href="/media/dead-node-cyber-archive-640.webp"
+      imagesrcset="/media/dead-node-cyber-archive-640.webp 1x, /media/dead-node-cyber-archive-960.webp 2x, /media/dead-node-cyber-archive-1280.webp 3x"
+      media="(max-width: 640px)"
+      fetchpriority="high"
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/nosifer-latin.woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/share-tech-mono-latin.woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/sora-latin.woff2"
+      crossorigin
+    />
+    <meta property="og:title" content="DEAD NODE | Analog Horror Server Archive" />
+    <meta property="og:description" content="Investigate hidden files and fictional CCTV inside a corrupted server archive. Choose carefully; three endings wait in DEAD NODE." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content="DEAD NODE" />
+    <meta property="og:image" content="/media/dead-node-social-card.webp" />
+    <meta property="og:image:type" content="image/webp" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A dark abandoned server room with CRT monitors and hidden faces." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="DEAD NODE | Analog Horror Server Archive" />
+    <meta name="twitter:description" content="Investigate hidden files and fictional CCTV inside a corrupted server archive. Choose carefully; three endings wait in DEAD NODE." />
+    <meta name="twitter:image" content="/media/dead-node-social-card.webp" />
   </head>
   <body>
     <!-- Film grain + scanline overlays -->
@@ -407,7 +451,15 @@
                 <span class="server-interface__camera-rec"><span></span><span data-i18n="server.recording">SİMÜLASYON</span></span>
               </header>
               <div id="server-camera-screen" class="server-interface__camera-screen">
-                <img id="server-camera-image" data-i18n-alt="server.cameraAlt" alt="Kurmaca CCTV görüntüsü">
+                <img
+                  id="server-camera-image"
+                  data-i18n-alt="server.cameraAlt"
+                  alt="Kurmaca CCTV görüntüsü"
+                  width="1024"
+                  height="1024"
+                  loading="lazy"
+                  decoding="async"
+                />
                 <div class="server-interface__camera-scanlines" aria-hidden="true"></div>
                 <span id="server-camera-timestamp" class="server-interface__camera-timestamp">03:17:08</span>
                 <span id="server-camera-signal" class="server-interface__camera-signal">SİNYAL 61%</span>

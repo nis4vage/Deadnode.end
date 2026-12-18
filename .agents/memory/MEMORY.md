@@ -1,0 +1,1 @@
+- [Mobile Lighthouse variance](lighthouse-mobile-variance.md) — compare repeated production-build mobile runs; TBT can vary while LCP and CLS stay steady.

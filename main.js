@@ -19,11 +19,18 @@ import {
   t,
   translateStoryText,
 } from "./i18n.js";
-import cameraOneScene from "./attached_assets/generated_images/dead-node-cctv-figure.jpg?url";
-import cameraTwoScene from "./attached_assets/generated_images/dead-node-cursed-server-room.jpg?url";
-import cameraThreeScene from "./attached_assets/generated_images/dead-node-merged-faces.jpg?url";
-import cameraOneCloseup from "./attached_assets/generated_images/dead-node-jumpscare-face.jpg?url";
-import cameraThreeInitialScene from "./attached_assets/generated_images/dead-node-server-room.jpg?url";
+
+const cameraImage = (name, widths) => ({
+  src: `/media/${name}-${widths.at(-1)}.webp`,
+  srcSet: widths.map((width) => `/media/${name}-${width}.webp ${width}w`).join(", "),
+  sizes: "(max-width: 640px) calc(100vw - 56px), (max-width: 1200px) calc(100vw - 96px), 1100px",
+});
+
+const cameraOneScene = cameraImage("dead-node-cctv-figure", [480, 960]);
+const cameraTwoScene = cameraImage("dead-node-cursed-server-room", [480, 960]);
+const cameraThreeScene = cameraImage("dead-node-merged-faces", [480, 960, 1440]);
+const cameraOneCloseup = cameraImage("dead-node-jumpscare-face", [480, 960]);
+const cameraThreeInitialScene = cameraImage("dead-node-server-room", [480, 960]);
 
 /* ============================================================
    DEAD NODE — homepage simulation
@@ -212,13 +219,22 @@ let lastPositions = [];
 let hubPos = null;
 let hoverKey = null;   // "hub" | number | null
 let selectedKey = null;
+let networkFrame = 0;
+let networkVisible = false;
 
 const HUB_HIT = 26;
 const NODE_HIT = 24; /* generous radius for touch */
 
+function scheduleNetworkFrame() {
+  if (!networkVisible || document.hidden || networkFrame) return;
+  networkFrame = requestAnimationFrame(drawNetwork);
+}
+
 function drawNetwork(ts) {
+  networkFrame = 0;
+  if (!networkVisible || document.hidden) return;
   if (width <= 0 || height <= 0 || canvas.width <= 0 || canvas.height <= 0) {
-    requestAnimationFrame(drawNetwork);
+    scheduleNetworkFrame();
     return;
   }
 
@@ -380,9 +396,33 @@ function drawNetwork(ts) {
     glitchUntil = ts + 90 + Math.random() * 130;
   }
 
-  requestAnimationFrame(drawNetwork);
+  scheduleNetworkFrame();
 }
-requestAnimationFrame(drawNetwork);
+
+if ("IntersectionObserver" in window) {
+  const networkObserver = new IntersectionObserver(([entry]) => {
+    networkVisible = entry.isIntersecting;
+    if (networkVisible) {
+      scheduleNetworkFrame();
+    } else if (networkFrame) {
+      cancelAnimationFrame(networkFrame);
+      networkFrame = 0;
+    }
+  }, { rootMargin: "80px" });
+  networkObserver.observe(canvas);
+} else {
+  networkVisible = true;
+  scheduleNetworkFrame();
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && networkFrame) {
+    cancelAnimationFrame(networkFrame);
+    networkFrame = 0;
+  } else {
+    scheduleNetworkFrame();
+  }
+});
 
 /* ---------------- Node interaction (mouse + touch) ---------------- */
 const HUB_META = {
@@ -593,8 +633,8 @@ const CAMERA_STAGE_LABELS = [
 ];
 const CAMERA_SCENES = {
   "01": {
-    src: cameraOneScene,
-    closeupSrc: cameraOneCloseup,
+    image: cameraOneScene,
+    closeupImage: cameraOneCloseup,
     closeupAlt: "Fictional extreme close-up of a human-like face inside the corridor feed",
     alt: "Fictional green-tinted CCTV still of an abandoned service corridor with an unnaturally tall figure",
     timestamp: "03:17:08",
@@ -607,7 +647,7 @@ const CAMERA_SCENES = {
     ],
   },
   "02": {
-    src: cameraTwoScene,
+    image: cameraTwoScene,
     alt: "Fictional CCTV still of a dark server room with broken CRTs, faces, and figures behind the racks",
     timestamp: "03:17:41",
     signal: "38%",
@@ -619,8 +659,8 @@ const CAMERA_SCENES = {
     ],
   },
   "03": {
-    src: cameraThreeInitialScene,
-    escalatedSrc: cameraThreeScene,
+    image: cameraThreeInitialScene,
+    escalatedImage: cameraThreeScene,
     alt: "Fictional CCTV still of an almost empty abandoned server room with a faint reflection in distant monitors",
     escalatedAlt: "Fictional CCTV still of overlapping human faces looking outward from an impossible dark room",
     timestamp: "03:17:57",
@@ -889,13 +929,16 @@ function renderCameraFeed(feed) {
   cameraElapsed = 0;
   activeCameraFeed = { ...feed, alertShown: false };
   const scene = CAMERA_SCENES[feed.id];
+  const imageAsset = feed.stage >= 3 && feed.id === "01"
+    ? scene.closeupImage
+    : feed.stage >= 2
+      ? (scene.escalatedImage ?? scene.image)
+      : scene.image;
   serverCamera.hidden = false;
   setLocalizedText(serverCameraTitle, feed.title);
-  serverCameraImage.src = feed.stage >= 3 && feed.id === "01"
-    ? scene.closeupSrc
-    : feed.stage >= 2
-      ? (scene.escalatedSrc ?? scene.src)
-      : scene.src;
+  serverCameraImage.sizes = imageAsset.sizes;
+  serverCameraImage.srcset = imageAsset.srcSet;
+  serverCameraImage.src = imageAsset.src;
   serverCameraImage.alt = translateStoryText(
     feed.stage >= 3 && feed.id === "01"
       ? scene.closeupAlt
