@@ -8,6 +8,7 @@ import {
   saveStoryState,
   STORY_CLUES,
 } from "./server-story.js";
+import { createHorrorAudioSystem } from "./audio-system.js";
 import {
   getSavedLanguage,
   localizeDom,
@@ -751,7 +752,7 @@ function playCameraPlayback() {
       activeCameraFeed.alertShown = true;
       serverCameraAlert.textContent = CAMERA_SCENES[activeCameraFeed.id].clue;
       appendServerTerminalLine(CAMERA_SCENES[activeCameraFeed.id].clue, "red");
-      playCctvStatic();
+      horrorAudio.playCctvStatic();
     }
     if (cameraElapsed >= CAMERA_PLAYBACK_DURATION) {
       stopCameraPlayback();
@@ -782,7 +783,7 @@ function renderCameraFeed(feed) {
   serverCameraScreen.dataset.camera = feed.id;
   serverCameraScreen.classList.toggle("server-interface__camera-screen--repeat", feed.visitCount > 1);
   playCameraPlayback();
-  playCctvStatic();
+  horrorAudio.playCctvStatic();
   serverCamera.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
@@ -833,14 +834,14 @@ function showServerInterface() {
   renderStoryProgress();
   if (wasHidden) announceStoryProgress();
   window.setTimeout(() => {
-    if (soundEnabled) startServerAmbientAudio();
+    if (soundEnabled) horrorAudio.setScene(`chapter-${getCurrentChapter(serverStoryState).number}`);
   }, 0);
   if (serverStoryState.gameStarted && !window.matchMedia("(pointer: coarse)").matches) serverTerminalInput.focus();
 }
 
 function returnToArchive() {
   closeCameraFeed();
-  stopServerAmbientAudio();
+  horrorAudio.setScene("opening");
   serverInterface.hidden = true;
   app.hidden = false;
   topbar.hidden = false;
@@ -855,7 +856,7 @@ function triggerConnectionImpact() {
   document.body.classList.remove("connection-impact");
   void document.body.offsetWidth;
   document.body.classList.add("connection-impact");
-  playHorrorSting(0.28);
+  horrorAudio.playImpact(0.24);
   sequenceTimers.push(setTimeout(() => {
     document.body.classList.remove("connection-impact");
   }, 760));
@@ -1038,6 +1039,7 @@ function resetServerTerminal() {
   serverTerminal.scrollTop = serverTerminal.scrollHeight;
   renderServerChoices([]);
   renderStoryProgress();
+  horrorAudio.setScene(`chapter-${getCurrentChapter(serverStoryState).number}`);
   if (!storyPersistenceAvailable) {
     appendServerTerminalLine("! LOCAL STORAGE IS UNAVAILABLE // THIS STORY MAY NOT SURVIVE A REFRESH.", "red");
   }
@@ -1059,7 +1061,8 @@ function runServerCommand(rawCommand) {
   renderServerChoices(result.actions);
   renderCameraFeed(result.camera);
   renderStoryProgress();
-  if (result.ending) playHorrorSting(0.45);
+  horrorAudio.setScene(`chapter-${getCurrentChapter(serverStoryState).number}`);
+  if (result.ending) horrorAudio.playImpact(0.25);
 
   if (result.camera === null && command.toUpperCase() === "CAMERA") {
     closeCameraFeed();
@@ -1139,9 +1142,6 @@ const soundToggle = $("#sound-toggle");
 const soundToggleText = soundToggle?.querySelector(".sound-toggle__text");
 const SOUND_STORAGE_KEY = "dead_node_sound";
 let soundEnabled = false;
-let audioCtx = null;
-let activeAudioCleanup = null;
-let ambientAudioCleanup = null;
 const MOTION_STORAGE_KEY = "dead_node_motion";
 const motionPreferenceQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 let systemMotionReduced = motionPreferenceQuery.matches;
@@ -1164,260 +1164,15 @@ try {
   soundEnabled = false;
 }
 
+const horrorAudio = createHorrorAudioSystem({ isEnabled: () => soundEnabled });
+let audioGestureUnlocked = false;
+
 function saveSoundPreference() {
   try {
     localStorage.setItem(SOUND_STORAGE_KEY, soundEnabled ? "on" : "off");
   } catch {
     /* ignore storage errors in restricted contexts */
   }
-}
-
-function stopActiveAudio() {
-  if (typeof activeAudioCleanup === "function") {
-    const fn = activeAudioCleanup;
-    activeAudioCleanup = null;
-    try {
-      fn();
-    } catch {
-      /* ignore already-stopped nodes */
-    }
-  }
-}
-
-function stopServerAmbientAudio() {
-  if (typeof ambientAudioCleanup === "function") {
-    const cleanup = ambientAudioCleanup;
-    ambientAudioCleanup = null;
-    try {
-      cleanup();
-    } catch {
-      /* ignore already-stopped nodes */
-    }
-  }
-}
-
-function ensureAudioContext() {
-  if (!audioCtx) {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return null;
-    audioCtx = new AudioCtx();
-  }
-  if (audioCtx.state === "suspended") {
-    audioCtx.resume().catch(() => {});
-  }
-  return audioCtx;
-}
-
-function startServerAmbientAudio() {
-  if (!soundEnabled || !audioCtx || audioCtx.state !== "running" || serverInterface.hidden || ambientAudioCleanup) return;
-  const now = audioCtx.currentTime;
-  const master = audioCtx.createGain();
-  master.gain.setValueAtTime(0.027, now);
-  master.connect(audioCtx.destination);
-
-  const lowpass = audioCtx.createBiquadFilter();
-  lowpass.type = "lowpass";
-  lowpass.frequency.setValueAtTime(180, now);
-  lowpass.connect(master);
-
-  const humA = audioCtx.createOscillator();
-  humA.type = "sine";
-  humA.frequency.setValueAtTime(47, now);
-  const humAGain = audioCtx.createGain();
-  humAGain.gain.setValueAtTime(0.24, now);
-  humA.connect(humAGain);
-  humAGain.connect(lowpass);
-
-  const humB = audioCtx.createOscillator();
-  humB.type = "triangle";
-  humB.frequency.setValueAtTime(53.4, now);
-  const humBGain = audioCtx.createGain();
-  humBGain.gain.setValueAtTime(0.11, now);
-  humB.connect(humBGain);
-  humBGain.connect(lowpass);
-
-  const noiseLength = Math.floor(audioCtx.sampleRate * 1.5);
-  const noiseBuffer = audioCtx.createBuffer(1, noiseLength, audioCtx.sampleRate);
-  const noiseData = noiseBuffer.getChannelData(0);
-  for (let index = 0; index < noiseLength; index++) noiseData[index] = (Math.random() * 2 - 1) * 0.22;
-  const noise = audioCtx.createBufferSource();
-  noise.buffer = noiseBuffer;
-  noise.loop = true;
-  const noiseFilter = audioCtx.createBiquadFilter();
-  noiseFilter.type = "bandpass";
-  noiseFilter.frequency.setValueAtTime(980, now);
-  noiseFilter.Q.setValueAtTime(0.7, now);
-  const noiseGain = audioCtx.createGain();
-  noiseGain.gain.setValueAtTime(0.018, now);
-  noise.connect(noiseFilter);
-  noiseFilter.connect(noiseGain);
-  noiseGain.connect(master);
-
-  humA.start(now);
-  humB.start(now);
-  noise.start(now);
-  ambientAudioCleanup = () => {
-    humA.stop();
-    humB.stop();
-    noise.stop();
-    humA.disconnect();
-    humB.disconnect();
-    noise.disconnect();
-    humAGain.disconnect();
-    humBGain.disconnect();
-    noiseFilter.disconnect();
-    noiseGain.disconnect();
-    lowpass.disconnect();
-    master.disconnect();
-  };
-}
-
-function playCctvStatic() {
-  if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
-  stopActiveAudio();
-  const now = audioCtx.currentTime;
-  const size = Math.floor(audioCtx.sampleRate * 0.2);
-  const buffer = audioCtx.createBuffer(1, size, audioCtx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let index = 0; index < size; index++) data[index] = (Math.random() * 2 - 1) * (1 - index / size);
-  const source = audioCtx.createBufferSource();
-  source.buffer = buffer;
-  const filter = audioCtx.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.frequency.setValueAtTime(1700, now);
-  filter.Q.setValueAtTime(0.8, now);
-  const gain = audioCtx.createGain();
-  gain.gain.setValueAtTime(0.055, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
-  source.connect(filter);
-  filter.connect(gain);
-  gain.connect(audioCtx.destination);
-  source.start(now);
-  source.stop(now + 0.2);
-  activeAudioCleanup = () => {
-    source.stop();
-    source.disconnect();
-    filter.disconnect();
-    gain.disconnect();
-  };
-}
-
-function playRelayConfirm() {
-  if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
-  stopActiveAudio();
-  const now = audioCtx.currentTime;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(140, now);
-  osc.frequency.exponentialRampToValueAtTime(62, now + 0.09);
-  gain.gain.setValueAtTime(0.08, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc.start(now);
-  osc.stop(now + 0.12);
-  activeAudioCleanup = () => {
-    osc.stop();
-    osc.disconnect();
-    gain.disconnect();
-  };
-}
-
-function playIntroBuildup(durationSec = 1.28) {
-  if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
-  stopActiveAudio();
-  const now = audioCtx.currentTime;
-  const master = audioCtx.createGain();
-  master.gain.setValueAtTime(0.001, now);
-  master.gain.exponentialRampToValueAtTime(0.16, now + durationSec * 0.85);
-  master.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
-  master.connect(audioCtx.destination);
-
-  const drone = audioCtx.createOscillator();
-  drone.type = "sawtooth";
-  drone.frequency.setValueAtTime(48, now);
-  drone.frequency.linearRampToValueAtTime(64, now + durationSec);
-
-  const lowpass = audioCtx.createBiquadFilter();
-  lowpass.type = "lowpass";
-  lowpass.frequency.setValueAtTime(160, now);
-  lowpass.frequency.exponentialRampToValueAtTime(420, now + durationSec);
-
-  drone.connect(lowpass);
-  lowpass.connect(master);
-  drone.start(now);
-  drone.stop(now + durationSec + 0.02);
-
-  activeAudioCleanup = () => {
-    drone.stop();
-    drone.disconnect();
-    lowpass.disconnect();
-    master.disconnect();
-  };
-}
-
-function playHorrorSting(volume = 0.38) {
-  if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
-  stopActiveAudio();
-  const now = audioCtx.currentTime;
-  const master = audioCtx.createGain();
-  master.gain.setValueAtTime(volume, now);
-  master.gain.exponentialRampToValueAtTime(0.001, now + 0.54);
-  master.connect(audioCtx.destination);
-
-  /* Sub-bass impact drop */
-  const sub = audioCtx.createOscillator();
-  sub.type = "sine";
-  sub.frequency.setValueAtTime(112, now);
-  sub.frequency.exponentialRampToValueAtTime(30, now + 0.44);
-  sub.connect(master);
-  sub.start(now);
-  sub.stop(now + 0.5);
-
-  /* Dissonant analog shriek */
-  const shriek = audioCtx.createOscillator();
-  const shriekGain = audioCtx.createGain();
-  shriek.type = "sawtooth";
-  shriek.frequency.setValueAtTime(640, now);
-  shriek.frequency.exponentialRampToValueAtTime(170, now + 0.38);
-  shriekGain.gain.setValueAtTime(0.26, now);
-  shriekGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
-  shriek.connect(shriekGain);
-  shriekGain.connect(master);
-  shriek.start(now);
-  shriek.stop(now + 0.42);
-
-  /* Short VHS static burst */
-  const bufferSize = Math.floor(audioCtx.sampleRate * 0.36);
-  const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-  const data = noiseBuffer.getChannelData(0);
-  for (let i = 0; i < bufferSize; i++) {
-    data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
-  }
-  const noise = audioCtx.createBufferSource();
-  noise.buffer = noiseBuffer;
-  const filter = audioCtx.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.frequency.setValueAtTime(1450, now);
-  filter.Q.setValueAtTime(0.85, now);
-  const noiseGain = audioCtx.createGain();
-  noiseGain.gain.setValueAtTime(0.48, now);
-  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
-  noise.connect(filter);
-  filter.connect(noiseGain);
-  noiseGain.connect(master);
-  noise.start(now);
-
-  activeAudioCleanup = () => {
-    sub.stop();
-    shriek.stop();
-    noise.stop();
-    sub.disconnect();
-    shriek.disconnect();
-    noise.disconnect();
-    master.disconnect();
-  };
 }
 
 function updateSoundUi() {
@@ -1460,36 +1215,56 @@ function saveMotionPreference() {
   }
 }
 
-function setSoundEnabled(enabled) {
-  soundEnabled = enabled;
+function setSoundEnabled(enabled, { feedback = true } = {}) {
+  soundEnabled = Boolean(enabled);
   saveSoundPreference();
   updateSoundUi();
   if (!soundEnabled) {
-    stopActiveAudio();
-    stopServerAmbientAudio();
+    horrorAudio.setEnabled(false);
     return;
   }
-  const context = ensureAudioContext();
-  const startSound = () => {
-    if (!soundEnabled || context !== audioCtx) return;
-    playRelayConfirm();
-    if (connected) startServerAmbientAudio();
-  };
-  if (context?.state === "running") startSound();
-  else context?.resume().then(startSound).catch(() => {});
+  const scene = serverInterface.hidden
+    ? "opening"
+    : `chapter-${getCurrentChapter(serverStoryState).number}`;
+  horrorAudio.setScene(scene);
+  horrorAudio.setEnabled(true).then((started) => {
+    if (!started || !soundEnabled) return;
+    audioGestureUnlocked = true;
+    window.removeEventListener("pointerdown", unlockAudioOnGesture);
+    window.removeEventListener("keydown", unlockAudioOnGesture);
+    if (feedback) horrorAudio.playRelayConfirm();
+  });
 }
 
-function unlockAudioOnGesture() {
-  if (!soundEnabled) return;
-  const context = ensureAudioContext();
-  if (context?.state === "running") startServerAmbientAudio();
-  else context?.resume().then(startServerAmbientAudio).catch(() => {});
+function unlockAudioOnGesture(event) {
+  if (!soundEnabled || audioGestureUnlocked) return;
+  const target = event.target instanceof Element
+    ? event.target.closest("#sound-toggle, #server-sound-toggle, #enter-silent-btn")
+    : null;
+  if (target) return;
+  const introGateElement = document.querySelector("#intro-gate");
+  if (introGateElement && !introGateElement.hidden) return;
+  horrorAudio.unlock().then((started) => {
+    if (!started) return;
+    audioGestureUnlocked = true;
+    window.removeEventListener("pointerdown", unlockAudioOnGesture);
+    window.removeEventListener("keydown", unlockAudioOnGesture);
+  });
 }
 
 if (soundEnabled) {
-  window.addEventListener("pointerdown", unlockAudioOnGesture, { once: true, passive: true });
-  window.addEventListener("keydown", unlockAudioOnGesture, { once: true, passive: true });
+  window.addEventListener("pointerdown", unlockAudioOnGesture, { passive: true });
+  window.addEventListener("keydown", unlockAudioOnGesture);
 }
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) horrorAudio.suspend();
+  else if (soundEnabled) horrorAudio.resume();
+});
+window.addEventListener("pagehide", () => horrorAudio.dispose());
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted && soundEnabled) horrorAudio.resume();
+});
 
 soundToggle?.addEventListener("click", () => {
   setSoundEnabled(!soundEnabled);
@@ -1561,7 +1336,6 @@ function runOpeningIntro() {
     if (finished) return;
     finished = true;
     timers.forEach(clearTimeout);
-    stopActiveAudio();
     setIntroStage(null);
     introGate.hidden = true;
     introScare.hidden = true;
@@ -1601,7 +1375,7 @@ function runOpeningIntro() {
     timers.push(setTimeout(() => {
       if (introFeedLabel) setLocalizedText(introFeedLabel, "FEED UNSTABLE // CAM-57");
       setIntroStage("intro-scare--emerge");
-      playIntroBuildup(1.26);
+      horrorAudio.playIntroBuildup(1.26);
     }, 300));
 
     /* Step 3: Faces blend together and swell toward the camera */
@@ -1614,7 +1388,7 @@ function runOpeningIntro() {
     timers.push(setTimeout(() => {
       if (introFeedLabel) setLocalizedText(introFeedLabel, "SIGNAL BREACH // CAM-57");
       setIntroStage("intro-scare--strike");
-      playHorrorSting(0.42);
+      horrorAudio.playJumpscare();
     }, 1560));
 
     /* Step 5: Rapid cut to the untouched DEAD NODE homepage */
@@ -1626,18 +1400,12 @@ function runOpeningIntro() {
   }
 
   enterSoundBtn?.addEventListener("click", () => {
-    soundEnabled = true;
-    saveSoundPreference();
-    updateSoundUi();
-    ensureAudioContext();
+    setSoundEnabled(true, { feedback: false });
     startSequence();
   }, { once: true });
 
   enterSilentBtn?.addEventListener("click", () => {
-    soundEnabled = false;
-    saveSoundPreference();
-    updateSoundUi();
-    stopActiveAudio();
+    setSoundEnabled(false);
     startSequence();
   }, { once: true });
 

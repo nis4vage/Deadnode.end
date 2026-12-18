@@ -1,0 +1,167 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHorrorAudioSystem } from "../audio-system.js";
+
+class FakeAudioParam {
+  value = 0;
+  setValueAtTime(value) { this.value = value; }
+  linearRampToValueAtTime(value) { this.value = value; }
+  exponentialRampToValueAtTime(value) { this.value = value; }
+  cancelScheduledValues() {}
+}
+
+class FakeAudioNode {
+  constructor() {
+    this.connections = [];
+    this.disconnected = false;
+    this.started = false;
+    this.stopped = false;
+    this.frequency = new FakeAudioParam();
+    this.gain = new FakeAudioParam();
+    this.Q = new FakeAudioParam();
+    this.delayTime = new FakeAudioParam();
+    this.threshold = new FakeAudioParam();
+    this.knee = new FakeAudioParam();
+    this.ratio = new FakeAudioParam();
+    this.attack = new FakeAudioParam();
+    this.release = new FakeAudioParam();
+  }
+  connect(node) { this.connections.push(node); }
+  disconnect() { this.disconnected = true; }
+  start() { this.started = true; }
+  stop() { this.stopped = true; }
+}
+
+class FakeAudioBuffer {
+  constructor(length) { this.channel = new Float32Array(length); }
+  getChannelData() { return this.channel; }
+}
+
+class FakeAudioContext {
+  state = "suspended";
+  currentTime = 4;
+  sampleRate = 8000;
+  destination = new FakeAudioNode();
+  nodes = [];
+  makeNode() {
+    const node = new FakeAudioNode();
+    this.nodes.push(node);
+    return node;
+  }
+  createGain() { return this.makeNode(); }
+  createDynamicsCompressor() { return this.makeNode(); }
+  createOscillator() { return this.makeNode(); }
+  createBiquadFilter() { return this.makeNode(); }
+  createBufferSource() { return this.makeNode(); }
+  createDelay() { return this.makeNode(); }
+  createBuffer(_channels, length) { return new FakeAudioBuffer(length); }
+  resume() { this.state = "running"; return Promise.resolve(); }
+  suspend() { this.state = "suspended"; return Promise.resolve(); }
+  close() { this.state = "closed"; return Promise.resolve(); }
+}
+
+test("audio waits for a gesture, changes scenes without stacking ambience, and stops cleanly", async () => {
+  let enabled = false;
+  const context = new FakeAudioContext();
+  let creations = 0;
+  const audio = createHorrorAudioSystem({
+    isEnabled: () => enabled,
+    audioContextFactory: () => { creations += 1; return context; },
+    random: () => 0.5,
+  });
+
+  await audio.setScene("chapter-3");
+  assert.equal(creations, 0, "setting a scene must not start audio before opt-in");
+  assert.equal(audio.getState().contextState, "uninitialized");
+
+  enabled = true;
+  await audio.setScene("chapter-3");
+  assert.equal(creations, 0, "a saved sound preference must still wait for a user gesture");
+  await audio.unlock();
+  assert.equal(context.state, "running");
+  assert.equal(audio.getState().scene, "chapter-3");
+  assert.equal(audio.getState().ambienceRunning, true);
+  const nodesAfterStart = context.nodes.length;
+
+  await audio.setScene("chapter-4");
+  assert.equal(audio.getState().scene, "chapter-4");
+  assert.equal(context.nodes.length, nodesAfterStart, "chapter transitions should reuse the same ambient nodes");
+
+  audio.playJumpscare();
+  const startedAfterFirstScare = context.nodes.filter((node) => node.started).length;
+  assert.equal(audio.getState().activeTransient, true);
+  audio.playJumpscare();
+  assert.equal(context.nodes.filter((node) => node.started).length, startedAfterFirstScare,
+    "a repeated scare inside the guard window must not start another sound");
+
+  enabled = false;
+  await audio.setEnabled(false);
+  assert.equal(audio.getState().ambienceRunning, false);
+  assert.equal(audio.getState().activeTransient, false);
+  assert.ok(context.nodes.filter((node) => node.started).every((node) => node.stopped));
+  audio.playJumpscare();
+  assert.equal(context.nodes.filter((node) => node.started).length, startedAfterFirstScare,
+    "muted playback must not create another sound");
+
+  audio.dispose();
+  assert.equal(context.state, "closed");
+});
+
+test("backgrounding stops loops and resumes the selected chapter after audio was unlocked", async () => {
+  let enabled = true;
+  const context = new FakeAudioContext();
+  const audio = createHorrorAudioSystem({
+    isEnabled: () => enabled,
+    audioContextFactory: () => context,
+    random: () => 0.5,
+  });
+
+  await audio.unlock();
+  await audio.setScene("chapter-5");
+  audio.suspend();
+  assert.equal(context.state, "suspended");
+  assert.equal(audio.getState().ambienceRunning, false);
+
+  await audio.resume();
+  assert.equal(context.state, "running");
+  assert.equal(audio.getState().ambienceRunning, true);
+  assert.equal(audio.getState().scene, "chapter-5");
+
+  enabled = false;
+  await audio.setEnabled(false);
+  audio.dispose();
+});
+
+test("random atmosphere cues and transient timers are cancelled on mute", async () => {
+  let enabled = true;
+  let timerId = 0;
+  const timers = new Map();
+  const context = new FakeAudioContext();
+  const audio = createHorrorAudioSystem({
+    isEnabled: () => enabled,
+    audioContextFactory: () => context,
+    random: () => 0.5,
+    setTimer: (callback) => {
+      const id = ++timerId;
+      timers.set(id, callback);
+      return id;
+    },
+    clearTimer: (id) => timers.delete(id),
+  });
+
+  await audio.unlock();
+  const [atmosphereTimer, fireAtmosphere] = timers.entries().next().value;
+  timers.delete(atmosphereTimer);
+  fireAtmosphere();
+  assert.equal(audio.getState().activeTransient, true, "a scheduled whisper/static cue should play");
+
+  audio.playJumpscare();
+  assert.equal(audio.getState().activeTransient, true, "the jumpscare replaces, rather than overlaps, the ambient cue");
+
+  enabled = false;
+  await audio.setEnabled(false);
+  assert.equal(timers.size, 0, "muting should clear both ambience and one-shot cleanup timers");
+  assert.equal(audio.getState().ambienceRunning, false);
+  assert.equal(audio.getState().activeTransient, false);
+  audio.dispose();
+});

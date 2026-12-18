@@ -1,0 +1,683 @@
+const SCENES = {
+  opening: {
+    level: 0.12, low: 31, mid: 48, high: 112, air: 690,
+    lowGain: 0.21, midGain: 0.075, highGain: 0.025, noiseGain: 0.09,
+    interval: [11500, 22000], cutoutChance: 0.18,
+    cues: ["metal", "whisper", "static"],
+  },
+  "chapter-1": {
+    level: 0.12, low: 39, mid: 52.2, high: 130, air: 880,
+    lowGain: 0.2, midGain: 0.08, highGain: 0.028, noiseGain: 0.075,
+    interval: [14000, 24500], cutoutChance: 0.16,
+    cues: ["metal", "static", "ping"],
+  },
+  "chapter-2": {
+    level: 0.115, low: 28, mid: 36.7, high: 173, air: 540,
+    lowGain: 0.2, midGain: 0.085, highGain: 0.022, noiseGain: 0.095,
+    interval: [12500, 23000], cutoutChance: 0.2,
+    cues: ["whisper", "ping", "static"],
+  },
+  "chapter-3": {
+    level: 0.11, low: 45, mid: 63.5, high: 151, air: 1120,
+    lowGain: 0.17, midGain: 0.07, highGain: 0.032, noiseGain: 0.07,
+    interval: [15500, 27000], cutoutChance: 0.22,
+    cues: ["static", "metal", "ping"],
+  },
+  "chapter-4": {
+    level: 0.115, low: 29, mid: 43.1, high: 218, air: 740,
+    lowGain: 0.19, midGain: 0.08, highGain: 0.03, noiseGain: 0.09,
+    interval: [12000, 22000], cutoutChance: 0.24,
+    cues: ["whisper", "static", "metal"],
+  },
+  "chapter-5": {
+    level: 0.105, low: 22, mid: 31.2, high: 88, air: 420,
+    lowGain: 0.2, midGain: 0.07, highGain: 0.02, noiseGain: 0.065,
+    interval: [17000, 29000], cutoutChance: 0.28,
+    cues: ["whisper", "metal", "ping"],
+  },
+};
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+function makeNoiseBuffer(context, duration, random, stepped = false) {
+  const length = Math.max(1, Math.floor(context.sampleRate * duration));
+  const buffer = context.createBuffer(1, length, context.sampleRate);
+  const channel = buffer.getChannelData(0);
+  for (let index = 0; index < length; index += 1) {
+    const sample = random() * 2 - 1;
+    channel[index] = stepped ? Math.round(sample * 18) / 18 : sample;
+  }
+  return buffer;
+}
+
+export function createHorrorAudioSystem({
+  isEnabled = () => false,
+  audioContextFactory = () => {
+    const AudioContextConstructor = globalThis.AudioContext || globalThis.webkitAudioContext;
+    return AudioContextConstructor ? new AudioContextConstructor() : null;
+  },
+  random = Math.random,
+  setTimer = globalThis.setTimeout.bind(globalThis),
+  clearTimer = globalThis.clearTimeout.bind(globalThis),
+} = {}) {
+  let context = null;
+  let outputGain = null;
+  let compressor = null;
+  let ambience = null;
+  let activeTransient = null;
+  let atmosphereTimer = null;
+  let desiredScene = "opening";
+  let currentScene = null;
+  let hasUserGesture = false;
+  let lastJumpscareTime = -Infinity;
+  let transientSequence = 0;
+
+  function audioTime() {
+    return context?.currentTime ?? 0;
+  }
+
+  function automate(parameter, value, duration = 0.25) {
+    if (!context || !parameter) return;
+    const now = audioTime();
+    parameter.cancelScheduledValues(now);
+    parameter.setValueAtTime(parameter.value, now);
+    parameter.linearRampToValueAtTime(value, now + Math.max(0.005, duration));
+  }
+
+  function ensureContext() {
+    if (context?.state === "closed") {
+      context = null;
+      outputGain = null;
+      compressor = null;
+    }
+    if (context) return context;
+
+    try {
+      context = audioContextFactory();
+    } catch {
+      context = null;
+      return null;
+    }
+    if (!context) return null;
+
+    outputGain = context.createGain();
+    outputGain.gain.setValueAtTime(0, context.currentTime);
+    compressor = context.createDynamicsCompressor();
+    compressor.threshold.setValueAtTime(-18, context.currentTime);
+    compressor.knee.setValueAtTime(8, context.currentTime);
+    compressor.ratio.setValueAtTime(6, context.currentTime);
+    compressor.attack.setValueAtTime(0.004, context.currentTime);
+    compressor.release.setValueAtTime(0.18, context.currentTime);
+    outputGain.connect(compressor);
+    compressor.connect(context.destination);
+    return context;
+  }
+
+  function safeStop(node) {
+    try {
+      node?.stop?.();
+    } catch {
+      // A source that already ended does not need to be stopped again.
+    }
+  }
+
+  function disconnectAll(nodes) {
+    nodes.forEach((node) => {
+      try {
+        node.disconnect?.();
+      } catch {
+        // Some browsers already disconnect ended AudioNodes.
+      }
+    });
+  }
+
+  function clearAtmosphereTimer() {
+    if (atmosphereTimer !== null) {
+      clearTimer(atmosphereTimer);
+      atmosphereTimer = null;
+    }
+  }
+
+  function stopTransient() {
+    if (!activeTransient) return;
+    const transient = activeTransient;
+    activeTransient = null;
+    clearTimer(transient.timer);
+    transient.sources.forEach(safeStop);
+    disconnectAll(transient.nodes);
+  }
+
+  function registerTransient(nodes, sources, durationSeconds) {
+    const sequence = ++transientSequence;
+    const transient = { nodes, sources, timer: null, sequence };
+    transient.timer = setTimer(() => {
+      if (activeTransient?.sequence !== sequence) return;
+      activeTransient = null;
+      sources.forEach(safeStop);
+      disconnectAll(nodes);
+    }, Math.ceil((durationSeconds + 0.18) * 1000));
+    activeTransient = transient;
+  }
+
+  function stopSoundscape() {
+    clearAtmosphereTimer();
+    if (!ambience) return;
+    const active = ambience;
+    ambience = null;
+    active.sources.forEach(safeStop);
+    disconnectAll(active.nodes);
+  }
+
+  function applyScene(sceneName) {
+    if (!ambience || !context) return;
+    const preset = SCENES[sceneName] ?? SCENES.opening;
+    const now = audioTime();
+    const fade = 1.35;
+    const ramps = [
+      [ambience.lowOscillator.frequency, preset.low],
+      [ambience.midOscillator.frequency, preset.mid],
+      [ambience.highOscillator.frequency, preset.high],
+      [ambience.noiseFilter.frequency, preset.air],
+      [ambience.lowGain.gain, preset.lowGain],
+      [ambience.midGain.gain, preset.midGain],
+      [ambience.highGain.gain, preset.highGain],
+      [ambience.noiseGain.gain, preset.noiseGain],
+      [ambience.sceneGain.gain, preset.level],
+    ];
+    ramps.forEach(([parameter, value]) => {
+      parameter.cancelScheduledValues(now);
+      parameter.setValueAtTime(parameter.value, now);
+      parameter.linearRampToValueAtTime(value, now + fade);
+    });
+    ambience.preset = preset;
+    ambience.sceneName = sceneName;
+    currentScene = sceneName;
+    scheduleAtmosphere();
+  }
+
+  function createSoundscape() {
+    if (!context || ambience || context.state !== "running" || !isEnabled()) return;
+    const nodes = [];
+    const sources = [];
+    const create = (factory) => {
+      const node = factory();
+      nodes.push(node);
+      return node;
+    };
+    const sceneGain = create(() => context.createGain());
+    sceneGain.gain.setValueAtTime(0, audioTime());
+    sceneGain.connect(outputGain);
+
+    const lowOscillator = create(() => context.createOscillator());
+    lowOscillator.type = "sine";
+    const lowGain = create(() => context.createGain());
+    lowGain.gain.setValueAtTime(0, audioTime());
+    lowOscillator.connect(lowGain);
+    lowGain.connect(sceneGain);
+
+    const midOscillator = create(() => context.createOscillator());
+    midOscillator.type = "triangle";
+    const midFilter = create(() => context.createBiquadFilter());
+    midFilter.type = "lowpass";
+    midFilter.frequency.setValueAtTime(280, audioTime());
+    const midGain = create(() => context.createGain());
+    midGain.gain.setValueAtTime(0, audioTime());
+    midOscillator.connect(midFilter);
+    midFilter.connect(midGain);
+    midGain.connect(sceneGain);
+
+    const highOscillator = create(() => context.createOscillator());
+    highOscillator.type = "sine";
+    const highFilter = create(() => context.createBiquadFilter());
+    highFilter.type = "bandpass";
+    highFilter.Q.setValueAtTime(0.6, audioTime());
+    const highGain = create(() => context.createGain());
+    highGain.gain.setValueAtTime(0, audioTime());
+    highOscillator.connect(highFilter);
+    highFilter.connect(highGain);
+    highGain.connect(sceneGain);
+
+    const noise = create(() => context.createBufferSource());
+    noise.buffer = makeNoiseBuffer(context, 2, random);
+    noise.loop = true;
+    const noiseFilter = create(() => context.createBiquadFilter());
+    noiseFilter.type = "bandpass";
+    noiseFilter.Q.setValueAtTime(0.55, audioTime());
+    const noiseGain = create(() => context.createGain());
+    noiseGain.gain.setValueAtTime(0, audioTime());
+    noise.connect(noiseFilter);
+    noiseFilter.connect(noiseGain);
+    noiseGain.connect(sceneGain);
+
+    [lowOscillator, midOscillator, highOscillator, noise].forEach((source) => {
+      sources.push(source);
+      source.start(audioTime());
+    });
+    ambience = {
+      nodes,
+      sources,
+      sceneGain,
+      lowOscillator,
+      midOscillator,
+      highOscillator,
+      lowGain,
+      midGain,
+      highGain,
+      noiseFilter,
+      noiseGain,
+      preset: null,
+      sceneName: null,
+    };
+    applyScene(desiredScene);
+  }
+
+  function performCutout() {
+    if (!ambience || !isEnabled() || context?.state !== "running") return;
+    const now = audioTime();
+    const duration = 0.16 + random() * 0.34;
+    const gain = ambience.sceneGain.gain;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(gain.value, now);
+    gain.linearRampToValueAtTime(0.0002, now + 0.045);
+    gain.setValueAtTime(0.0002, now + duration);
+    gain.linearRampToValueAtTime(ambience.preset.level, now + duration + 0.35);
+  }
+
+  function scheduleAtmosphere() {
+    clearAtmosphereTimer();
+    if (!ambience || !isEnabled() || context?.state !== "running") return;
+    const scheduledScene = ambience.sceneName;
+    const [minimum, maximum] = ambience.preset.interval;
+    atmosphereTimer = setTimer(() => {
+      atmosphereTimer = null;
+      if (!ambience || ambience.sceneName !== scheduledScene || !isEnabled()) return;
+      if (random() < ambience.preset.cutoutChance) {
+        performCutout();
+      } else if (!activeTransient) {
+        const cues = ambience.preset.cues;
+        playAtmosphericCue(cues[Math.floor(random() * cues.length)]);
+      }
+      scheduleAtmosphere();
+    }, Math.floor(minimum + random() * (maximum - minimum)));
+  }
+
+  function makeEnvelope(gain, now, peak, attack, release) {
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(peak, now + attack);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + release);
+  }
+
+  function playAtmosphericCue(type) {
+    if (!isEnabled() || !context || context.state !== "running" || activeTransient) return;
+    const now = audioTime();
+    const nodes = [];
+    const sources = [];
+    const create = (factory) => {
+      const node = factory();
+      nodes.push(node);
+      return node;
+    };
+    const duration = type === "whisper" ? 0.74 : type === "metal" ? 0.82 : 0.34;
+
+    if (type === "whisper" || type === "static") {
+      const source = create(() => context.createBufferSource());
+      source.buffer = makeNoiseBuffer(context, duration, random, type === "static");
+      const filter = create(() => context.createBiquadFilter());
+      filter.type = "bandpass";
+      filter.Q.setValueAtTime(type === "whisper" ? 2.6 : 0.8, now);
+      filter.frequency.setValueAtTime(type === "whisper" ? 680 : 1450, now);
+      if (type === "whisper") {
+        filter.frequency.linearRampToValueAtTime(1750, now + 0.26);
+        filter.frequency.linearRampToValueAtTime(620, now + duration);
+      }
+      const gain = create(() => context.createGain());
+      makeEnvelope(gain, now, type === "whisper" ? 0.026 : 0.045, 0.045, duration);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(outputGain);
+      sources.push(source);
+      source.start(now);
+      source.stop(now + duration);
+    } else if (type === "metal") {
+      const oscillator = create(() => context.createOscillator());
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(286 + random() * 120, now);
+      oscillator.frequency.exponentialRampToValueAtTime(118 + random() * 40, now + 0.46);
+      const filter = create(() => context.createBiquadFilter());
+      filter.type = "bandpass";
+      filter.Q.setValueAtTime(5.5, now);
+      filter.frequency.setValueAtTime(780, now);
+      const gain = create(() => context.createGain());
+      makeEnvelope(gain, now, 0.04, 0.006, duration);
+      oscillator.connect(filter);
+      filter.connect(gain);
+      gain.connect(outputGain);
+      sources.push(oscillator);
+      oscillator.start(now);
+      oscillator.stop(now + duration);
+    } else {
+      const oscillator = create(() => context.createOscillator());
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(820 + random() * 260, now);
+      oscillator.frequency.exponentialRampToValueAtTime(540, now + duration);
+      const gain = create(() => context.createGain());
+      makeEnvelope(gain, now, 0.025, 0.008, duration);
+      oscillator.connect(gain);
+      gain.connect(outputGain);
+      sources.push(oscillator);
+      oscillator.start(now);
+      oscillator.stop(now + duration);
+    }
+    registerTransient(nodes, sources, duration);
+  }
+
+  function playCctvStatic() {
+    if (!isEnabled() || !context || context.state !== "running") return;
+    stopTransient();
+    const now = audioTime();
+    const duration = 0.2;
+    const nodes = [];
+    const source = context.createBufferSource();
+    source.buffer = makeNoiseBuffer(context, duration, random);
+    const filter = context.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(1700, now);
+    filter.Q.setValueAtTime(0.8, now);
+    const gain = context.createGain();
+    makeEnvelope(gain, now, 0.055, 0.004, duration);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(outputGain);
+    nodes.push(source, filter, gain);
+    source.start(now);
+    source.stop(now + duration);
+    registerTransient(nodes, [source], duration);
+  }
+
+  function playRelayConfirm() {
+    if (!isEnabled() || !context || context.state !== "running") return;
+    stopTransient();
+    const now = audioTime();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "triangle";
+    oscillator.frequency.setValueAtTime(140, now);
+    oscillator.frequency.exponentialRampToValueAtTime(62, now + 0.09);
+    makeEnvelope(gain, now, 0.075, 0.004, 0.12);
+    oscillator.connect(gain);
+    gain.connect(outputGain);
+    oscillator.start(now);
+    oscillator.stop(now + 0.13);
+    registerTransient([oscillator, gain], [oscillator], 0.13);
+  }
+
+  function playIntroBuildup(durationSeconds = 1.28) {
+    if (!isEnabled() || !context || context.state !== "running") return;
+    stopTransient();
+    const now = audioTime();
+    const duration = clamp(durationSeconds, 0.25, 2.5);
+    const oscillator = context.createOscillator();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    oscillator.type = "sawtooth";
+    oscillator.frequency.setValueAtTime(48, now);
+    oscillator.frequency.linearRampToValueAtTime(64, now + duration);
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(160, now);
+    filter.frequency.exponentialRampToValueAtTime(420, now + duration);
+    makeEnvelope(gain, now, 0.11, duration * 0.72, duration);
+    oscillator.connect(filter);
+    filter.connect(gain);
+    gain.connect(outputGain);
+    oscillator.start(now);
+    oscillator.stop(now + duration + 0.02);
+    registerTransient([oscillator, filter, gain], [oscillator], duration + 0.03);
+  }
+
+  function playImpact(volume = 0.28) {
+    if (!isEnabled() || !context || context.state !== "running") return;
+    stopTransient();
+    const now = audioTime();
+    const duration = 0.58;
+    const nodes = [];
+    const sources = [];
+    const sub = context.createOscillator();
+    const subGain = context.createGain();
+    sub.type = "sine";
+    sub.frequency.setValueAtTime(104, now);
+    sub.frequency.exponentialRampToValueAtTime(31, now + 0.42);
+    makeEnvelope(subGain, now, clamp(volume, 0.05, 0.28) * 0.32, 0.003, 0.49);
+    sub.connect(subGain);
+    subGain.connect(outputGain);
+    nodes.push(sub, subGain);
+    sources.push(sub);
+    sub.start(now);
+    sub.stop(now + 0.51);
+
+    const noise = context.createBufferSource();
+    noise.buffer = makeNoiseBuffer(context, 0.2, random, true);
+    const filter = context.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(1680, now);
+    filter.Q.setValueAtTime(0.9, now);
+    const impactGain = context.createGain();
+    makeEnvelope(impactGain, now, clamp(volume, 0.05, 0.28) * 0.46, 0.002, 0.18);
+    const delay = context.createDelay(0.3);
+    delay.delayTime.setValueAtTime(0.085, now);
+    const echoGain = context.createGain();
+    echoGain.gain.setValueAtTime(0.085, now);
+    echoGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    noise.connect(filter);
+    filter.connect(impactGain);
+    impactGain.connect(outputGain);
+    impactGain.connect(delay);
+    delay.connect(echoGain);
+    echoGain.connect(outputGain);
+    nodes.push(noise, filter, impactGain, delay, echoGain);
+    sources.push(noise);
+    noise.start(now);
+    noise.stop(now + 0.2);
+    registerTransient(nodes, sources, duration);
+  }
+
+  function playJumpscare() {
+    if (!isEnabled() || !context || context.state !== "running") return;
+    const now = audioTime();
+    if (now - lastJumpscareTime < 1.25) return;
+    lastJumpscareTime = now;
+    stopTransient();
+    const nodes = [];
+    const sources = [];
+    const create = (factory) => {
+      const node = factory();
+      nodes.push(node);
+      return node;
+    };
+
+    // Two swept, formant-filtered oscillators create an original voice-like scream.
+    const scream = create(() => context.createOscillator());
+    scream.type = "sawtooth";
+    scream.frequency.setValueAtTime(178, now);
+    scream.frequency.exponentialRampToValueAtTime(445, now + 0.1);
+    scream.frequency.exponentialRampToValueAtTime(228, now + 0.66);
+    const formant = create(() => context.createBiquadFilter());
+    formant.type = "bandpass";
+    formant.Q.setValueAtTime(3.2, now);
+    formant.frequency.setValueAtTime(870, now);
+    formant.frequency.exponentialRampToValueAtTime(1680, now + 0.11);
+    formant.frequency.exponentialRampToValueAtTime(760, now + 0.73);
+    const screamGain = create(() => context.createGain());
+    makeEnvelope(screamGain, now, 0.13, 0.045, 0.76);
+    scream.connect(formant);
+    formant.connect(screamGain);
+    screamGain.connect(outputGain);
+    sources.push(scream);
+    scream.start(now);
+    scream.stop(now + 0.78);
+
+    const overtone = create(() => context.createOscillator());
+    overtone.type = "triangle";
+    overtone.frequency.setValueAtTime(305, now);
+    overtone.frequency.exponentialRampToValueAtTime(720, now + 0.12);
+    overtone.frequency.exponentialRampToValueAtTime(360, now + 0.48);
+    const overtoneFilter = create(() => context.createBiquadFilter());
+    overtoneFilter.type = "bandpass";
+    overtoneFilter.Q.setValueAtTime(2.5, now);
+    overtoneFilter.frequency.setValueAtTime(2120, now);
+    overtoneFilter.frequency.linearRampToValueAtTime(2550, now + 0.16);
+    const overtoneGain = create(() => context.createGain());
+    makeEnvelope(overtoneGain, now, 0.034, 0.055, 0.52);
+    overtone.connect(overtoneFilter);
+    overtoneFilter.connect(overtoneGain);
+    overtoneGain.connect(outputGain);
+    sources.push(overtone);
+    overtone.start(now);
+    overtone.stop(now + 0.54);
+
+    // Short, stepped radio burst and low digital impact with a restrained echo.
+    const burst = create(() => context.createBufferSource());
+    burst.buffer = makeNoiseBuffer(context, 0.15, random, true);
+    const burstFilter = create(() => context.createBiquadFilter());
+    burstFilter.type = "bandpass";
+    burstFilter.frequency.setValueAtTime(1900, now);
+    burstFilter.Q.setValueAtTime(0.85, now);
+    const burstGain = create(() => context.createGain());
+    makeEnvelope(burstGain, now, 0.085, 0.002, 0.15);
+    const delay = create(() => context.createDelay(0.3));
+    delay.delayTime.setValueAtTime(0.09, now);
+    const echoGain = create(() => context.createGain());
+    echoGain.gain.setValueAtTime(0.075, now);
+    echoGain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    burst.connect(burstFilter);
+    burstFilter.connect(burstGain);
+    burstGain.connect(outputGain);
+    burstGain.connect(delay);
+    delay.connect(echoGain);
+    echoGain.connect(outputGain);
+    sources.push(burst);
+    burst.start(now);
+    burst.stop(now + 0.15);
+
+    const impact = create(() => context.createOscillator());
+    impact.type = "square";
+    impact.frequency.setValueAtTime(92, now);
+    impact.frequency.exponentialRampToValueAtTime(28, now + 0.2);
+    const impactFilter = create(() => context.createBiquadFilter());
+    impactFilter.type = "lowpass";
+    impactFilter.frequency.setValueAtTime(1900, now);
+    const impactGain = create(() => context.createGain());
+    makeEnvelope(impactGain, now, 0.075, 0.002, 0.22);
+    impact.connect(impactFilter);
+    impactFilter.connect(impactGain);
+    impactGain.connect(outputGain);
+    sources.push(impact);
+    impact.start(now);
+    impact.stop(now + 0.24);
+
+    registerTransient(nodes, sources, 0.82);
+  }
+
+  function startCurrentScene() {
+    if (!isEnabled() || !context || context.state !== "running") return;
+    automate(outputGain.gain, 0.78, 0.18);
+    if (!ambience) createSoundscape();
+    else if (ambience.sceneName !== desiredScene) applyScene(desiredScene);
+  }
+
+  function ensureRunning() {
+    if (!isEnabled()) return Promise.resolve(false);
+    const activeContext = ensureContext();
+    if (!activeContext) return Promise.resolve(false);
+    const start = () => {
+      if (activeContext !== context || !isEnabled()) return false;
+      if (activeContext.state !== "running") return false;
+      hasUserGesture = true;
+      startCurrentScene();
+      return true;
+    };
+    if (activeContext.state === "running") return Promise.resolve(start());
+    try {
+      return Promise.resolve(activeContext.resume()).then(start).catch(() => false);
+    } catch {
+      return Promise.resolve(false);
+    }
+  }
+
+  function setEnabled(enabled) {
+    if (!enabled) {
+      stopTransient();
+      stopSoundscape();
+      if (context?.state === "running" && outputGain) automate(outputGain.gain, 0, 0.025);
+      return Promise.resolve(false);
+    }
+    hasUserGesture = true;
+    return ensureRunning();
+  }
+
+  function unlock() {
+    if (!isEnabled()) return Promise.resolve(false);
+    hasUserGesture = true;
+    return ensureRunning();
+  }
+
+  function setScene(sceneName) {
+    desiredScene = SCENES[sceneName] ? sceneName : "opening";
+    if (!isEnabled() || !hasUserGesture) return Promise.resolve(false);
+    return ensureRunning();
+  }
+
+  function suspend() {
+    stopTransient();
+    stopSoundscape();
+    if (context?.state === "running") {
+      try {
+        context.suspend().catch(() => {});
+      } catch {
+        // Browsers may suspend the audio context while backgrounding a tab.
+      }
+    }
+  }
+
+  function resume() {
+    if (!isEnabled() || !hasUserGesture) return Promise.resolve(false);
+    return ensureRunning();
+  }
+
+  function dispose() {
+    stopTransient();
+    stopSoundscape();
+    const oldContext = context;
+    context = null;
+    outputGain = null;
+    compressor = null;
+    if (oldContext && oldContext.state !== "closed") {
+      try {
+        oldContext.close().catch(() => {});
+      } catch {
+        // Closing audio is best-effort during page teardown.
+      }
+    }
+  }
+
+  return {
+    setEnabled,
+    setScene,
+    unlock,
+    resume,
+    suspend,
+    dispose,
+    playCctvStatic,
+    playRelayConfirm,
+    playIntroBuildup,
+    playImpact,
+    playJumpscare,
+    getState: () => ({
+      enabled: Boolean(isEnabled()),
+      contextState: context?.state ?? "uninitialized",
+      scene: currentScene,
+      desiredScene,
+      activeTransient: Boolean(activeTransient),
+      ambienceRunning: Boolean(ambience),
+    }),
+  };
+}
