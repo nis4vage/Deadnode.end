@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="DEAD NODE — terk edilmiş bir güvenlik arşivinden kurtarılan, analog korku temalı etkileşimli kurgu." />
+    <meta name="description" content="DEAD NODE — analog horror fiction recovered from an abandoned security archive." />
     <meta name="theme-color" content="#050505" />
     <title>DEAD NODE // THE UNKNOWN SERVER</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -404,7 +404,7 @@
             <section id="server-camera" class="server-interface__camera" data-i18n-aria="server.cameraSection" aria-label="Kurmaca CCTV kaydı" hidden>
               <header class="server-interface__camera-header">
                 <div><p class="server-interface__camera-label" data-i18n="server.cctvBuffer">KURMACA CCTV // KAYIT ÖNBELLEĞİ</p><h2 id="server-camera-title">CAM_01</h2></div>
-                <span class="server-interface__camera-rec"><span></span><span data-i18n="server.recording">KAYIT</span></span>
+                <span class="server-interface__camera-rec"><span></span><span data-i18n="server.recording">SİMÜLASYON</span></span>
               </header>
               <div id="server-camera-screen" class="server-interface__camera-screen">
                 <img id="server-camera-image" data-i18n-alt="server.cameraAlt" alt="Kurmaca CCTV görüntüsü">
@@ -417,6 +417,9 @@
                 <span id="server-camera-caption" data-i18n="server.bufferReady">ÖNBELLEK HAZIR</span>
                 <span id="server-camera-frame">KARE 0000</span>
               </div>
+              <p id="server-camera-source-notice" class="server-interface__camera-source" data-i18n="server.frameSourceNotice">
+                STILL FRAME SOURCE // CAMERA MOTION IS SIMULATED
+              </p>
               <progress id="server-camera-timeline" max="100" value="0" data-i18n-aria="server.cameraProgress" aria-label="CCTV kaydı oynatma ilerlemesi"></progress>
               <div class="server-interface__camera-controls" role="group" data-i18n-aria="server.cameraControls" aria-label="CCTV oynatma kontrolleri">
                 <button id="camera-play-btn" class="btn btn--ghost" type="button" data-i18n="server.play">OYNAT</button>

@@ -175,11 +175,11 @@ export const UI_TEXT = {
   "server.mirrorSegment": ["AYNA BÖLÜMÜ 7", "MIRROR SEGMENT 7"],
   "server.storyChoices": ["Hikâye seçimleri", "Story choices"],
   "server.archiveRoute": ["ARŞİV // BAĞLANTI KESİLDİ", "ARCHIVE // LINK SEVERED"],
-  "server.cameraSection": ["Kurmaca CCTV kaydı", "Simulated CCTV recording"],
+  "server.cameraSection": ["Kurmaca CCTV kare dizisi", "Simulated CCTV frame sequence"],
   "server.cctvBuffer": ["KURMACA CCTV // KAYIT ÖNBELLEĞİ", "SIMULATED CCTV // FEED BUFFER"],
-  "server.recording": ["KAYIT", "REC"],
-  "server.cameraAlt": ["Kurmaca CCTV görüntüsü", "Fictional CCTV scene"],
-  "server.cameraProgress": ["CCTV kaydı oynatma ilerlemesi", "CCTV recording playback progress"],
+  "server.recording": ["SİM", "SIM"],
+  "server.cameraAlt": ["Kurmaca CCTV karesi", "Fictional CCTV still frame"],
+  "server.cameraProgress": ["CCTV sahne ilerlemesi", "CCTV scene progression"],
   "server.cameraControls": ["CCTV oynatma kontrolleri", "CCTV playback controls"],
   "server.play": ["OYNAT", "PLAY"],
   "server.pause": ["DURAKLAT", "PAUSE"],
@@ -188,6 +188,10 @@ export const UI_TEXT = {
   "server.cameraButton2": ["KAM 02", "CAM 02"],
   "server.cameraButton3": ["KAM 03", "CAM 03"],
   "server.bufferReady": ["ÖNBELLEK HAZIR", "BUFFER READY"],
+  "server.frameSourceNotice": [
+    "SABİT KARE KAYNAĞI // HAREKET SİTEDE SİMÜLE EDİLİR",
+    "STILL FRAME SOURCE // MOTION IS SIMULATED BY THE SITE",
+  ],
   "server.ending": ["SON", "ENDING"],
   "server.conclusion": ["OTURUM 57 // SONUÇ", "SESSION 57 // CONCLUSION"],
   "server.playAgain": ["YENİDEN OYNA // YENİ OYUN", "PLAY AGAIN // NEW GAME"],
@@ -624,15 +628,33 @@ const STORY_TR = {
   "SESSION CLOSED // RETURNING TO THE ARCHIVE. STORY PROGRESS IS SAVED.": "OTURUM KAPATILDI // ARŞİVE DÖNÜLÜYOR. HİKÂYE İLERLEMESİ KAYDEDİLDİ.",
   "SESSION CLOSED // RETURNING TO THE ARCHIVE. STORY PROGRESS IS SAVED.": "OTURUM KAPATILDI // ARŞİVE DÖNÜLÜYOR. HİKÂYE İLERLEMESİ KAYDEDİLDİ.",
   "! COMMAND NOT RECOGNIZED // TYPE HELP.": "! KOMUT TANINMADI // YARDIM YAZ.",
+  "CAMERA STAGE 1 // SUBTLE ANOMALY": "KAMERA AŞAMASI 1 // BELİRSİZ ANOMALİ",
+  "CAMERA STAGE 2 // FIGURE DETECTED": "KAMERA AŞAMASI 2 // SİLUET ALGILANDI",
+  "CAMERA STAGE 3 // CLOSE PROXIMITY": "KAMERA AŞAMASI 3 // ÇOK YAKINDA",
+  "POST-EVENT FEED // THIS CAMERA'S SCARE HAS ALREADY PLAYED.": "OLAY SONRASI GÖRÜNTÜ // BU KAMERANIN KORKU ANI DAHA ÖNCE OYNATILDI.",
+  "SIGNAL COLLAPSE // ONLY THE LAST FRAME REMAINS.": "SİNYAL ÇÖKTÜ // YALNIZCA SON KARE KALDI.",
+  "STILL FRAME COMPLETE // REPLAY OR SELECT ANOTHER CAMERA.": "SABİT KARE TAMAMLANDI // YENİDEN OYNAT VEYA BAŞKA KAMERA SEÇ.",
+  "MOTION DELTA: 0.004 // A shadow crosses against the emergency light.": "HAREKET FARKI: 0.004 // Bir gölge acil durum ışığının ters yönünde geçiyor.",
+  "SUBJECT AT SECTOR 3 // No intervening frames show it crossing the corridor.": "ÖZNE 3. BÖLGEDE // Koridoru geçtiğini gösteren hiçbir ara kare yok.",
+  "LENS PROXIMITY: 0.2 M // The face is not part of the corridor recording.": "MERCEK MESAFESİ: 0,2 M // Bu yüz koridor kaydına ait değil.",
+  "CRT SYNC LOST // One powered-down screen is receiving a signal.": "CRT EŞZAMANLAMASI KOPTU // Kapalı olması gereken bir ekrana sinyal geliyor.",
+  "RACK ROW C // A figure moved between two frames without crossing the aisle.": "RAF SIRASI C // Bir siluet, koridoru geçmeden iki kare arasında yer değiştirdi.",
+  "MONITOR ARRAY OVERRIDE // The face has replaced every live feed.": "MONİTÖR AĞI ELE GEÇİRİLDİ // Yüz bütün canlı görüntülerin yerini aldı.",
+  "SOURCE MISMATCH // A reflection appears before the room is visible.": "KAYNAK UYUŞMAZLIĞI // Oda görünmeden önce bir yansıma beliriyor.",
+  "FRAME DEPTH ERROR // The overlapping faces are moving out of sync.": "KARE DERİNLİĞİ HATASI // Üst üste binen yüzler eşzamansız hareket ediyor.",
+  "VIEWER REFLECTION DETECTED // The figure is closer than the lens can focus.": "İZLEYİCİ YANSIMASI ALGILANDI // Siluet, merceğin odaklayabileceğinden daha yakın.",
+  "Fictional extreme close-up of a human-like face inside the corridor feed": "Koridor görüntüsünde görünen insanı andıran bir yüzün kurmaca yakın plan karesi",
+  "Fictional CCTV still of an almost empty abandoned server room with a faint reflection in distant monitors": "Uzak monitörlerde silik bir yansıma görünen, neredeyse boş terk edilmiş sunucu odasının kurmaca CCTV karesi",
+  "Fictional CCTV still of overlapping human faces looking outward from an impossible dark room": "İmkânsız karanlık bir odadan dışarı bakan üst üste binmiş yüzlerin kurmaca CCTV karesi",
 };
 
 export function getSavedLanguage(storage) {
   try {
     const store = storage ?? globalThis.localStorage;
     const saved = store?.getItem(LANGUAGE_STORAGE_KEY);
-    return SUPPORTED_LANGUAGES.includes(saved) ? saved : "tr";
+    return SUPPORTED_LANGUAGES.includes(saved) ? saved : "en";
   } catch {
-    return "tr";
+    return "en";
   }
 }
 
@@ -647,7 +669,7 @@ export function saveLanguage(language, storage) {
   }
 }
 
-export function t(key, language = "tr", values = {}) {
+export function t(key, language = "en", values = {}) {
   const entry = UI_TEXT[key];
   let output = entry?.[language === "en" ? 1 : 0] ?? key;
   for (const [name, value] of Object.entries(values)) output = output.replaceAll(`{${name}}`, String(value));
@@ -694,7 +716,7 @@ function translateEndingAvailability(value, language) {
   return language === "tr" ? (known[value] ?? translateStoryText(value, language)) : value;
 }
 
-export function translateStoryText(value, language = "tr") {
+export function translateStoryText(value, language = "en") {
   const text = String(value ?? "");
   if (language !== "tr") return text;
   if (STORY_TR[text]) return STORY_TR[text];
@@ -722,6 +744,7 @@ export function translateStoryText(value, language = "tr") {
     [/^CURRENT FOOTAGE DECISION: (.+) \/\/ PRESERVE OR PURGE\.$/, (_, value) => `MEVCUT GÖRÜNTÜ KARARI: ${translateStoryText(value, language)} // GÖRÜNTÜYÜ KORU VEYA SİL.`],
     [/^ARCHIVE CLUES: (\d+)\/6 \/\/ RECORDS OPENED: (\d+)\/6$/, (_, clues, files) => `ARŞİV İPUÇLARI: ${clues}/6 // AÇILAN KAYITLAR: ${files}/6`],
     [/^SIMULATED CCTV ARCHIVE \/\/ VIEWED (\d+)\/3 \/\/ NO DEVICE CAMERA ACCESS$/, (_, count) => `KURMACA CCTV ARŞİVİ // İZLENDİ ${count}/3 // CİHAZ KAMERASINA ERİŞİLMEZ`],
+    [/^CCTV STAGES: (.+) \/\/ SCARES SEEN: (\d+)\/3$/, (_, stages, scares) => `KAMERA AŞAMALARI: ${stages.replace(/CAM_(\d+) /g, "KAM_$1 ")} // OYNATILAN KORKU ANI: ${scares}/3`],
     [/^CLUE DISCOVERED: (.+)\.$/, (_, clue) => `İPUCU BULUNDU: ${translateStoryText(clue, language)}.`],
     [/^LOCAL STORY SAVE RESTORED \/\/ (\d+)\/6 FILES · (\d+)\/3 CAMERAS · (\d+)\/6 CLUES$/, (_, files, cameras, clues) => `YEREL HİKÂYE KAYDI GERİ YÜKLENDİ // ${files}/6 DOSYA · ${cameras}/3 KAMERA · ${clues}/6 İPUCU`],
     [/^ENDING RECORDED: (.+) \/\/ TYPE STATUS, FILES, OR EXIT\.$/, (_, ending) => `KAYDEDİLEN SON: ${translateStoryText(ending, language)} // DURUM, DOSYALAR VEYA ÇIKIŞ YAZ.`],
@@ -787,7 +810,7 @@ export function translateStoryText(value, language = "tr") {
   return text;
 }
 
-export function localizeDom(root = document, language = "tr") {
+export function localizeDom(root = document, language = "en") {
   root.querySelectorAll("[data-i18n]").forEach((element) => {
     element.textContent = t(element.dataset.i18n, language);
   });

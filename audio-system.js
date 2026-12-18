@@ -27,14 +27,20 @@ const SCENES = {
     level: 0.115, low: 29, mid: 43.1, high: 218, air: 740,
     lowGain: 0.19, midGain: 0.08, highGain: 0.03, noiseGain: 0.09,
     interval: [12000, 22000], cutoutChance: 0.24,
-    cues: ["whisper", "static", "metal"],
+    cues: ["whisper", "static", "metal", "heartbeat", "electrical"],
   },
   "chapter-5": {
     level: 0.105, low: 22, mid: 31.2, high: 88, air: 420,
     lowGain: 0.2, midGain: 0.07, highGain: 0.02, noiseGain: 0.065,
     interval: [17000, 29000], cutoutChance: 0.28,
-    cues: ["whisper", "metal", "ping"],
+    cues: ["whisper", "metal", "ping", "heartbeat"],
   },
+};
+
+const CAMERA_SOUND_PROFILES = {
+  "01": { low: 48, tone: 214, formant: 620, burst: 1320, impact: 82, scream: [146, 392, 206, 760] },
+  "02": { low: 34, tone: 318, formant: 1040, burst: 1840, impact: 96, scream: [194, 508, 246, 1120] },
+  "03": { low: 58, tone: 486, formant: 1480, burst: 2380, impact: 70, scream: [126, 354, 184, 1820] },
 };
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -72,6 +78,7 @@ export function createHorrorAudioSystem({
   let lastJumpscareTime = -Infinity;
   let transientSequence = 0;
   let finaleSilenced = false;
+  let lastCameraCue = null;
 
   function audioTime() {
     return context?.currentTime ?? 0;
@@ -318,7 +325,15 @@ export function createHorrorAudioSystem({
       nodes.push(node);
       return node;
     };
-    const duration = type === "whisper" ? 0.74 : type === "metal" ? 0.82 : 0.34;
+    const duration = type === "whisper"
+      ? 0.74
+      : type === "metal"
+        ? 0.82
+        : type === "heartbeat"
+          ? 0.72
+          : type === "electrical"
+            ? 0.48
+            : 0.34;
 
     if (type === "whisper" || type === "static") {
       const source = create(() => context.createBufferSource());
@@ -350,6 +365,42 @@ export function createHorrorAudioSystem({
       filter.frequency.setValueAtTime(780, now);
       const gain = create(() => context.createGain());
       makeEnvelope(gain, now, 0.04, 0.006, duration);
+      oscillator.connect(filter);
+      filter.connect(gain);
+      gain.connect(outputGain);
+      sources.push(oscillator);
+      oscillator.start(now);
+      oscillator.stop(now + duration);
+    } else if (type === "heartbeat") {
+      const oscillator = create(() => context.createOscillator());
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(52, now);
+      const gain = create(() => context.createGain());
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.052, now + 0.035);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      gain.gain.setValueAtTime(0.001, now + 0.22);
+      gain.gain.linearRampToValueAtTime(0.038, now + 0.26);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      oscillator.connect(gain);
+      gain.connect(outputGain);
+      sources.push(oscillator);
+      oscillator.start(now);
+      oscillator.stop(now + duration);
+    } else if (type === "electrical") {
+      const oscillator = create(() => context.createOscillator());
+      oscillator.type = "sawtooth";
+      oscillator.frequency.setValueAtTime(76, now);
+      oscillator.frequency.exponentialRampToValueAtTime(540, now + 0.11);
+      oscillator.frequency.exponentialRampToValueAtTime(92, now + duration);
+      const filter = create(() => context.createBiquadFilter());
+      filter.type = "bandpass";
+      filter.Q.setValueAtTime(2.4, now);
+      filter.frequency.setValueAtTime(620, now);
+      filter.frequency.linearRampToValueAtTime(2100, now + 0.1);
+      filter.frequency.exponentialRampToValueAtTime(380, now + duration);
+      const gain = create(() => context.createGain());
+      makeEnvelope(gain, now, 0.038, 0.008, duration);
       oscillator.connect(filter);
       filter.connect(gain);
       gain.connect(outputGain);
@@ -395,6 +446,79 @@ export function createHorrorAudioSystem({
     registerTransient(nodes, [source], duration);
   }
 
+  function playCameraStageCue(cameraId, stage) {
+    const profile = CAMERA_SOUND_PROFILES[cameraId];
+    const normalizedStage = clamp(Math.floor(Number(stage) || 1), 1, 3);
+    if (!profile) return false;
+    if (normalizedStage === 3) {
+      const played = playJumpscare({ cameraId, impactDelay: 0.62 });
+      if (played) lastCameraCue = `CAM_${cameraId}_STAGE_3`;
+      return played;
+    }
+    if (!isEnabled() || !context || context.state !== "running" || finaleSilenced) return false;
+
+    stopTransient();
+    const now = audioTime();
+    const duration = normalizedStage === 1 ? 0.38 : 0.78;
+    const nodes = [];
+    const sources = [];
+    const create = (factory) => {
+      const node = factory();
+      nodes.push(node);
+      return node;
+    };
+
+    const drone = create(() => context.createOscillator());
+    drone.type = normalizedStage === 1 ? "sine" : "triangle";
+    drone.frequency.setValueAtTime(profile.low, now);
+    drone.frequency.exponentialRampToValueAtTime(profile.low * (normalizedStage === 1 ? 0.82 : 1.34), now + duration * 0.72);
+    const droneGain = create(() => context.createGain());
+    makeEnvelope(droneGain, now, normalizedStage === 1 ? 0.042 : 0.075, 0.035, duration);
+    drone.connect(droneGain);
+    droneGain.connect(outputGain);
+    sources.push(drone);
+    drone.start(now);
+    drone.stop(now + duration + 0.02);
+
+    const tone = create(() => context.createOscillator());
+    tone.type = cameraId === "02" ? "square" : "sine";
+    tone.frequency.setValueAtTime(profile.tone, now + 0.025);
+    tone.frequency.exponentialRampToValueAtTime(profile.tone * (normalizedStage === 1 ? 0.72 : 0.58), now + duration * 0.8);
+    const filter = create(() => context.createBiquadFilter());
+    filter.type = "bandpass";
+    filter.Q.setValueAtTime(cameraId === "03" ? 4.4 : 2.2, now);
+    filter.frequency.setValueAtTime(profile.formant, now);
+    filter.frequency.linearRampToValueAtTime(profile.formant * 0.68, now + duration);
+    const toneGain = create(() => context.createGain());
+    makeEnvelope(toneGain, now, normalizedStage === 1 ? 0.018 : 0.032, 0.06, duration * 0.92);
+    tone.connect(filter);
+    filter.connect(toneGain);
+    toneGain.connect(outputGain);
+    sources.push(tone);
+    tone.start(now);
+    tone.stop(now + duration + 0.02);
+
+    const noiseDuration = normalizedStage === 1 ? 0.12 : 0.3;
+    const noise = create(() => context.createBufferSource());
+    noise.buffer = makeNoiseBuffer(context, noiseDuration, random, true);
+    const noiseFilter = create(() => context.createBiquadFilter());
+    noiseFilter.type = "bandpass";
+    noiseFilter.frequency.setValueAtTime(profile.burst, now);
+    noiseFilter.Q.setValueAtTime(cameraId === "03" ? 1.8 : 0.9, now);
+    const noiseGain = create(() => context.createGain());
+    makeEnvelope(noiseGain, now, normalizedStage === 1 ? 0.026 : 0.044, 0.008, noiseDuration);
+    noise.connect(noiseFilter);
+    noiseFilter.connect(noiseGain);
+    noiseGain.connect(outputGain);
+    sources.push(noise);
+    noise.start(now);
+    noise.stop(now + noiseDuration + 0.02);
+
+    registerTransient(nodes, sources, duration);
+    lastCameraCue = `CAM_${cameraId}_STAGE_${normalizedStage}`;
+    return true;
+  }
+
   function playRelayConfirm() {
     if (!isEnabled() || !context || context.state !== "running") return;
     stopTransient();
@@ -410,6 +534,13 @@ export function createHorrorAudioSystem({
     oscillator.start(now);
     oscillator.stop(now + 0.13);
     registerTransient([oscillator, gain], [oscillator], 0.13);
+  }
+
+  function playTraceHeartbeat() {
+    if (!isEnabled() || !context || context.state !== "running" || finaleSilenced) return false;
+    stopTransient();
+    playAtmosphericCue("heartbeat");
+    return Boolean(activeTransient);
   }
 
   function playIntroBuildup(durationSeconds = 1.28) {
@@ -481,11 +612,12 @@ export function createHorrorAudioSystem({
     registerTransient(nodes, sources, duration);
   }
 
-  function playJumpscare({ impactDelay = 0 } = {}) {
+  function playJumpscare({ impactDelay = 0, cameraId = null } = {}) {
     if (!isEnabled() || !context || context.state !== "running") return false;
     const now = audioTime();
-    if (now - lastJumpscareTime < 1.25) return false;
+    if (!cameraId && now - lastJumpscareTime < 1.25) return false;
     lastJumpscareTime = now;
+    const profile = CAMERA_SOUND_PROFILES[cameraId] ?? { scream: [178, 445, 228, 870], burst: 1900, impact: 92, formant: 1680 };
     const impactAt = now + clamp(Number(impactDelay) || 0, 0, 1.5);
     stopTransient();
     const nodes = [];
@@ -499,15 +631,15 @@ export function createHorrorAudioSystem({
     // Two swept, formant-filtered oscillators create an original voice-like scream.
     const scream = create(() => context.createOscillator());
     scream.type = "sawtooth";
-    scream.frequency.setValueAtTime(178, now);
-    scream.frequency.exponentialRampToValueAtTime(445, now + 0.1);
-    scream.frequency.exponentialRampToValueAtTime(228, now + 0.66);
+    scream.frequency.setValueAtTime(profile.scream[0], now);
+    scream.frequency.exponentialRampToValueAtTime(profile.scream[1], now + 0.1);
+    scream.frequency.exponentialRampToValueAtTime(profile.scream[2], now + 0.66);
     const formant = create(() => context.createBiquadFilter());
     formant.type = "bandpass";
     formant.Q.setValueAtTime(3.2, now);
-    formant.frequency.setValueAtTime(870, now);
-    formant.frequency.exponentialRampToValueAtTime(1680, now + 0.11);
-    formant.frequency.exponentialRampToValueAtTime(760, now + 0.73);
+    formant.frequency.setValueAtTime(profile.scream[3], now);
+    formant.frequency.exponentialRampToValueAtTime(profile.scream[3] * 1.92, now + 0.11);
+    formant.frequency.exponentialRampToValueAtTime(profile.scream[3] * 0.88, now + 0.73);
     const screamGain = create(() => context.createGain());
     makeEnvelope(screamGain, now, 0.13, 0.045, 0.76);
     scream.connect(formant);
@@ -519,9 +651,9 @@ export function createHorrorAudioSystem({
 
     const overtone = create(() => context.createOscillator());
     overtone.type = "triangle";
-    overtone.frequency.setValueAtTime(305, now);
-    overtone.frequency.exponentialRampToValueAtTime(720, now + 0.12);
-    overtone.frequency.exponentialRampToValueAtTime(360, now + 0.48);
+    overtone.frequency.setValueAtTime(profile.scream[0] * 1.72, now);
+    overtone.frequency.exponentialRampToValueAtTime(profile.scream[1] * 1.62, now + 0.12);
+    overtone.frequency.exponentialRampToValueAtTime(profile.scream[2] * 1.58, now + 0.48);
     const overtoneFilter = create(() => context.createBiquadFilter());
     overtoneFilter.type = "bandpass";
     overtoneFilter.Q.setValueAtTime(2.5, now);
@@ -541,7 +673,7 @@ export function createHorrorAudioSystem({
     burst.buffer = makeNoiseBuffer(context, 0.15, random, true);
     const burstFilter = create(() => context.createBiquadFilter());
     burstFilter.type = "bandpass";
-    burstFilter.frequency.setValueAtTime(1900, now);
+    burstFilter.frequency.setValueAtTime(profile.burst, now);
     burstFilter.Q.setValueAtTime(0.85, now);
     const burstGain = create(() => context.createGain());
     const delay = create(() => context.createDelay(0.3));
@@ -562,11 +694,11 @@ export function createHorrorAudioSystem({
 
     const impact = create(() => context.createOscillator());
     impact.type = "square";
-    impact.frequency.setValueAtTime(92, impactAt);
+    impact.frequency.setValueAtTime(profile.impact, impactAt);
     impact.frequency.exponentialRampToValueAtTime(28, impactAt + 0.2);
     const impactFilter = create(() => context.createBiquadFilter());
     impactFilter.type = "lowpass";
-    impactFilter.frequency.setValueAtTime(1900, now);
+    impactFilter.frequency.setValueAtTime(profile.burst, now);
     const impactGain = create(() => context.createGain());
     makeEnvelope(impactGain, impactAt, 0.075, 0.002, 0.22);
     impact.connect(impactFilter);
@@ -577,6 +709,7 @@ export function createHorrorAudioSystem({
     impact.stop(impactAt + 0.24);
 
     registerTransient(nodes, sources, Math.max(0.82, impactAt - now + 0.58));
+    if (cameraId) lastCameraCue = `CAM_${cameraId}_STAGE_3`;
     return true;
   }
 
@@ -683,6 +816,8 @@ export function createHorrorAudioSystem({
     suspend,
     dispose,
     playCctvStatic,
+    playCameraStageCue,
+    playTraceHeartbeat,
     playRelayConfirm,
     playIntroBuildup,
     playImpact,
@@ -696,6 +831,7 @@ export function createHorrorAudioSystem({
       desiredScene,
       activeTransient: Boolean(activeTransient),
       ambienceRunning: Boolean(ambience),
+      lastCameraCue,
     }),
   };
 }

@@ -5,6 +5,7 @@ import {
   loadStoryState,
   normalizeStoryState,
   processServerCommand,
+  recordCameraScarePlayed,
   saveStoryState,
   SECRET_FILES,
   STORY_CLUES,
@@ -127,6 +128,29 @@ test("CAMERA menu and three recordings count unique views and repeat visits", ()
   assert.match(run(state, "CAMERA 99").lines[0].text, /COMMAND NOT RECOGNIZED/);
 });
 
+test("each camera advances through three saved stages and its scare only plays once", () => {
+  let state = startGame();
+  for (const id of ["01", "02", "03"]) {
+    for (let visit = 1; visit <= 3; visit += 1) {
+      const result = run(state, `CAMERA ${id}`);
+      state = result.state;
+      assert.equal(result.camera.stage, visit, `CAMERA ${id}, visit ${visit}`);
+      assert.equal(result.camera.scare, visit === 3, `CAMERA ${id}, visit ${visit}`);
+      if (visit === 3) {
+        state = recordCameraScarePlayed(state, id);
+        assert.ok(state.cameraScaresPlayed.includes(id));
+      }
+    }
+    const laterVisit = run(state, `CAMERA ${id}`);
+    state = laterVisit.state;
+    assert.equal(laterVisit.camera.stage, 3, `CAMERA ${id} remains at its final stage`);
+    assert.equal(laterVisit.camera.scare, false, `CAMERA ${id} scare must not repeat`);
+    assert.equal(laterVisit.camera.visitCount, 4);
+  }
+  assert.deepEqual(state.cameraScaresPlayed, ["01", "02", "03"]);
+  assert.equal(state.storyClues.length, 3, "repeat visits do not duplicate camera clues");
+});
+
 test("STATUS reports accurate saved counts, decisions, clues, and fixed integrity", () => {
   const state = unlockEndingPath({ signal: "FOLLOW SIGNAL", nisa: "TRUST NISA", evidence: "PRESERVE FOOTAGE" });
   const first = run(state, "STATUS");
@@ -134,6 +158,7 @@ test("STATUS reports accurate saved counts, decisions, clues, and fixed integrit
   const text = first.lines.map(({ text: line }) => line).join(" ");
   assert.match(text, /RECORDS OPENED: 6\/6/);
   assert.match(text, /CCTV RECORDINGS VIEWED: 3\/3/);
+  assert.match(text, /CCTV STAGES: CAM_01 1\/3 \/\/ CAM_02 1\/3 \/\/ CAM_03 1\/3 \/\/ SCARES SEEN: 0\/3/);
   assert.match(text, /CLUES: 6\/6/);
   assert.match(text, /TRACE: FOLLOW/);
   assert.match(text, /NISA: TRUST/);
@@ -218,8 +243,9 @@ test("local storage restores every state category and sanitizes invalid values",
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value),
   };
-  const progress = unlockEndingPath({ nisa: "REPORT NISA", signal: "SEVER LINK", evidence: "PURGE FOOTAGE" });
+  let progress = unlockEndingPath({ nisa: "REPORT NISA", signal: "SEVER LINK", evidence: "PURGE FOOTAGE" });
   progress.ending = "SHUT DOWN NODE";
+  progress = recordCameraScarePlayed(progress, "02");
   assert.equal(saveStoryState(progress, storage), true);
   assert.equal(values.has(STORY_STORAGE_KEY), true);
   const loaded = loadStoryState(storage);
@@ -228,6 +254,7 @@ test("local storage restores every state category and sanitizes invalid values",
   assert.deepEqual(loaded.state, normalizeStoryState(progress));
   assert.deepEqual(loaded.state.cameraDiscoveries, ["01", "02", "03"]);
   assert.equal(loaded.state.cameraVisitCounts["03"], 1);
+  assert.deepEqual(loaded.state.cameraScaresPlayed, ["02"]);
   assert.equal(loaded.state.choiceHistory.length, 3);
   assert.equal(loadStoryState({ getItem: () => "not-json" }).corrupted, true);
   assert.equal(saveStoryState(progress, { setItem: () => { throw new Error("blocked"); } }), false);

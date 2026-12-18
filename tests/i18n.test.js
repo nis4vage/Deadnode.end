@@ -28,9 +28,11 @@ const memoryStorage = () => {
   };
 };
 
-test("Turkish is the default and language preference is saved separately", () => {
+test("English is the default and language preference is saved separately", () => {
   const storage = memoryStorage();
-  assert.equal(getSavedLanguage(storage), "tr");
+  assert.equal(getSavedLanguage(storage), "en");
+  assert.equal(t("home.connect"), "CONNECT TO SERVER");
+  assert.equal(translateStoryText("CAMERA STAGE 1 // SUBTLE ANOMALY"), "CAMERA STAGE 1 // SUBTLE ANOMALY");
   assert.equal(saveLanguage("en", storage), true);
   assert.equal(getSavedLanguage(storage), "en");
 
@@ -74,6 +76,17 @@ test("all archive files, clue labels, and camera text have Turkish translations"
     "FRAME 0010: the shape is closer. No intervening frames exist.",
     "CAM_03 // UNASSIGNED SOURCE // LIVE BUFFER",
     "The feed records the viewer-shaped reflection, then cuts to black.",
+    "CAMERA STAGE 1 // SUBTLE ANOMALY",
+    "CAMERA STAGE 2 // FIGURE DETECTED",
+    "CAMERA STAGE 3 // CLOSE PROXIMITY",
+    "POST-EVENT FEED // THIS CAMERA'S SCARE HAS ALREADY PLAYED.",
+    "SIGNAL COLLAPSE // ONLY THE LAST FRAME REMAINS.",
+    "MOTION DELTA: 0.004 // A shadow crosses against the emergency light.",
+    "CRT SYNC LOST // One powered-down screen is receiving a signal.",
+    "FRAME DEPTH ERROR // The overlapping faces are moving out of sync.",
+    "Fictional extreme close-up of a human-like face inside the corridor feed",
+    "Fictional CCTV still of an almost empty abandoned server room with a faint reflection in distant monitors",
+    "Fictional CCTV still of overlapping human faces looking outward from an impossible dark room",
   ]) {
     assert.notEqual(translateStoryText(line, "tr"), line, line);
   }

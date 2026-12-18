@@ -166,6 +166,57 @@ test("random atmosphere cues and transient timers are cancelled on mute", async 
   audio.dispose();
 });
 
+test("camera stage cues differ by camera and stage three is gated by mute", async () => {
+  let enabled = true;
+  const context = new FakeAudioContext();
+  const audio = createHorrorAudioSystem({
+    isEnabled: () => enabled,
+    audioContextFactory: () => context,
+    random: () => 0.5,
+  });
+  await audio.unlock();
+
+  assert.equal(audio.playCameraStageCue("01", 1), true);
+  assert.equal(audio.getState().lastCameraCue, "CAM_01_STAGE_1");
+  const firstCueNodes = context.nodes.length;
+
+  assert.equal(audio.playCameraStageCue("02", 2), true);
+  assert.equal(audio.getState().lastCameraCue, "CAM_02_STAGE_2");
+  assert.ok(context.nodes.length > firstCueNodes, "new cue replaces the previous transient");
+
+  for (const id of ["01", "02", "03"]) {
+    context.currentTime += 2;
+    assert.equal(audio.playCameraStageCue(id, 3), true);
+    assert.equal(audio.getState().lastCameraCue, `CAM_${id}_STAGE_3`);
+  }
+
+  const nodesBeforeMute = context.nodes.length;
+  enabled = false;
+  await audio.setEnabled(false);
+  assert.equal(audio.playCameraStageCue("03", 3), false);
+  assert.equal(context.nodes.length, nodesBeforeMute, "muted camera scares do not create audio nodes");
+  audio.dispose();
+});
+
+test("TRACE can trigger a restrained heartbeat and mute still stops it", async () => {
+  let enabled = true;
+  const context = new FakeAudioContext();
+  const audio = createHorrorAudioSystem({
+    isEnabled: () => enabled,
+    audioContextFactory: () => context,
+    random: () => 0.5,
+  });
+  await audio.unlock();
+  assert.equal(audio.playTraceHeartbeat(), true);
+  assert.equal(audio.getState().activeTransient, true);
+  const started = context.nodes.filter((node) => node.started).length;
+  enabled = false;
+  await audio.setEnabled(false);
+  assert.equal(audio.playTraceHeartbeat(), false);
+  assert.equal(context.nodes.filter((node) => node.started).length, started);
+  audio.dispose();
+});
+
 test("final scare silences ambient loops and delays its distortion impact", async () => {
   let enabled = true;
   const context = new FakeAudioContext();
