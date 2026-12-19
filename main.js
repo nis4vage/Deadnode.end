@@ -1229,6 +1229,7 @@ function openModal() {
 }
 
 function closeModal() {
+  if (connecting && !connected) horrorAudio.playInteractionCue("disconnect");
   modal.hidden = true;
   document.body.style.overflow = "";
   document.body.classList.remove("connection-impact");
@@ -1317,6 +1318,7 @@ function appendLine(cls, text) {
 
 connectBtn.addEventListener("click", () => {
   if (connecting || connected) return;
+  horrorAudio.playInteractionCue("connect");
   connecting = true;
   modalTerminal.textContent = "";
   modalBar.style.width = "0%";
@@ -1385,6 +1387,7 @@ function disconnectFromServer() {
     statusDot.style.boxShadow = "0 0 10px rgba(61, 220, 132, 0.6)";
   }
   pushLog("operator aborted link // node still listening", "log__line--red");
+  horrorAudio.playInteractionCue("disconnect");
   connectBtn.focus();
 }
 
@@ -1483,6 +1486,8 @@ function runServerCommand(rawCommand) {
     return;
   }
   const canonicalCommand = normalizeServerCommand(command);
+  const openingNewFile = canonicalCommand.startsWith("READ ")
+    && !serverStoryState.discoveredFiles.includes(canonicalCommand.slice(5).trim());
   appendServerTerminalLine(`NODE_57@UNKNOWN_SERVER:~$ ${command}`, "white");
   const result = processServerCommand(serverStoryState, command);
   serverStoryState = result.state;
@@ -1490,13 +1495,23 @@ function runServerCommand(rawCommand) {
   storySaveCorrupted = false;
   result.lines.forEach(({ text, type }) => appendServerTerminalLine(text, type));
   const hasError = result.lines.some(({ type }) => type === "red");
-  if (hasError) horrorAudio.playInteractionCue("error");
-  else if (canonicalCommand.startsWith("READ ")) horrorAudio.playInteractionCue("file");
-  else if (canonicalCommand.startsWith("CHOOSE ")) horrorAudio.playInteractionCue("choice");
-  else if (canonicalCommand === "TRACE" && result.lines.some(({ text }) => text.startsWith("SIMULATED TRACE"))) {
+  const successfulChoice = canonicalCommand.startsWith("CHOOSE ")
+    && result.lines.some(({ text }) => /CHOICE SAVED|DECISION UPDATED|DECISION ALREADY SAVED|ENDING SAVED LOCALLY/.test(text));
+  const traceActivation = canonicalCommand === "TRACE"
+    && result.lines.some(({ text }) => text.startsWith("SIMULATED TRACE"));
+  const warning = result.lines.some(({ type, text }) =>
+    type === "red" && /SEALED|LOCKED|UNAVAILABLE|NOT FOUND|REQUIREMENT|WARNING|MISSING/.test(text),
+  );
+  if (successfulChoice && ["CHOOSE FOLLOW SIGNAL", "CHOOSE SEVER LINK"].includes(canonicalCommand)) {
+    horrorAudio.playInteractionCue("traceComplete");
+  } else if (successfulChoice) horrorAudio.playInteractionCue("choice");
+  else if (traceActivation) {
     horrorAudio.playTraceHeartbeat();
+  } else if (hasError) horrorAudio.playInteractionCue(warning ? "warning" : "error");
+  else if (canonicalCommand.startsWith("READ ")) {
+    horrorAudio.playInteractionCue(openingNewFile ? "unlock" : "file");
   } else if (canonicalCommand === "START INVESTIGATION") horrorAudio.playInteractionCue("notification");
-  else if (!result.camera && !result.exit) horrorAudio.playInteractionCue("command");
+  else if (!result.camera && !result.exit) horrorAudio.playInteractionCue("success");
   if (!storyPersistenceAvailable) {
     appendServerTerminalLine("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", "red");
     horrorAudio.playInteractionCue("error");
@@ -1532,9 +1547,18 @@ startInvestigationBtn.addEventListener("click", () => {
   runServerCommand("START INVESTIGATION");
 });
 
-cameraPlayBtn.addEventListener("click", playCameraPlayback);
-cameraPauseBtn.addEventListener("click", pauseCameraPlayback);
-cameraCloseBtn.addEventListener("click", closeCameraFeed);
+cameraPlayBtn.addEventListener("click", () => {
+  horrorAudio.playInteractionCue("playback");
+  playCameraPlayback();
+});
+cameraPauseBtn.addEventListener("click", () => {
+  horrorAudio.playInteractionCue("playback");
+  pauseCameraPlayback();
+});
+cameraCloseBtn.addEventListener("click", () => {
+  horrorAudio.playInteractionCue("cameraClose");
+  closeCameraFeed();
+});
 endingNewGameBtn.addEventListener("click", () => serverNewGameBtn.click());
 
 serverInterface.addEventListener("click", (event) => {
@@ -1548,7 +1572,10 @@ serverInterface.addEventListener("click", (event) => {
 
 serverNewGameBtn.addEventListener("click", () => {
   const accepted = window.confirm(t("server.confirmReset", currentLanguage));
-  if (accepted) resetServerTerminal();
+  if (accepted) {
+    horrorAudio.playInteractionCue("button");
+    resetServerTerminal();
+  }
 });
 
 window.setInterval(() => {
@@ -1619,6 +1646,35 @@ try {
 const horrorAudio = createHorrorAudioSystem({ isEnabled: () => soundEnabled });
 horrorAudio.setVolume(audioVolume);
 let audioGestureUnlocked = false;
+
+const BUTTON_SOUND_EXCLUSIONS = [
+  "#sound-toggle",
+  "#server-sound-toggle",
+  "#enter-sound-btn",
+  "#enter-silent-btn",
+  "#connect-btn",
+  "#disconnect-btn",
+  "#server-abort-btn",
+  "#start-investigation-btn",
+  "#server-new-game-btn",
+  "#ending-new-game-btn",
+  "#camera-play-btn",
+  "#camera-pause-btn",
+  "#camera-close-btn",
+  "#modal-close",
+  "[data-terminal-command]",
+  "button[type='submit']",
+];
+
+document.addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest("button") : null;
+  if (!button || button.disabled || button.matches(BUTTON_SOUND_EXCLUSIONS.join(","))) return;
+  horrorAudio.playInteractionCue("button");
+}, true);
+
+serverTerminalInput.addEventListener("input", () => {
+  horrorAudio.playTerminalTypingTick();
+});
 
 function saveSoundPreference() {
   try {

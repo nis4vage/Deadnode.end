@@ -49,12 +49,20 @@ const GENERIC_SCARE_PROFILES = {
 };
 
 const INTERACTION_CUES = {
+  button: { notes: [1060, 760], type: "triangle", interval: 0.022, duration: 0.045, peak: 0.007 },
   command: { notes: [1120, 760], type: "square", interval: 0.045, duration: 0.1, peak: 0.016 },
+  success: { notes: [520, 780, 620], type: "triangle", interval: 0.055, duration: 0.14, peak: 0.018 },
   file: { notes: [86, 286, 622], type: "triangle", interval: 0.075, duration: 0.22, peak: 0.025 },
+  unlock: { notes: [72, 320, 520, 840], type: "sine", interval: 0.072, duration: 0.21, peak: 0.032 },
   choice: { notes: [790, 592, 444], type: "sine", interval: 0.075, duration: 0.22, peak: 0.022 },
   notification: { notes: [740, 1110], type: "sine", interval: 0.065, duration: 0.18, peak: 0.018 },
+  warning: { notes: [380, 230], type: "triangle", interval: 0.055, duration: 0.18, peak: 0.018 },
   error: { notes: [318, 94], type: "sawtooth", interval: 0.045, duration: 0.2, peak: 0.024 },
-  trace: { notes: [118, 82, 64], type: "sine", interval: 0.12, duration: 0.28, peak: 0.03 },
+  traceComplete: { notes: [620, 348, 174], type: "sine", interval: 0.095, duration: 0.22, peak: 0.024 },
+  connect: { notes: [92, 184, 368], type: "triangle", interval: 0.08, duration: 0.2, peak: 0.022 },
+  disconnect: { notes: [540, 270, 68], type: "sawtooth", interval: 0.075, duration: 0.18, peak: 0.02 },
+  playback: { notes: [340, 510], type: "sine", interval: 0.05, duration: 0.11, peak: 0.014 },
+  cameraClose: { notes: [500, 260], type: "triangle", interval: 0.045, duration: 0.12, peak: 0.012 },
 };
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -97,6 +105,7 @@ export function createHorrorAudioSystem({
   let lastCameraCue = null;
   let lastInteractionCue = null;
   let lastJumpscareVariant = null;
+  let lastTypingAt = -Infinity;
 
   function audioTime() {
     return context?.currentTime ?? 0;
@@ -510,6 +519,30 @@ export function createHorrorAudioSystem({
     return true;
   }
 
+  function playTerminalTypingTick() {
+    if (!isEnabled() || !context || context.state !== "running" || finaleSilenced || introSilenced) return false;
+    const now = audioTime();
+    if (now - lastTypingAt < 0.04) return false;
+    lastTypingAt = now;
+    stopTransient();
+    const oscillator = context.createOscillator();
+    oscillator.type = "triangle";
+    oscillator.frequency.setValueAtTime(540 + random() * 260, now);
+    const filter = context.createBiquadFilter();
+    filter.type = "highpass";
+    filter.frequency.setValueAtTime(380, now);
+    const gain = context.createGain();
+    makeEnvelope(gain, now, 0.008, 0.001, 0.028);
+    oscillator.connect(filter);
+    filter.connect(gain);
+    gain.connect(outputGain);
+    oscillator.start(now);
+    oscillator.stop(now + 0.032);
+    registerTransient([oscillator, filter, gain], [oscillator], 0.032);
+    lastInteractionCue = "typing";
+    return true;
+  }
+
   function playCameraStageCue(cameraId, stage) {
     const profile = CAMERA_SOUND_PROFILES[cameraId];
     const normalizedStage = clamp(Math.floor(Number(stage) || 1), 1, 3);
@@ -519,7 +552,7 @@ export function createHorrorAudioSystem({
       if (played) lastCameraCue = `CAM_${cameraId}_STAGE_3`;
       return played;
     }
-    if (!isEnabled() || !context || context.state !== "running" || finaleSilenced) return false;
+    if (!isEnabled() || !context || context.state !== "running" || finaleSilenced || introSilenced) return false;
 
     stopTransient();
     const now = audioTime();
@@ -578,13 +611,65 @@ export function createHorrorAudioSystem({
     noise.start(now);
     noise.stop(now + noiseDuration + 0.02);
 
-    registerTransient(nodes, sources, duration);
+    if (cameraId === "01") {
+      const steps = normalizedStage === 1 ? [0.12, 0.43] : [0.08, 0.34, 0.62];
+      steps.forEach((offset, index) => {
+        const footstep = create(() => context.createOscillator());
+        footstep.type = "sine";
+        footstep.frequency.setValueAtTime(index % 2 === 0 ? 54 : 42, now + offset);
+        footstep.frequency.exponentialRampToValueAtTime(31, now + offset + 0.095);
+        const stepGain = create(() => context.createGain());
+        makeEnvelope(stepGain, now + offset, normalizedStage === 1 ? 0.035 : 0.05, 0.003, 0.11);
+        footstep.connect(stepGain);
+        stepGain.connect(outputGain);
+        sources.push(footstep);
+        footstep.start(now + offset);
+        footstep.stop(now + offset + 0.12);
+      });
+    } else if (cameraId === "02") {
+      const metal = create(() => context.createOscillator());
+      metal.type = "sine";
+      metal.frequency.setValueAtTime(740, now + 0.11);
+      metal.frequency.exponentialRampToValueAtTime(214, now + 0.58);
+      const metalFilter = create(() => context.createBiquadFilter());
+      metalFilter.type = "bandpass";
+      metalFilter.Q.setValueAtTime(7.5, now);
+      metalFilter.frequency.setValueAtTime(920, now + 0.11);
+      const metalGain = create(() => context.createGain());
+      makeEnvelope(metalGain, now + 0.11, normalizedStage === 1 ? 0.023 : 0.044, 0.003, 0.48);
+      metal.connect(metalFilter);
+      metalFilter.connect(metalGain);
+      metalGain.connect(outputGain);
+      sources.push(metal);
+      metal.start(now + 0.11);
+      metal.stop(now + 0.62);
+    } else {
+      const whisper = create(() => context.createBufferSource());
+      const whisperDuration = normalizedStage === 1 ? 0.32 : 0.58;
+      whisper.buffer = makeNoiseBuffer(context, whisperDuration, random);
+      const whisperFilter = create(() => context.createBiquadFilter());
+      whisperFilter.type = "bandpass";
+      whisperFilter.Q.setValueAtTime(5.2, now);
+      whisperFilter.frequency.setValueAtTime(920, now);
+      whisperFilter.frequency.linearRampToValueAtTime(1660, now + whisperDuration * 0.35);
+      whisperFilter.frequency.exponentialRampToValueAtTime(540, now + whisperDuration);
+      const whisperGain = create(() => context.createGain());
+      makeEnvelope(whisperGain, now, normalizedStage === 1 ? 0.012 : 0.021, 0.05, whisperDuration);
+      whisper.connect(whisperFilter);
+      whisperFilter.connect(whisperGain);
+      whisperGain.connect(outputGain);
+      sources.push(whisper);
+      whisper.start(now);
+      whisper.stop(now + whisperDuration);
+    }
+
+    registerTransient(nodes, sources, cameraId === "02" ? Math.max(duration, 0.62) : duration);
     lastCameraCue = `CAM_${cameraId}_STAGE_${normalizedStage}`;
     return true;
   }
 
   function playRelayConfirm() {
-    if (!isEnabled() || !context || context.state !== "running") return;
+    if (!isEnabled() || !context || context.state !== "running" || finaleSilenced || introSilenced) return;
     stopTransient();
     const now = audioTime();
     const oscillator = context.createOscillator();
@@ -601,14 +686,14 @@ export function createHorrorAudioSystem({
   }
 
   function playTraceHeartbeat() {
-    if (!isEnabled() || !context || context.state !== "running" || finaleSilenced) return false;
+    if (!isEnabled() || !context || context.state !== "running" || finaleSilenced || introSilenced) return false;
     stopTransient();
     playAtmosphericCue("heartbeat");
     return Boolean(activeTransient);
   }
 
   function playIntroBuildup(durationSeconds = 1.28) {
-    if (!isEnabled() || !context || context.state !== "running") return;
+    if (!isEnabled() || !context || context.state !== "running" || finaleSilenced || introSilenced) return;
     stopTransient();
     const now = audioTime();
     const duration = clamp(durationSeconds, 0.25, 2.5);
@@ -627,11 +712,28 @@ export function createHorrorAudioSystem({
     gain.connect(outputGain);
     oscillator.start(now);
     oscillator.stop(now + duration + 0.02);
-    registerTransient([oscillator, filter, gain], [oscillator], duration + 0.03);
+
+    const whisperDuration = Math.min(0.86, duration * 0.72);
+    const whisper = context.createBufferSource();
+    whisper.buffer = makeNoiseBuffer(context, whisperDuration, random);
+    const whisperFilter = context.createBiquadFilter();
+    whisperFilter.type = "bandpass";
+    whisperFilter.Q.setValueAtTime(3.8, now);
+    whisperFilter.frequency.setValueAtTime(760, now);
+    whisperFilter.frequency.linearRampToValueAtTime(1480, now + whisperDuration * 0.38);
+    whisperFilter.frequency.exponentialRampToValueAtTime(520, now + whisperDuration);
+    const whisperGain = context.createGain();
+    makeEnvelope(whisperGain, now + 0.12, 0.012, 0.04, whisperDuration);
+    whisper.connect(whisperFilter);
+    whisperFilter.connect(whisperGain);
+    whisperGain.connect(outputGain);
+    whisper.start(now + 0.12);
+    whisper.stop(now + whisperDuration + 0.12);
+    registerTransient([oscillator, filter, gain, whisper, whisperFilter, whisperGain], [oscillator, whisper], duration + 0.16);
   }
 
   function playImpact(volume = 0.28) {
-    if (!isEnabled() || !context || context.state !== "running") return;
+    if (!isEnabled() || !context || context.state !== "running" || finaleSilenced || introSilenced) return;
     stopTransient();
     const now = audioTime();
     const duration = 0.58;
@@ -732,6 +834,20 @@ export function createHorrorAudioSystem({
     sources.push(overtone);
     overtone.start(now);
     overtone.stop(now + 0.54);
+
+    if (!cameraId && kind === "ending") {
+      const sub = create(() => context.createOscillator());
+      sub.type = "sine";
+      sub.frequency.setValueAtTime(38, now);
+      sub.frequency.exponentialRampToValueAtTime(24, now + 0.72);
+      const subGain = create(() => context.createGain());
+      makeEnvelope(subGain, now, 0.072, 0.006, 0.86);
+      sub.connect(subGain);
+      subGain.connect(outputGain);
+      sources.push(sub);
+      sub.start(now);
+      sub.stop(now + 0.9);
+    }
 
     // Short, stepped radio burst and low digital impact with a restrained echo.
     const burst = create(() => context.createBufferSource());
@@ -852,7 +968,7 @@ export function createHorrorAudioSystem({
     const volume = Number(value);
     masterVolume = clamp(Number.isFinite(volume) ? volume : masterVolume, 0, 1);
     if (context?.state === "running" && outputGain) {
-      automate(outputGain.gain, isEnabled() && !finaleSilenced ? masterVolume : 0, 0.08);
+      automate(outputGain.gain, isEnabled() && !finaleSilenced && !introSilenced ? masterVolume : 0, 0.08);
     }
     return masterVolume;
   }
@@ -913,6 +1029,7 @@ export function createHorrorAudioSystem({
     playCctvStatic,
     playCameraStageCue,
     playInteractionCue,
+    playTerminalTypingTick,
     playTraceHeartbeat,
     playRelayConfirm,
     playIntroBuildup,

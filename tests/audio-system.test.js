@@ -50,9 +50,17 @@ class FakeAudioContext {
   }
   createGain() { return this.makeNode(); }
   createDynamicsCompressor() { return this.makeNode(); }
-  createOscillator() { return this.makeNode(); }
+  createOscillator() {
+    const node = this.makeNode();
+    node.kind = "oscillator";
+    return node;
+  }
   createBiquadFilter() { return this.makeNode(); }
-  createBufferSource() { return this.makeNode(); }
+  createBufferSource() {
+    const node = this.makeNode();
+    node.kind = "buffer-source";
+    return node;
+  }
   createDelay() { return this.makeNode(); }
   createBuffer(_channels, length) { return new FakeAudioBuffer(length); }
   resume() { this.state = "running"; return Promise.resolve(); }
@@ -198,6 +206,40 @@ test("camera stage cues differ by camera and stage three is gated by mute", asyn
   audio.dispose();
 });
 
+test("each camera adds its own synthesized footsteps, metallic strike, or whisper layer", async () => {
+  let enabled = true;
+  const context = new FakeAudioContext();
+  const audio = createHorrorAudioSystem({
+    isEnabled: () => enabled,
+    audioContextFactory: () => context,
+    random: () => 0.5,
+  });
+  await audio.unlock();
+  const cameraSources = {};
+  const cameraTimes = {};
+  try {
+    for (const id of ["01", "02", "03"]) {
+      context.currentTime += 1;
+      cameraTimes[id] = context.currentTime;
+      const startedBefore = context.nodes.length;
+      assert.equal(audio.playCameraStageCue(id, 2), true);
+      cameraSources[id] = context.nodes.slice(startedBefore).filter((node) => node.started);
+    }
+    const corridorSteps = cameraSources["01"].filter((node) =>
+      node.kind === "oscillator" && node.startTime > cameraTimes["01"] && node.startTime <= cameraTimes["01"] + 0.7,
+    );
+    const serverMetal = cameraSources["02"].filter((node) =>
+      node.kind === "oscillator" && node.startTime > cameraTimes["02"] + 0.1,
+    );
+    const observerWhispers = cameraSources["03"].filter((node) => node.kind === "buffer-source");
+    assert.equal(corridorSteps.length, 3, "CAMERA 01 should add three short, distant footstep pulses");
+    assert.equal(serverMetal.length, 1, "CAMERA 02 should add one resonant metallic strike");
+    assert.equal(observerWhispers.length, 2, "CAMERA 03 should layer a filtered whisper over its signal static");
+  } finally {
+    audio.dispose();
+  }
+});
+
 test("TRACE can trigger a restrained heartbeat and mute still stops it", async () => {
   let enabled = true;
   const context = new FakeAudioContext();
@@ -235,8 +277,8 @@ test("final scare silences ambient loops and delays its distortion impact", asyn
 
   assert.equal(audio.playJumpscare({ impactDelay: 0.78 }), true);
   const scareSources = context.nodes.slice(firstScareNode).filter((node) => node.started);
-  assert.equal(scareSources.filter((node) => node.startTime === context.currentTime).length, 2,
-    "the scream begins at the visual reveal");
+  assert.equal(scareSources.filter((node) => node.startTime === context.currentTime).length, 3,
+    "the ending scream and its low-frequency signature begin at the visual reveal");
   assert.equal(scareSources.filter((node) => node.startTime === context.currentTime + 0.78).length, 2,
     "the digital burst and impact follow the scream");
   assert.equal(audio.getState().activeTransient, true);
@@ -287,5 +329,75 @@ test("volume persists independently from mute and distinct interface cues replac
   assert.equal(audio.playFinalJumpscare(), false);
   assert.equal(context.nodes.length, nodesBeforeMutedCue, "mute prevents every interaction and scare sound");
   assert.equal(audio.getState().volume, 0.34, "mute does not erase the user's volume setting");
+  audio.dispose();
+});
+
+test("all synthesized interaction categories play as separate, non-stacking cues", async () => {
+  let enabled = true;
+  const context = new FakeAudioContext();
+  const audio = createHorrorAudioSystem({
+    isEnabled: () => enabled,
+    audioContextFactory: () => context,
+    random: () => 0.5,
+  });
+
+  await audio.unlock();
+  const categories = [
+    "button",
+    "command",
+    "success",
+    "file",
+    "unlock",
+    "choice",
+    "notification",
+    "warning",
+    "error",
+    "traceComplete",
+    "connect",
+    "disconnect",
+    "playback",
+    "cameraClose",
+  ];
+  for (const category of categories) {
+    context.currentTime += 0.5;
+    assert.equal(audio.playInteractionCue(category), true, `${category} should create a cue`);
+    assert.equal(audio.getState().lastInteractionCue, category);
+    assert.equal(audio.getState().activeTransient, true);
+  }
+
+  context.currentTime += 0.05;
+  assert.equal(audio.playTerminalTypingTick(), true, "terminal typing should have its own subtle sound");
+  assert.equal(audio.getState().lastInteractionCue, "typing");
+  assert.equal(audio.playTerminalTypingTick(), false, "typing ticks should be rate-limited");
+  context.currentTime += 0.05;
+  assert.equal(audio.playTerminalTypingTick(), true);
+
+  enabled = false;
+  await audio.setEnabled(false);
+  assert.equal(audio.playTerminalTypingTick(), false, "mute must block typing sounds");
+  assert.equal(audio.playInteractionCue("unlock"), false, "mute must block archive unlock sounds");
+  audio.dispose();
+});
+
+test("opening silence remains silent during volume adjustments and includes a filtered whisper texture", async () => {
+  let enabled = true;
+  const context = new FakeAudioContext();
+  const audio = createHorrorAudioSystem({
+    isEnabled: () => enabled,
+    audioContextFactory: () => context,
+    random: () => 0.5,
+  });
+
+  await audio.unlock();
+  audio.playIntroBuildup();
+  const sources = context.nodes.filter((node) => node.started);
+  assert.ok(sources.some((node) => node.startTime === context.currentTime + 0.12),
+    "the opening buildup should contain a delayed synthesized whisper layer");
+  assert.equal(audio.getState().activeTransient, true);
+  audio.silenceForOpeningScare();
+  audio.setVolume(0.42);
+  assert.equal(context.nodes[0].gain.value, 0, "changing volume during the opening blackout must not reopen audio");
+  assert.equal(audio.getState().activeTransient, false, "the blackout should cut off the buildup");
+  assert.equal(audio.playIntroBuildup(), undefined, "the buildup must not restart during the blackout");
   audio.dispose();
 });
