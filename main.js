@@ -26,15 +26,13 @@ const cameraImage = (name, widths) => ({
   sizes: "(max-width: 640px) calc(100vw - 56px), (max-width: 1200px) calc(100vw - 96px), 1100px",
 });
 
-const cameraOneScene = cameraImage("dead-node-cctv-figure", [480, 960]);
-const cameraTwoScene = cameraImage("dead-node-cursed-server-room", [480, 960]);
-const cameraThreeScene = cameraImage("dead-node-merged-faces", [480, 960, 1440]);
-const cameraOneCloseup = cameraImage("dead-node-jumpscare-face", [480, 960]);
-const cameraThreeInitialScene = cameraImage("dead-node-server-room", [480, 960]);
+const cameraOneScene = cameraImage("dead-node-cctv-corridor", [480, 960]);
+const cameraTwoScene = cameraImage("dead-node-cctv-server-room", [480, 960]);
+const cameraThreeScene = cameraImage("dead-node-cctv-observer", [480, 960]);
 const CAMERA_VIDEO_ASSETS = {
   "01": "/media/dead-node-camera-01-corridor.mp4",
   "02": "/media/dead-node-camera-02-server-room.mp4",
-  "03": "/media/dead-node-camera-03-face-interference.mp4",
+  "03": "/media/dead-node-camera-03-observer.mp4",
 };
 
 /* ============================================================
@@ -686,6 +684,7 @@ const serverTraceDestination = $("#server-trace-destination");
 const serverCameraTitle = $("#server-camera-title");
 const serverCameraImage = $("#server-camera-image");
 const serverCameraVideo = $("#server-camera-video");
+const serverCameraMediaStatus = $("#server-camera-media-status");
 const serverCameraSourceNotice = $("#server-camera-source-notice");
 const serverCameraTimestamp = $("#server-camera-timestamp");
 const serverCameraSignal = $("#server-camera-signal");
@@ -735,9 +734,7 @@ const CAMERA_STAGE_LABELS = [
 const CAMERA_SCENES = {
   "01": {
     image: cameraOneScene,
-    closeupImage: cameraOneCloseup,
-    closeupAlt: "Fictional extreme close-up of a human-like face inside the corridor feed",
-    alt: "Fictional green-tinted CCTV still of an abandoned service corridor with an unnaturally tall figure",
+    alt: "Fictional CCTV reference still of a distant human-shaped silhouette at the far end of a concrete service corridor",
     timestamp: "03:17:08",
     signal: "61%",
     clue: "MOTION ALERT // THE FIGURE IS CLOSER THAN THE LAST FRAME.",
@@ -752,7 +749,7 @@ const CAMERA_SCENES = {
   },
   "02": {
     image: cameraTwoScene,
-    alt: "Fictional CCTV still of a dark server room with broken CRTs, faces, and figures behind the racks",
+    alt: "Fictional CCTV reference still of a distant shadow between rows of old server racks",
     timestamp: "03:17:41",
     signal: "38%",
     clue: "FRAME CORRUPTION // EVERY MONITOR SHOWS THE SAME FACE.",
@@ -766,10 +763,8 @@ const CAMERA_SCENES = {
     ],
   },
   "03": {
-    image: cameraThreeInitialScene,
-    escalatedImage: cameraThreeScene,
-    alt: "Fictional CCTV still of an almost empty abandoned server room with a faint reflection in distant monitors",
-    escalatedAlt: "Fictional CCTV still of overlapping human faces looking outward from an impossible dark room",
+    image: cameraThreeScene,
+    alt: "Fictional CCTV reference still of a humanoid figure approaching inside a dark server vestibule",
     timestamp: "03:17:57",
     signal: "07%",
     clue: "UNASSIGNED SOURCE // ONE OF THE FACES IS MOUTHING YOUR LAST CHOICE.",
@@ -975,11 +970,7 @@ function refreshCameraLanguage() {
   const scene = CAMERA_SCENES[feed.id];
   setLocalizedText(serverCameraTitle, feed.title);
   serverCameraImage.alt = translateStoryText(
-    feed.stage >= 3 && feed.id === "01"
-      ? scene.closeupAlt
-      : feed.stage >= 2 && scene.escalatedAlt
-        ? scene.escalatedAlt
-        : scene.alt,
+    scene.alt,
     currentLanguage,
   );
   serverCameraVideo.setAttribute("aria-label", serverCameraImage.alt);
@@ -989,12 +980,16 @@ function refreshCameraLanguage() {
   if (serverCameraSourceNotice) {
     serverCameraSourceNotice.textContent = t(cameraClipReady ? "server.videoSource" : "server.videoUnavailable", currentLanguage);
   }
-  if (cameraClipReady) updateCameraPlaybackControls();
+  updateCameraPlaybackControls();
 }
 
 function updateCameraPlaybackControls() {
   if (!serverCameraVideo || !cameraPlayBtn || !cameraPauseBtn) return;
   const playing = cameraClipReady && !serverCameraVideo.paused && !serverCameraVideo.ended;
+  setLocalizedKey(
+    serverCameraMediaStatus,
+    cameraClipReady ? "server.mediaPlaybackStatus" : "server.mediaStaticStatus",
+  );
   const playLabel = serverCameraVideo.ended
     ? "server.replay"
     : activeCameraFeed?.hasPlayed
@@ -1064,12 +1059,14 @@ function resetCameraVideo() {
   cameraPlayBtn.hidden = true;
   cameraPauseBtn.hidden = true;
   serverCameraTimeline.hidden = true;
+  setLocalizedKey(serverCameraMediaStatus, "server.mediaStaticStatus");
 }
 
 async function loadCameraVideo(feed) {
   resetCameraVideo();
   const generation = cameraPlaybackGeneration;
   const source = CAMERA_VIDEO_ASSETS[feed.id];
+  setLocalizedKey(serverCameraMediaStatus, "server.mediaCheckingStatus");
   serverCameraSourceNotice.textContent = t("server.videoLoading", currentLanguage);
   try {
     const response = await fetch(source, { method: "HEAD", cache: "force-cache" });
@@ -1114,6 +1111,7 @@ async function loadCameraVideo(feed) {
   if (!mediaLoaded || !Number.isFinite(serverCameraVideo.duration) || serverCameraVideo.duration <= 0) {
     serverCameraSourceNotice.textContent = t("server.videoError", currentLanguage);
     resetCameraVideo();
+    updateCameraPlaybackControls();
     return false;
   }
 
@@ -1162,6 +1160,7 @@ serverCameraVideo.addEventListener("error", () => {
   if (!cameraClipReady || !activeCameraFeed) return;
   resetCameraVideo();
   serverCameraSourceNotice.textContent = t("server.videoError", currentLanguage);
+  updateCameraPlaybackControls();
 });
 
 function renderCameraFeed(feed) {
@@ -1169,25 +1168,14 @@ function renderCameraFeed(feed) {
   resetCameraVideo();
   activeCameraFeed = { ...feed, hasPlayed: false, scareTriggered: false };
   const scene = CAMERA_SCENES[feed.id];
-  const imageAsset = feed.stage >= 3 && feed.id === "01"
-    ? scene.closeupImage
-    : feed.stage >= 2
-      ? (scene.escalatedImage ?? scene.image)
-      : scene.image;
+  const imageAsset = scene.image;
   serverCamera.hidden = false;
   setLocalizedText(serverCameraTitle, feed.title);
   serverCameraImage.sizes = imageAsset.sizes;
   serverCameraImage.srcset = imageAsset.srcSet;
   serverCameraImage.src = imageAsset.src;
   serverCameraImage.hidden = false;
-  serverCameraImage.alt = translateStoryText(
-    feed.stage >= 3 && feed.id === "01"
-      ? scene.closeupAlt
-      : feed.stage >= 2 && scene.escalatedAlt
-        ? scene.escalatedAlt
-        : scene.alt,
-    currentLanguage,
-  );
+  serverCameraImage.alt = translateStoryText(scene.alt, currentLanguage);
   serverCameraVideo.setAttribute("aria-label", serverCameraImage.alt);
   serverCameraTimestamp.textContent = scene.timestamp;
   setLocalizedText(serverCameraSignal, `SIGNAL ${scene.signal}`);

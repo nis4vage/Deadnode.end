@@ -93,7 +93,7 @@ const CAMERA_FEEDS = {
     ],
   },
   "03": {
-    title: "CAM_03 // UNASSIGNED SOURCE // LIVE BUFFER",
+    title: "CAM_03 // UNASSIGNED SOURCE // ARCHIVE BUFFER",
     lines: [
       "NO CAMERA REGISTERED // PLAYBACK SOURCE: UNKNOWN_NODE_57",
       "A woman sits inside a monitor. She holds up a handwritten word: TRUST.",

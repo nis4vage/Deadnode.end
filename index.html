@@ -457,21 +457,23 @@
             <section id="server-camera" class="server-interface__camera" data-i18n-aria="server.cameraSection" aria-label="Kurmaca CCTV kaydı" hidden>
               <header class="server-interface__camera-header">
                 <div><p class="server-interface__camera-label" data-i18n="server.cctvBuffer">KURMACA CCTV // KAYIT ÖNBELLEĞİ</p><h2 id="server-camera-title">CAM_01</h2></div>
-                <span class="server-interface__camera-rec"><span></span><span data-i18n="server.recording">SİMÜLASYON</span></span>
+                <span class="server-interface__camera-rec"><span></span><span id="server-camera-media-status" data-i18n="server.mediaStaticStatus">STATİK KARE</span></span>
               </header>
               <div id="server-camera-screen" class="server-interface__camera-screen">
                 <img
                   id="server-camera-image"
                   data-i18n-alt="server.cameraAlt"
                   alt="Kurmaca CCTV görüntüsü"
-                  width="1024"
-                  height="1024"
+                  width="960"
+                  height="540"
                   loading="lazy"
                   decoding="async"
                 />
                 <video
                   id="server-camera-video"
                   class="server-interface__camera-video"
+                  width="1920"
+                  height="1080"
                   playsinline
                   muted
                   preload="none"
