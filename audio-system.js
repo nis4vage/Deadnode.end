@@ -35,6 +35,24 @@ const SCENES = {
     interval: [17000, 29000], cutoutChance: 0.28,
     cues: ["whisper", "metal", "ping", "heartbeat"],
   },
+  "ending-rescue": {
+    level: 0.085, low: 38, mid: 52, high: 164, air: 610,
+    lowGain: 0.15, midGain: 0.06, highGain: 0.024, noiseGain: 0.06,
+    interval: [19000, 32000], cutoutChance: 0.18,
+    cues: ["whisper", "ping", "static"],
+  },
+  "ending-shutdown": {
+    level: 0.09, low: 25, mid: 34, high: 96, air: 340,
+    lowGain: 0.19, midGain: 0.055, highGain: 0.014, noiseGain: 0.045,
+    interval: [21000, 34000], cutoutChance: 0.3,
+    cues: ["metal", "electrical", "static"],
+  },
+  "ending-publish": {
+    level: 0.09, low: 34, mid: 72, high: 246, air: 1060,
+    lowGain: 0.16, midGain: 0.075, highGain: 0.032, noiseGain: 0.085,
+    interval: [16000, 28000], cutoutChance: 0.24,
+    cues: ["static", "ping", "whisper", "metal"],
+  },
 };
 
 const CAMERA_SOUND_PROFILES = {

@@ -657,8 +657,8 @@ export function processServerCommand(previousState, rawCommand) {
       stage: visitCount <= 3 ? visitCount : 4 + ((visitCount - 4) % 3),
       scare: visitCount >= 3 && !state.cameraScaresPlayed.includes(feedId),
     };
-    result.lines.push(line(`PLAYBACK OPENED: ${feed.title}${firstView ? "" : ` // VISIT ${visitCount} // NO DUPLICATE CLUE`}`, "white"));
-    result.lines.push(line("This is a fictional recording contained in the website; no real camera is used.", "dim"));
+    result.lines.push(line(`CAMERA VIEW OPENED: ${feed.title}${firstView ? "" : ` // VISIT ${visitCount} // NO DUPLICATE CLUE`}`, "white"));
+    result.lines.push(line("STATIC REFERENCE FRAME // NO CCTV VIDEO ASSET OR DEVICE CAMERA IS LOADED.", "dim"));
     result.lines.push(line(anomaly, firstView ? "ok" : "dim"));
     if (firstView) result.lines.push(line(`CLUE DISCOVERED: ${STORY_CLUES.find(({ id }) => id === CAMERA_CLUES[feedId]).label}.`, "ok"));
     if (feedId === "03") {

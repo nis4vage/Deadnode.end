@@ -117,7 +117,8 @@ test("CAMERA menu and three recordings count unique views and repeat visits", ()
     const result = run(state, `CAMERA ${id}`);
     assert.equal(result.camera.id, id);
     assert.equal(result.camera.firstView, true);
-    assert.match(result.lines[1].text, /no real camera/i);
+    assert.match(result.lines[1].text, /STATIC REFERENCE FRAME/);
+    assert.match(result.lines[1].text, /NO CCTV VIDEO ASSET/);
     state = result.state;
   }
   state = advance(

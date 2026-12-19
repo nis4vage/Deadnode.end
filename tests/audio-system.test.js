@@ -94,6 +94,11 @@ test("audio waits for a gesture, changes scenes without stacking ambience, and s
   await audio.setScene("chapter-4");
   assert.equal(audio.getState().scene, "chapter-4");
   assert.equal(context.nodes.length, nodesAfterStart, "chapter transitions should reuse the same ambient nodes");
+  for (const endingScene of ["ending-rescue", "ending-shutdown", "ending-publish"]) {
+    await audio.setScene(endingScene);
+    assert.equal(audio.getState().scene, endingScene, `${endingScene} has its own ambient profile`);
+    assert.equal(context.nodes.length, nodesAfterStart, "ending changes reuse the existing soundscape");
+  }
 
   audio.playJumpscare();
   const startedAfterFirstScare = context.nodes.filter((node) => node.started).length;

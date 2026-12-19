@@ -172,6 +172,12 @@ test("dynamic story notices and all five chapter headings are translated", () =>
       assert.notEqual(translateStoryText(text, "tr"), text, `${command}: ${text}`);
       assert.equal(translateStoryText(text, "en"), text);
     }
+    for (const action of result.actions) {
+      assert.notEqual(translateStoryText(action.label, "tr"), action.label, `${command} action label: ${action.label}`);
+      if (action.reason) {
+        assert.notEqual(translateStoryText(action.reason, "tr"), action.reason, `${command} action reason: ${action.reason}`);
+      }
+    }
   }
 });
 
@@ -197,5 +203,38 @@ test("all three ending titles and their narrative lines are localized", () => {
     for (const { text } of result.lines.slice(1)) {
       assert.notEqual(translateStoryText(text, "tr"), text, `${ending}: ${text}`);
     }
+  }
+});
+
+test("ending cards, guidance, and static camera scare notices have complete translations", () => {
+  for (const key of [
+    "server.tutorial",
+    "server.ending.title.rescue",
+    "server.ending.copy.rescue",
+    "server.ending.afterword.rescue",
+    "server.ending.title.shutdown",
+    "server.ending.copy.shutdown",
+    "server.ending.afterword.shutdown",
+    "server.ending.title.publish",
+    "server.ending.copy.publish",
+    "server.ending.afterword.publish",
+  ]) {
+    assert.notEqual(t(key, "tr"), key, `missing Turkish UI translation: ${key}`);
+    assert.notEqual(t(key, "en"), key, `missing English UI translation: ${key}`);
+  }
+
+  for (const source of [
+    "CAMERA VIEW OPENED: CAM_01 // SERVICE CORRIDOR // 03:17:08",
+    "STATIC REFERENCE FRAME // NO CCTV VIDEO ASSET OR DEVICE CAMERA IS LOADED.",
+    "STATIC CLOSE FRAME // THIS IS A STILL IMAGE, NOT VIDEO.",
+    "Fictional static close frame of a face emerging from CCTV interference",
+    "Fictional static close frame of an unnatural face appearing in the corridor signal",
+    "Fictional static CCTV close frame of a tall, distorted humanoid in darkness",
+    "Fictional static archive frame of overlapping human-like faces",
+    "Choose RESCUE NISA",
+    "Open CAMERA 03",
+  ]) {
+    assert.notEqual(translateStoryText(source, "tr"), source, source);
+    assert.equal(translateStoryText(source, "en"), source);
   }
 });

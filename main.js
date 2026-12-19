@@ -701,6 +701,8 @@ const serverEnding = $("#server-ending");
 const serverEndingTitle = $("#server-ending-title");
 const serverEndingCopy = $("#server-ending-copy");
 const endingNewGameBtn = $("#ending-new-game-btn");
+const serverEndingArt = $("#server-ending-art");
+const endingAfterword = $("#server-ending-afterword");
 const endingScare = $("#ending-scare");
 const finalScareSequence = createFinalScareSequence();
 let endingScareActive = false;
@@ -735,6 +737,8 @@ const CAMERA_SCENES = {
   "01": {
     image: cameraOneScene,
     alt: "Fictional CCTV reference still of a distant human-shaped silhouette at the far end of a concrete service corridor",
+    scareStill: cameraImage("dead-node-jumpscare-face", [480, 960]),
+    scareAlt: "Fictional static close frame of an unnatural face appearing in the corridor signal",
     timestamp: "03:17:08",
     signal: "61%",
     clue: "MOTION ALERT // THE FIGURE IS CLOSER THAN THE LAST FRAME.",
@@ -750,6 +754,8 @@ const CAMERA_SCENES = {
   "02": {
     image: cameraTwoScene,
     alt: "Fictional CCTV reference still of a distant shadow between rows of old server racks",
+    scareStill: cameraImage("dead-node-tall-entity", [480, 960]),
+    scareAlt: "Fictional static CCTV close frame of a tall, distorted humanoid in darkness",
     timestamp: "03:17:41",
     signal: "38%",
     clue: "FRAME CORRUPTION // EVERY MONITOR SHOWS THE SAME FACE.",
@@ -765,6 +771,8 @@ const CAMERA_SCENES = {
   "03": {
     image: cameraThreeScene,
     alt: "Fictional CCTV reference still of a humanoid figure approaching inside a dark server vestibule",
+    scareStill: cameraImage("dead-node-merged-faces", [480, 960]),
+    scareAlt: "Fictional static archive frame of overlapping human-like faces",
     timestamp: "03:17:57",
     signal: "07%",
     clue: "UNASSIGNED SOURCE // ONE OF THE FACES IS MOUTHING YOUR LAST CHOICE.",
@@ -781,17 +789,25 @@ const CAMERA_SCENES = {
 
 const ENDING_PRESENTATIONS = {
   "RESCUE NISA": {
-    title: "ENDING 01 // THE OTHER SIDE",
-    copy: "You trusted Nisa, followed her signal, and preserved the frame that proved her identity. You pull her from the mirror route. The signal follows both of you into the waking world.",
+    title: "server.ending.title.rescue",
+    copy: "server.ending.copy.rescue",
+    afterword: "server.ending.afterword.rescue",
   },
   "SHUT DOWN NODE": {
-    title: "ENDING 02 // SEALED ROOM",
-    copy: "You reported Nisa and severed the route. The archive isolates UNKNOWN_NODE_57 and the relay goes dark. One final knock answers from your side of the screen.",
+    title: "server.ending.title.shutdown",
+    copy: "server.ending.copy.shutdown",
+    afterword: "server.ending.afterword.shutdown",
   },
   "PUBLISH EVIDENCE": {
-    title: "ENDING 03 // PUBLIC SIGNAL",
-    copy: "You preserved the footage and recovered the archive. The evidence reaches every mirror. At 03:17, dormant screens around the world wake up.",
+    title: "server.ending.title.publish",
+    copy: "server.ending.copy.publish",
+    afterword: "server.ending.afterword.publish",
   },
+};
+const ENDING_AUDIO_SCENES = {
+  "RESCUE NISA": "ending-rescue",
+  "SHUT DOWN NODE": "ending-shutdown",
+  "PUBLISH EVIDENCE": "ending-publish",
 };
 
 function setLocalizedText(element, sourceText) {
@@ -894,11 +910,15 @@ function renderEnding() {
     serverEnding.hidden = true;
     serverEnding.removeAttribute("data-ending");
     serverEnding.classList.remove("server-interface__ending--arriving");
+    serverEndingArt?.removeAttribute("data-ending");
     return;
   }
-  serverEnding.dataset.ending = ending.toLowerCase().replaceAll(" ", "-");
-  setLocalizedText(serverEndingTitle, presentation.title);
-  setLocalizedText(serverEndingCopy, presentation.copy);
+  const endingKey = ending.toLowerCase().replaceAll(" ", "-");
+  serverEnding.dataset.ending = endingKey;
+  if (serverEndingArt) serverEndingArt.dataset.ending = endingKey;
+  setLocalizedKey(serverEndingTitle, presentation.title);
+  setLocalizedKey(serverEndingCopy, presentation.copy);
+  setLocalizedKey(endingAfterword, presentation.afterword);
   if (endingScareActive) {
     serverEnding.hidden = true;
     return;
@@ -923,6 +943,7 @@ function startFinalScare() {
   serverInterface.inert = true;
   endingScare.hidden = false;
   endingScare.classList.remove("ending-scare--reveal", "ending-scare--exit");
+  endingScare.dataset.ending = serverStoryState.ending.toLowerCase().replaceAll(" ", "-");
   endingScare.dataset.phase = "blackout";
   document.body.classList.add("ending-scare-active");
   horrorAudio.silenceForFinalScare();
@@ -950,6 +971,8 @@ function finishFinalScare() {
   serverInterface.inert = false;
   document.body.classList.remove("ending-scare-active");
   endingScareActive = false;
+  const endingScene = ENDING_AUDIO_SCENES[serverStoryState.ending];
+  if (endingScene) horrorAudio.setScene(endingScene);
   horrorAudio.resumeAfterFinalScare();
   serverEndingTitle.focus({ preventScroll: true });
 }
@@ -958,6 +981,7 @@ function cancelFinalScare() {
   finalScareSequence.cancel();
   endingScare.hidden = true;
   endingScare.classList.remove("ending-scare--reveal", "ending-scare--exit");
+  endingScare.removeAttribute("data-ending");
   serverInterface.inert = false;
   document.body.classList.remove("ending-scare-active");
   if (endingScareActive) horrorAudio.resumeAfterFinalScare();
@@ -970,13 +994,18 @@ function refreshCameraLanguage() {
   const scene = CAMERA_SCENES[feed.id];
   setLocalizedText(serverCameraTitle, feed.title);
   serverCameraImage.alt = translateStoryText(
-    scene.alt,
+    feed.scareTriggered ? scene.scareAlt : scene.alt,
     currentLanguage,
   );
   serverCameraVideo.setAttribute("aria-label", serverCameraImage.alt);
   setLocalizedText(serverCameraSignal, `SIGNAL ${scene.signal}`);
   setLocalizedText(serverCameraCaption, CAMERA_STAGE_LABELS[feed.stage - 1] ?? CAMERA_STAGE_LABELS[0]);
-  setLocalizedText(serverCameraAlert, feed.anomaly ?? scene.stages[feed.stage - 1] ?? scene.stages[2]);
+  setLocalizedText(
+    serverCameraAlert,
+    feed.scareTriggered
+      ? "STATIC CLOSE FRAME // THIS IS A STILL IMAGE, NOT VIDEO."
+      : feed.anomaly ?? scene.stages[feed.stage - 1] ?? scene.stages[2],
+  );
   if (serverCameraSourceNotice) {
     serverCameraSourceNotice.textContent = t(cameraClipReady ? "server.videoSource" : "server.videoUnavailable", currentLanguage);
   }
@@ -1062,6 +1091,30 @@ function resetCameraVideo() {
   setLocalizedKey(serverCameraMediaStatus, "server.mediaStaticStatus");
 }
 
+function showStaticCameraScare(feed) {
+  if (!feed?.scare || activeCameraFeed?.id !== feed.id || activeCameraFeed.scareTriggered) return;
+  if (serverStoryState.cameraScaresPlayed.includes(feed.id)) return;
+  const scene = CAMERA_SCENES[feed.id];
+  const imageAsset = scene.scareStill;
+  activeCameraFeed.scareTriggered = true;
+  serverCameraImage.sizes = imageAsset.sizes;
+  serverCameraImage.srcset = imageAsset.srcSet;
+  serverCameraImage.src = imageAsset.src;
+  serverCameraImage.alt = translateStoryText(scene.scareAlt, currentLanguage);
+  serverCameraVideo.setAttribute("aria-label", serverCameraImage.alt);
+  serverCameraScreen.classList.add("server-interface__camera-screen--still-reveal");
+  serverStoryState = recordCameraScarePlayed(serverStoryState, feed.id);
+  storyPersistenceAvailable = saveStoryState(serverStoryState);
+  horrorAudio.playCameraStageCue(feed.id, 3);
+  setLocalizedText(serverCameraAlert, "STATIC CLOSE FRAME // THIS IS A STILL IMAGE, NOT VIDEO.");
+  appendServerTerminalLine("STATIC CLOSE FRAME // THIS IS A STILL IMAGE, NOT VIDEO.", "red");
+  appendServerTerminalLine(scene.clue, "red");
+  if (!storyPersistenceAvailable) {
+    appendServerTerminalLine("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", "red");
+  }
+  renderStoryProgress();
+}
+
 async function loadCameraVideo(feed) {
   resetCameraVideo();
   const generation = cameraPlaybackGeneration;
@@ -1075,6 +1128,7 @@ async function loadCameraVideo(feed) {
       if (generation === cameraPlaybackGeneration) {
         serverCameraSourceNotice.textContent = t("server.videoUnavailable", currentLanguage);
         updateCameraPlaybackControls();
+        showStaticCameraScare(feed);
       }
       return false;
     }
@@ -1082,6 +1136,7 @@ async function loadCameraVideo(feed) {
     if (generation === cameraPlaybackGeneration) {
       serverCameraSourceNotice.textContent = t("server.videoUnavailable", currentLanguage);
       updateCameraPlaybackControls();
+      showStaticCameraScare(feed);
     }
     return false;
   }
@@ -1112,6 +1167,7 @@ async function loadCameraVideo(feed) {
     serverCameraSourceNotice.textContent = t("server.videoError", currentLanguage);
     resetCameraVideo();
     updateCameraPlaybackControls();
+    showStaticCameraScare(feed);
     return false;
   }
 
@@ -1191,9 +1247,9 @@ function renderCameraFeed(feed) {
     "server-interface__camera-screen--playing",
     "server-interface__camera-screen--blackout",
     "server-interface__camera-screen--scare-reveal",
+    "server-interface__camera-screen--still-reveal",
   );
-  if (feed.stage === 1) horrorAudio.playCameraStageCue(feed.id, 1);
-  else horrorAudio.playCameraStageCue(feed.id, 2);
+  horrorAudio.playCameraStageCue(feed.id, feed.stage === 1 ? 1 : 2);
   loadCameraVideo(activeCameraFeed);
   serverCamera.scrollIntoView({ block: "nearest", behavior: motionReduced ? "auto" : "smooth" });
 }
@@ -1205,6 +1261,7 @@ function closeCameraFeed() {
   serverCameraScreen.classList.remove(
     "server-interface__camera-screen--blackout",
     "server-interface__camera-screen--scare-reveal",
+    "server-interface__camera-screen--still-reveal",
     "server-interface__camera-screen--playing",
   );
 }
@@ -1258,7 +1315,11 @@ function showServerInterface() {
   renderStoryProgress();
   if (wasHidden) announceStoryProgress();
   window.setTimeout(() => {
-    if (soundEnabled) horrorAudio.setScene(`chapter-${getCurrentChapter(serverStoryState).number}`);
+    if (soundEnabled) {
+      horrorAudio.setScene(
+        ENDING_AUDIO_SCENES[serverStoryState.ending] ?? `chapter-${getCurrentChapter(serverStoryState).number}`,
+      );
+    }
   }, 0);
   if (serverStoryState.gameStarted && !window.matchMedia("(pointer: coarse)").matches) serverTerminalInput.focus();
 }
@@ -1754,7 +1815,7 @@ function setSoundEnabled(enabled, { feedback = true } = {}) {
   }
   const scene = serverInterface.hidden
     ? "opening"
-    : `chapter-${getCurrentChapter(serverStoryState).number}`;
+    : ENDING_AUDIO_SCENES[serverStoryState.ending] ?? `chapter-${getCurrentChapter(serverStoryState).number}`;
   horrorAudio.setScene(scene);
   horrorAudio.setEnabled(true).then((started) => {
     if (!started || !soundEnabled) return;
@@ -1911,33 +1972,33 @@ function runOpeningIntro() {
       if (introFeedLabel) setLocalizedText(introFeedLabel, "FEED UNSTABLE // CAM-57");
       setIntroStage("intro-scare--emerge");
       horrorAudio.playIntroBuildup(1.26);
-    }, 300));
+    }, 650));
 
     /* Step 3: Faces blend together and swell toward the camera */
     timers.push(setTimeout(() => {
       if (introFeedLabel) setLocalizedText(introFeedLabel, "SIGNAL OVERLAP // DO NOT LOOK");
       setIntroStage("intro-scare--merge");
-    }, 960));
+    }, 2100));
 
     /* Brief silence before the reveal clears the continuous soundtrack. */
     timers.push(setTimeout(() => {
       setIntroStage("intro-scare--silence");
       horrorAudio.silenceForOpeningScare();
-    }, 1230));
+    }, 3300));
 
     /* Step 4: Sudden VHS/red glitch distortion, shake, and synchronized horror sting */
     timers.push(setTimeout(() => {
       if (introFeedLabel) setLocalizedText(introFeedLabel, "SIGNAL BREACH // CAM-57");
       setIntroStage("intro-scare--strike");
       horrorAudio.playOpeningJumpscare();
-    }, 1560));
+    }, 4250));
 
     /* Step 5: Rapid cut to the untouched DEAD NODE homepage */
     timers.push(setTimeout(() => {
       introScare.classList.add("intro-scare--exit");
-    }, 2100));
+    }, 5000));
 
-    timers.push(setTimeout(finishIntro, 2260));
+    timers.push(setTimeout(finishIntro, 5400));
   }
 
   enterSoundBtn?.addEventListener("click", () => {
