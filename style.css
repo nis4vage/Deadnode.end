@@ -17,7 +17,7 @@
 
   --text: #e8e6e3;
   --text-dim: #9b978f;
-  --text-faint: #5e5b57;
+  --text-faint: #85817c;
 
   --ok: #3ddc84;
   --warn: #ffb347;
@@ -143,6 +143,12 @@ body {
   filter: contrast(1.14) saturate(0.95) brightness(0.9);
   transform-origin: center center;
   animation: room-depth-drift 28s ease-in-out infinite, room-breath 19s steps(1, end) infinite;
+}
+
+@media (max-width: 860px) {
+  .room-background {
+    will-change: transform, filter;
+  }
 }
 
 .cyber-entity {
@@ -843,12 +849,13 @@ main {
   width: 50%;
   height: 100%;
   background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+  will-change: transform;
   animation: btn-scan 3.2s ease-in-out infinite;
 }
 
 @keyframes btn-scan {
-  0% { left: -80%; }
-  60%, 100% { left: 130%; }
+  0% { transform: translateX(0); }
+  60%, 100% { transform: translateX(420%); }
 }
 
 /* ============ WARNING BANNER ============ */
@@ -918,10 +925,21 @@ main {
 }
 
 .panel__tag--live {
-  color: var(--ok);
   border-color: #1d5c3a;
+  color: var(--ok);
   background: rgba(61, 220, 132, 0.08);
-  animation: rec-blink 2s ease-in-out infinite;
+  animation: live-tag-pulse 2s ease-in-out infinite;
+}
+
+@keyframes live-tag-pulse {
+  0%, 100% {
+    border-color: #1d5c3a;
+    box-shadow: 0 0 0 rgba(61, 220, 132, 0);
+  }
+  50% {
+    border-color: rgba(61, 220, 132, 0.72);
+    box-shadow: 0 0 8px rgba(61, 220, 132, 0.18);
+  }
 }
 
 .panel__body { padding: var(--pad); }
@@ -2405,7 +2423,7 @@ body.connection-impact .footer {
 
 .nisa-signature__tagline {
   margin: 0;
-  color: #a8222e;
+  color: #da5d68;
   font-family: var(--font-mono);
   font-size: clamp(0.68rem, 1.5vw, 0.84rem);
   letter-spacing: 0.22em;

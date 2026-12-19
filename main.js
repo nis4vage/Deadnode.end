@@ -43,13 +43,29 @@ localizeDom(document, currentLanguage);
 
 /* ---------------- Clock ---------------- */
 const clockEl = $("#clock");
+const compactViewport = window.matchMedia("(max-width: 640px)");
+let clockInterval = 0;
 function tickClock() {
   const now = new Date();
   const pad = (n) => String(n).padStart(2, "0");
   clockEl.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 }
+
+function syncClockInterval() {
+  const shouldTick = !compactViewport.matches && !document.hidden;
+  if (shouldTick && !clockInterval) {
+    tickClock();
+    clockInterval = window.setInterval(tickClock, 1000);
+  } else if (!shouldTick && clockInterval) {
+    window.clearInterval(clockInterval);
+    clockInterval = 0;
+  }
+}
+
 tickClock();
-setInterval(tickClock, 1000);
+syncClockInterval();
+compactViewport.addEventListener("change", syncClockInterval);
+document.addEventListener("visibilitychange", syncClockInterval);
 
 /* ---------------- Session id (random, fictional) ---------------- */
 function randomHex(len) {
@@ -69,7 +85,6 @@ function updatePing() {
   pingEl.textContent = String(ping);
 }
 updatePing();
-setInterval(updatePing, 2600);
 
 const uptimeEl = $("#uptime");
 const bootTime = Date.now() - Math.floor(1_000 * 60 * 60 * (17 + Math.random() * 40));
@@ -85,7 +100,37 @@ function updateUptime() {
   });
 }
 updateUptime();
-setInterval(updateUptime, 30_000);
+let statusVisible = false;
+let pingInterval = 0;
+let uptimeInterval = 0;
+
+function syncStatusIntervals() {
+  const shouldUpdate = statusVisible && !document.hidden;
+  if (shouldUpdate && !pingInterval) {
+    pingInterval = window.setInterval(updatePing, 2600);
+  } else if (!shouldUpdate && pingInterval) {
+    window.clearInterval(pingInterval);
+    pingInterval = 0;
+  }
+  if (shouldUpdate && !uptimeInterval) {
+    uptimeInterval = window.setInterval(updateUptime, 30_000);
+  } else if (!shouldUpdate && uptimeInterval) {
+    window.clearInterval(uptimeInterval);
+    uptimeInterval = 0;
+  }
+}
+
+if ("IntersectionObserver" in window) {
+  const statusObserver = new IntersectionObserver(([entry]) => {
+    statusVisible = entry.isIntersecting;
+    syncStatusIntervals();
+  });
+  statusObserver.observe($(".status-grid"));
+} else {
+  statusVisible = true;
+  syncStatusIntervals();
+}
+document.addEventListener("visibilitychange", syncStatusIntervals);
 
 /* ---------------- Intercept log ---------------- */
 const logEl = $("#log");
@@ -132,11 +177,34 @@ function pushRandomLog() {
 pushLog("monitoring channel open // passive mode", "log__line--dim");
 pushRandomLog();
 pushRandomLog();
-setInterval(pushRandomLog, 4200);
+let interceptLogInterval = 0;
+let interceptLogVisible = false;
+
+function syncInterceptLogInterval() {
+  const shouldUpdate = interceptLogVisible && !document.hidden;
+  if (shouldUpdate && !interceptLogInterval) {
+    interceptLogInterval = window.setInterval(pushRandomLog, 4200);
+  } else if (!shouldUpdate && interceptLogInterval) {
+    window.clearInterval(interceptLogInterval);
+    interceptLogInterval = 0;
+  }
+}
+
+if ("IntersectionObserver" in window) {
+  const logObserver = new IntersectionObserver(([entry]) => {
+    interceptLogVisible = entry.isIntersecting;
+    syncInterceptLogInterval();
+  });
+  logObserver.observe(logEl);
+} else {
+  interceptLogVisible = true;
+  syncInterceptLogInterval();
+}
+document.addEventListener("visibilitychange", syncInterceptLogInterval);
 
 /* ---------------- Network visualization (canvas) ---------------- */
 const canvas = $("#net-canvas");
-const ctx = canvas.getContext("2d");
+let ctx = null;
 let width = 0;
 let height = 0;
 let dpr = 1;
@@ -149,10 +217,9 @@ function resizeCanvas() {
   if (width <= 0 || height <= 0) return;
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
+  ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-resizeCanvas();
-window.addEventListener("resize", resizeCanvas);
 
 /* Nodes: center hub = UNKNOWN_NODE_57, satellites drift around it.
    All node data is fictional simulation only. */
@@ -221,6 +288,13 @@ let hoverKey = null;   // "hub" | number | null
 let selectedKey = null;
 let networkFrame = 0;
 let networkVisible = false;
+let networkLastFrameTime = 0;
+const mobileCanvasViewport = window.matchMedia("(pointer: coarse), (max-width: 860px)");
+let networkFrameInterval = mobileCanvasViewport.matches ? 1000 / 40 : 1000 / 60;
+
+mobileCanvasViewport.addEventListener("change", () => {
+  networkFrameInterval = mobileCanvasViewport.matches ? 1000 / 40 : 1000 / 60;
+});
 
 const HUB_HIT = 26;
 const NODE_HIT = 24; /* generous radius for touch */
@@ -233,7 +307,16 @@ function scheduleNetworkFrame() {
 function drawNetwork(ts) {
   networkFrame = 0;
   if (!networkVisible || document.hidden) return;
-  if (width <= 0 || height <= 0 || canvas.width <= 0 || canvas.height <= 0) {
+  if (ts - networkLastFrameTime < networkFrameInterval) {
+    scheduleNetworkFrame();
+    return;
+  }
+  const frameScale = networkLastFrameTime
+    ? Math.min((ts - networkLastFrameTime) / (1000 / 60), 2)
+    : 1;
+  networkLastFrameTime = ts;
+
+  if (!ctx || width <= 0 || height <= 0 || canvas.width <= 0 || canvas.height <= 0) {
     scheduleNetworkFrame();
     return;
   }
@@ -321,7 +404,7 @@ function drawNetwork(ts) {
   }
 
   /* hub glow */
-  hubPulse += 0.03;
+  hubPulse += 0.03 * frameScale;
   const pulse = 1 + Math.sin(hubPulse) * 0.18;
   const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 26 * pulse);
   glow.addColorStop(0, "rgba(224,27,47,0.55)");
@@ -361,7 +444,7 @@ function drawNetwork(ts) {
   if (Math.random() < 0.14 && packets.length < 26) spawnPacket();
   for (let i = packets.length - 1; i >= 0; i--) {
     const pk = packets[i];
-    pk.t += pk.speed;
+    pk.t += pk.speed * frameScale;
     if (pk.t >= 1) {
       packets.splice(i, 1);
       continue;
@@ -403,6 +486,7 @@ if ("IntersectionObserver" in window) {
   const networkObserver = new IntersectionObserver(([entry]) => {
     networkVisible = entry.isIntersecting;
     if (networkVisible) {
+      resizeCanvas();
       scheduleNetworkFrame();
     } else if (networkFrame) {
       cancelAnimationFrame(networkFrame);
@@ -412,8 +496,13 @@ if ("IntersectionObserver" in window) {
   networkObserver.observe(canvas);
 } else {
   networkVisible = true;
+  resizeCanvas();
   scheduleNetworkFrame();
 }
+
+window.addEventListener("resize", () => {
+  if (networkVisible) resizeCanvas();
+}, { passive: true });
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && networkFrame) {
