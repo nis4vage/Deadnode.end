@@ -309,6 +309,7 @@ export function normalizeServerCommand(rawCommand) {
     ["ARAŞTIRMAYI BAŞLAT", "START INVESTIGATION"],
     ["ARASTIRMAYI BASLAT", "START INVESTIGATION"],
     ["BAĞLANTIYI İPTAL ET", "ABORT CONNECTION"],
+    ["BAĞLANTIYI IPTAL ET", "ABORT CONNECTION"],
     ["BAGLANTIYI IPTAL ET", "ABORT CONNECTION"],
     ["BAĞLANTIYI DURDUR", "ABORT CONNECTION"],
     ["BAGLANTIYI DURDUR", "ABORT CONNECTION"],
@@ -507,6 +508,7 @@ export function processServerCommand(previousState, rawCommand) {
       result.lines.push(line("START INVESTIGATION begins the story. Then use the buttons or type commands below.", "dim"));
     }
     result.lines.push(line("AVAILABLE: HELP · FILES · STATUS · CAMERA [01|02|03] · TRACE · READ <FILE> · CHOOSE <ACTION> · ABORT CONNECTION · EXIT", "white"));
+    result.lines.push(line("CAMERA 03 REQUIRES MIRROR_MAP. EXIT AND ABORT CONNECTION RETURN HOME WITHOUT RESETTING PROGRESS.", "dim"));
     result.lines.push(line("Choices are saved locally. Use NEW GAME only when you want to erase this story.", "dim"));
     result.lines.push(line("All files and camera feeds are fictional simulations contained in this page.", "dim"));
     if (state.ending) result.lines.push(line(`ENDING RECORDED: ${state.ending}. EXIT RETURNS TO THE ARCHIVE.`, "red"));

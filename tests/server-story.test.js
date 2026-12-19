@@ -140,12 +140,13 @@ test("CAMERA menu and three recordings count unique views and repeat visits", ()
   assert.deepEqual(revisit.state.cameraDiscoveries, ["01", "02", "03"]);
   assert.deepEqual(revisit.state.cameraViews, ["01", "02", "03"]);
   assert.equal(revisit.state.cameraVisitCounts["02"], 2);
-  assert.equal(revisit.state.storyClues.length, 3);
+  assert.equal(revisit.state.storyClues.length, STORY_CLUES.length);
   assert.match(run(state, "CAMERA 99").lines[0].text, /COMMAND NOT RECOGNIZED/);
 });
 
 test("each camera progresses through six distinct visit stages and scares only once", () => {
   let state = unlockEndingPath();
+  const clueCountBeforeRevisits = state.storyClues.length;
   for (const id of ["01", "02", "03"]) {
     for (let visit = state.cameraVisitCounts[id] + 1; visit <= 6; visit += 1) {
       const result = run(state, `CAMERA ${id}`);
@@ -162,10 +163,10 @@ test("each camera progresses through six distinct visit stages and scares only o
     state = laterVisit.state;
     assert.equal(laterVisit.camera.stage, 4, `CAMERA ${id} cycles through later anomaly stages`);
     assert.equal(laterVisit.camera.scare, false, `CAMERA ${id} scare must not repeat`);
-    assert.equal(laterVisit.camera.visitCount, 4);
+    assert.equal(laterVisit.camera.visitCount, 7);
   }
   assert.deepEqual(state.cameraScaresPlayed, ["01", "02", "03"]);
-  assert.equal(state.storyClues.length, 3, "repeat visits do not duplicate camera clues");
+  assert.equal(state.storyClues.length, clueCountBeforeRevisits, "repeat visits do not duplicate camera clues");
 });
 
 test("STATUS reports accurate saved counts, decisions, clues, and fixed integrity", () => {

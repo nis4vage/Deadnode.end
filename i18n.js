@@ -150,8 +150,12 @@ export const UI_TEXT = {
   "server.chapter1": ["BÖLÜM 1 // BAĞLANTI", "CHAPTER 1 // CONNECTION"],
   "server.tutorialTitle": ["DÜĞÜM DİNLİYOR", "THE NODE IS LISTENING"],
   "server.tutorial": [
-    "Komut alanını veya düğmeleri kullan. DOSYALAR mühürlü kayıtları gösterir; KAMERA kurmaca CCTV görüntülerini açar; İZ SÜR rotayı ortaya çıkarır. İpuçlarını oku ve seçimini dikkatle yap.",
-    "Use the command field or buttons. FILES reveals sealed records; CAMERA opens fictional CCTV; TRACE reveals a route. Read clues and choose carefully.",
+    "Komut alanını veya düğmeleri kullan. DOSYALAR mühürlü kayıtları gösterir; KAMERA kurmaca CCTV arşivini açar; CAMERA 03 için önce MIRROR_MAP'i oku; İZ SÜR rotayı ortaya çıkarır. İpuçlarını oku ve seçimini dikkatle yap.",
+    "Use the command field or buttons. FILES reveals sealed records; CAMERA opens the fictional CCTV archive; read MIRROR_MAP to unlock CAMERA 03; TRACE reveals a route. Read clues and choose carefully.",
+  ],
+  "server.camera03Locked": [
+    "CAMERA 03 mühürlü. Önce MIRROR_MAP dosyasını oku.",
+    "CAMERA 03 is sealed. Read MIRROR_MAP first.",
   ],
   "server.simulatedWarning": [
     "YALNIZCA KURMACA SİMÜLASYON // CİHAZA, KAMERAYA VEYA KİŞİSEL VERİLERE ERİŞİLMEZ.",
@@ -481,6 +485,7 @@ const STORY_TR = {
   "! EMPTY COMMAND // TYPE HELP TO LIST AVAILABLE COMMANDS.": "! BOŞ KOMUT // KULLANILABİLİR KOMUTLAR İÇİN YARDIM YAZ.",
   "CHAPTER 1 // CONNECTION": "BÖLÜM 1 // BAĞLANTI",
   "AVAILABLE: HELP · FILES · STATUS · CAMERA [01|02|03] · TRACE · READ <FILE> · CHOOSE <ACTION> · ABORT CONNECTION · EXIT": "KOMUTLAR: YARDIM/HELP · DOSYALAR/FILES · DURUM/STATUS · KAMERA/CAMERA [01|02|03] · İZ SÜR/TRACE · OKU/READ <DOSYA> · SEÇ/CHOOSE <EYLEM> · BAĞLANTIYI İPTAL ET/ABORT CONNECTION · ÇIKIŞ/EXIT",
+  "CAMERA 03 REQUIRES MIRROR_MAP. EXIT AND ABORT CONNECTION RETURN HOME WITHOUT RESETTING PROGRESS.": "CAMERA 03 için MIRROR_MAP gerekir. EXIT ve ABORT CONNECTION, ilerlemeyi sıfırlamadan ana sayfaya döner.",
   "Choices are saved locally. Use NEW GAME only when you want to erase this story.": "Seçimler cihazında saklanır. Bu hikâyeyi silmek istediğinde YENİ OYUN'u kullan.",
   "All files and camera feeds are fictional simulations contained in this page.": "Tüm dosyalar ve kamera görüntüleri bu sayfadaki kurmaca simülasyonlardır.",
   "ENDING RECORDED:": "KAYDEDİLEN SON:",

@@ -694,6 +694,7 @@ const serverCameraCaption = $("#server-camera-caption");
 const serverCameraFrame = $("#server-camera-frame");
 const serverCameraTimeline = $("#server-camera-timeline");
 const serverCameraScreen = $("#server-camera-screen");
+const cameraSelect03 = $("#camera-select-03");
 const cameraPlayBtn = $("#camera-play-btn");
 const cameraPauseBtn = $("#camera-pause-btn");
 const cameraCloseBtn = $("#camera-close-btn");
@@ -812,6 +813,14 @@ function setLocalizedKey(element, key) {
   element.textContent = t(key, currentLanguage);
 }
 
+function updateCamera03Access() {
+  if (!cameraSelect03) return;
+  const locked = !serverStoryState.discoveredFiles.includes("MIRROR_MAP");
+  cameraSelect03.disabled = locked;
+  cameraSelect03.title = t(locked ? "server.camera03Locked" : "server.cameraButton3", currentLanguage);
+  cameraSelect03.setAttribute("aria-label", cameraSelect03.title);
+}
+
 function updateLocalizedDynamicText() {
   document.querySelectorAll("[data-source-text]").forEach((element) => {
     element.textContent = translateStoryText(element.dataset.sourceText, currentLanguage);
@@ -837,6 +846,7 @@ function setLanguage(language) {
   localizeDom(document, currentLanguage);
   updateUptime();
   updateLocalizedDynamicText();
+  updateCamera03Access();
 }
 
 document.addEventListener("click", (event) => {
@@ -846,6 +856,7 @@ document.addEventListener("click", (event) => {
 
 function renderStoryProgress() {
   const chapter = getCurrentChapter(serverStoryState);
+  updateCamera03Access();
   setLocalizedText(serverChapter, `CHAPTER ${chapter.number} // ${chapter.title}`);
   setLocalizedText(serverObjective, getNextObjective(serverStoryState));
   serverClueCount.textContent = `${serverStoryState.storyClues.length}/${STORY_CLUES.length}`;
@@ -1194,8 +1205,7 @@ function renderCameraFeed(feed) {
     "server-interface__camera-screen--scare-reveal",
   );
   if (feed.stage === 1) horrorAudio.playCameraStageCue(feed.id, 1);
-  else if (feed.scare) horrorAudio.playCameraStageCue(feed.id, 2);
-  else horrorAudio.playCctvStatic();
+  else horrorAudio.playCameraStageCue(feed.id, 2);
   loadCameraVideo(activeCameraFeed);
   serverCamera.scrollIntoView({ block: "nearest", behavior: motionReduced ? "auto" : "smooth" });
 }

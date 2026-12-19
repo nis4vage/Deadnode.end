@@ -248,3 +248,44 @@ test("final scare silences ambient loops and delays its distortion impact", asyn
   assert.equal(audio.getState().ambienceRunning, false);
   audio.dispose();
 });
+
+test("volume persists independently from mute and distinct interface cues replace each other", async () => {
+  let enabled = true;
+  const context = new FakeAudioContext();
+  const audio = createHorrorAudioSystem({
+    isEnabled: () => enabled,
+    audioContextFactory: () => context,
+    random: () => 0.5,
+  });
+
+  await audio.unlock();
+  assert.equal(audio.setVolume(0.34), 0.34);
+  assert.equal(audio.getState().volume, 0.34);
+  assert.equal(context.nodes[0].gain.value, 0.34);
+
+  assert.equal(audio.playInteractionCue("file"), true);
+  const fileCueNodes = context.nodes.slice(-6);
+  assert.equal(audio.getState().lastInteractionCue, "file");
+  assert.equal(audio.playInteractionCue("choice"), true);
+  assert.ok(fileCueNodes.every((node) => node.disconnected), "the next sound replaces rather than overlaps the file cue");
+  assert.equal(audio.getState().lastInteractionCue, "choice");
+
+  audio.silenceForOpeningScare();
+  assert.equal(audio.getState().ambienceRunning, false);
+  assert.equal(audio.playOpeningJumpscare(), true);
+  assert.equal(audio.getState().lastJumpscareVariant, "opening");
+  context.currentTime += 2;
+  await audio.resumeAfterOpeningScare();
+  assert.equal(audio.getState().ambienceRunning, true);
+  assert.equal(audio.playFinalJumpscare(), true);
+  assert.equal(audio.getState().lastJumpscareVariant, "ending");
+
+  enabled = false;
+  await audio.setEnabled(false);
+  const nodesBeforeMutedCue = context.nodes.length;
+  assert.equal(audio.playInteractionCue("error"), false);
+  assert.equal(audio.playFinalJumpscare(), false);
+  assert.equal(context.nodes.length, nodesBeforeMutedCue, "mute prevents every interaction and scare sound");
+  assert.equal(audio.getState().volume, 0.34, "mute does not erase the user's volume setting");
+  audio.dispose();
+});
