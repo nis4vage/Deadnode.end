@@ -79,6 +79,9 @@ test("all archive files, clue labels, and camera text have Turkish translations"
     "CAMERA STAGE 1 // SUBTLE ANOMALY",
     "CAMERA STAGE 2 // FIGURE DETECTED",
     "CAMERA STAGE 3 // CLOSE PROXIMITY",
+    "CAMERA STAGE 4 // RETURNING SIGNAL",
+    "CAMERA STAGE 5 // POSITION CHANGED",
+    "CAMERA STAGE 6 // NEW FRAMES",
     "POST-EVENT FEED // THIS CAMERA'S SCARE HAS ALREADY PLAYED.",
     "SIGNAL COLLAPSE // ONLY THE LAST FRAME REMAINS.",
     "MOTION DELTA: 0.004 // A shadow crosses against the emergency light.",
@@ -87,6 +90,15 @@ test("all archive files, clue labels, and camera text have Turkish translations"
     "Fictional extreme close-up of a human-like face inside the corridor feed",
     "Fictional CCTV still of an almost empty abandoned server room with a faint reflection in distant monitors",
     "Fictional CCTV still of overlapping human faces looking outward from an impossible dark room",
+    "The emergency light blinks once. A shadow crosses against its direction.",
+    "REVISIT 04: the figure now stands on the camera's side of the corridor.",
+    "REVISIT 06: the timestamp advances, but the figure walks backward.",
+    "REVISIT 04: the face appears on a monitor that is not connected.",
+    "REVISIT 05: a figure moves behind the racks while its reflection stays still.",
+    "REVISIT 04: the overlapping faces move in different directions.",
+    "REVISIT 06: the reflection turns toward the camera before you do.",
+    "CAMERA PLAYBACK COMPLETE // PRESS REPLAY TO WATCH AGAIN.",
+    "CAMERA PLAYBACK COULD NOT START // TAP PLAY TO TRY AGAIN.",
   ]) {
     assert.notEqual(translateStoryText(line, "tr"), line, line);
   }
@@ -105,6 +117,8 @@ test("Turkish commands normalize to the same language-independent story actions"
     ["seç Nisa'yı bildir", "CHOOSE REPORT NISA"],
     ["sinyali takip et", "CHOOSE FOLLOW SIGNAL"],
     ["bağlantıyı kes", "CHOOSE SEVER LINK"],
+    ["bağlantıyı iptal et", "ABORT CONNECTION"],
+    ["abort connection", "ABORT CONNECTION"],
     ["görüntüyü koru", "CHOOSE PRESERVE FOOTAGE"],
     ["görüntüyü sil", "CHOOSE PURGE FOOTAGE"],
     ["nisa'yı kurtar", "CHOOSE RESCUE NISA"],
@@ -146,7 +160,7 @@ test("dynamic story notices and all five chapter headings are translated", () =>
     "CAMERA 03", "CAMERA 03", "CHOOSE PRESERVE FOOTAGE",
     "CHOOSE PRESERVE FOOTAGE", "CHOOSE PURGE FOOTAGE", "READ LAST_PACKET",
     "CHOOSE RESCUE NISA", "CHOOSE PUBLISH EVIDENCE", "CHOOSE SHUT DOWN NODE",
-    "HELP", "STATUS", "EXIT",
+    "HELP", "STATUS", "BAĞLANTIYI İPTAL ET", "EXIT",
   ];
   for (const command of commands) {
     const result = processServerCommand(state, command);

@@ -650,6 +650,38 @@ body {
   box-shadow: 0 0 8px var(--red-glow);
 }
 
+.sound-volume {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  width: 88px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(12, 10, 12, 0.72);
+}
+
+.sound-volume input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--red-bright);
+  cursor: pointer;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .topbar__rec-dot {
   width: 8px;
   height: 8px;
@@ -671,6 +703,7 @@ body {
   .nav { gap: 8px; }
   .nav a { font-size: 0.66rem; letter-spacing: 0.05em; }
   .sound-toggle { padding: 3px 6px; gap: 5px; font-size: 0.6rem; letter-spacing: 0.05em; white-space: nowrap; }
+  .sound-volume { width: 66px; min-height: 30px; padding: 0 6px; }
   .language-picker { gap: 2px; }
   .language-picker__label { padding: 0 3px; font-size: 0.55rem; }
   .language-picker__button { min-width: 26px; padding: 3px; font-size: 0.62rem; }
@@ -1680,7 +1713,8 @@ main {
   animation: camera-feed-flicker 7s steps(2, end) infinite;
 }
 
-.server-interface__camera-screen img {
+.server-interface__camera-screen img,
+.server-interface__camera-screen video {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1691,12 +1725,9 @@ main {
   transform: scale(1.015);
 }
 
-.server-interface__camera-screen--playing img {
-  animation: camera-playback-drift 12s linear both;
-}
-
-.server-interface__camera-screen--playing[data-stage="2"] img {
-  animation: camera-approach-drift 12s linear both;
+.server-interface__camera-screen video {
+  z-index: 0;
+  background: #000;
 }
 
 .server-interface__camera-screen[data-camera="01"][data-stage="1"] img {
@@ -1761,8 +1792,8 @@ main {
   opacity: 0;
 }
 
-.server-interface__camera-screen--scare-reveal img {
-  animation: camera-face-reveal 0.32s steps(3, end) both;
+.server-interface__camera-screen--scare-reveal video {
+  filter: contrast(1.45) brightness(0.76) saturate(1.12);
 }
 
 .server-interface__camera-screen--scare-reveal::after {
@@ -2180,9 +2211,9 @@ body.server-motion-reduced .server-interface__terminal-line,
 body.server-motion-reduced .server-interface__cursor,
 body.server-motion-reduced .server-interface__camera-screen::after,
 body.server-motion-reduced .server-interface__camera-screen::before,
-body.server-motion-reduced .server-interface__camera-screen--playing img,
+body.server-motion-reduced .server-interface__camera-screen--playing video,
 body.server-motion-reduced .server-interface__camera-screen--playing.server-interface__camera-screen--repeat,
-body.server-motion-reduced .server-interface__camera-screen--scare-reveal img,
+body.server-motion-reduced .server-interface__camera-screen--scare-reveal video,
 body.server-motion-reduced .server-interface__camera-rec > span:first-child {
   animation: none !important;
   transition: none !important;
@@ -2204,7 +2235,7 @@ body.server-motion-reduced .server-interface__camera-screen--blackout {
   background: #000;
 }
 
-body.server-motion-reduced .server-interface__camera-screen--scare-reveal img {
+body.server-motion-reduced .server-interface__camera-screen--scare-reveal video {
   opacity: 0.84;
   transform: none;
 }
@@ -2238,22 +2269,6 @@ body.server-motion-reduced .server-interface__camera-screen--scare-reveal img {
   font-family: var(--font-mono);
   font-size: clamp(0.68rem, 2vw, 0.8rem);
   line-height: 1.8;
-}
-
-@keyframes camera-playback-drift {
-  from { transform: scale(1.015) translate(0, 0); }
-  to { transform: scale(1.1) translate(-1%, 0.5%); }
-}
-
-@keyframes camera-approach-drift {
-  from { transform: scale(1.02) translate3d(0, 0, 0); }
-  to { transform: scale(1.24) translate3d(-1.2%, -0.5%, 0); }
-}
-
-@keyframes camera-face-reveal {
-  0% { opacity: 0; transform: scale(1.2) translateY(1.5%); filter: grayscale(0.1) contrast(1.8) brightness(0.48); }
-  55% { opacity: 0.96; transform: scale(1.1) translateY(-0.6%); }
-  100% { opacity: 0.88; transform: scale(1.12) translateY(0); }
 }
 
 @keyframes camera-scan {
@@ -2387,7 +2402,7 @@ body.connection-impact .footer {
   .server-interface__cursor,
   .server-interface__camera-screen::after,
   .server-interface__camera-screen::before,
-  .server-interface__camera-screen--playing img,
+  .server-interface__camera-screen--playing video,
   .server-interface__camera-screen--playing.server-interface__camera-screen--repeat,
   .server-interface__camera-rec > span:first-child,
   body.connection-impact::after,
@@ -2620,6 +2635,40 @@ body.connection-impact .footer {
   overflow: hidden;
   background: #000;
   will-change: transform;
+}
+
+.intro-scare__silhouette {
+  position: absolute;
+  inset: -8%;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, transparent 30%, rgba(0, 0, 0, 0.84) 100%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.5), transparent 48%, rgba(0, 0, 0, 0.55)),
+    url("/media/dead-node-cctv-figure-960.webp") center 46% / cover no-repeat;
+  filter: grayscale(1) contrast(1.55) brightness(0.32);
+  transform: scale(1.06);
+  will-change: opacity, transform, filter;
+}
+
+.intro-scare--emerge .intro-scare__silhouette {
+  animation: intro-silhouette-emerge 0.72s ease-out forwards;
+}
+
+.intro-scare--merge .intro-scare__silhouette {
+  opacity: 0.18;
+  animation: intro-silhouette-recede 0.62s ease-in forwards;
+}
+
+.intro-scare--silence .intro-scare__silhouette,
+.intro-scare--silence .intro-scare__faces,
+.intro-scare--silence .intro-scare__faces-echo,
+.intro-scare--silence .intro-scare__static,
+.intro-scare--silence .intro-scare__tear,
+.intro-scare--silence .intro-scare__flash,
+.intro-scare--silence .intro-scare__hud {
+  opacity: 0 !important;
+  animation: none !important;
 }
 
 .intro-scare--strike .intro-scare__stage {
@@ -2857,6 +2906,16 @@ body.connection-impact .footer {
     opacity: 0.16;
     transform: scale(0.94) scaleX(-1) rotate(-2deg) translate(-1%, 0);
   }
+}
+
+@keyframes intro-silhouette-emerge {
+  0% { opacity: 0; transform: scale(1.06); filter: grayscale(1) contrast(1.2) brightness(0.18); }
+  100% { opacity: 0.34; transform: scale(1); filter: grayscale(1) contrast(1.6) brightness(0.38); }
+}
+
+@keyframes intro-silhouette-recede {
+  0% { opacity: 0.34; transform: scale(1); filter: grayscale(1) contrast(1.6) brightness(0.38); }
+  100% { opacity: 0.08; transform: scale(1.07); filter: grayscale(1) contrast(1.8) brightness(0.22); }
 }
 
 @keyframes intro-faces-merge {

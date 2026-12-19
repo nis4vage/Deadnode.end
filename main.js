@@ -31,6 +31,11 @@ const cameraTwoScene = cameraImage("dead-node-cursed-server-room", [480, 960]);
 const cameraThreeScene = cameraImage("dead-node-merged-faces", [480, 960, 1440]);
 const cameraOneCloseup = cameraImage("dead-node-jumpscare-face", [480, 960]);
 const cameraThreeInitialScene = cameraImage("dead-node-server-room", [480, 960]);
+const CAMERA_VIDEO_ASSETS = {
+  "01": "/media/dead-node-camera-01-corridor.mp4",
+  "02": "/media/dead-node-camera-02-server-room.mp4",
+  "03": "/media/dead-node-camera-03-face-interference.mp4",
+};
 
 /* ============================================================
    DEAD NODE — homepage simulation
@@ -680,6 +685,7 @@ const serverTraceMap = $("#server-trace-map");
 const serverTraceDestination = $("#server-trace-destination");
 const serverCameraTitle = $("#server-camera-title");
 const serverCameraImage = $("#server-camera-image");
+const serverCameraVideo = $("#server-camera-video");
 const serverCameraSourceNotice = $("#server-camera-source-notice");
 const serverCameraTimestamp = $("#server-camera-timestamp");
 const serverCameraSignal = $("#server-camera-signal");
@@ -711,14 +717,19 @@ let serverStoryState = loadedStory.state;
 let storyPersistenceAvailable = loadedStory.available;
 let storySaveCorrupted = loadedStory.corrupted;
 let activeCameraFeed = null;
-let cameraPlaybackTimer = null;
-let cameraElapsed = 0;
-const CAMERA_PLAYBACK_DURATION = 12_000;
-const CAMERA_SCARE_REVEAL_AT = 2_250;
+let cameraClipReady = false;
+let cameraPlaybackGeneration = 0;
+let cameraFrameCallbackId = null;
+let cameraLoadCancel = null;
+const CAMERA_SCARE_REVEAL_TIME = 6.9;
+const CAMERA_START_OFFSETS = [0, 2, 4.8, 1.1, 3.2, 5.2];
 const CAMERA_STAGE_LABELS = [
   "CAMERA STAGE 1 // SUBTLE ANOMALY",
   "CAMERA STAGE 2 // FIGURE DETECTED",
   "CAMERA STAGE 3 // CLOSE PROXIMITY",
+  "CAMERA STAGE 4 // RETURNING SIGNAL",
+  "CAMERA STAGE 5 // POSITION CHANGED",
+  "CAMERA STAGE 6 // NEW FRAMES",
 ];
 const CAMERA_SCENES = {
   "01": {
@@ -733,6 +744,9 @@ const CAMERA_SCENES = {
       "MOTION DELTA: 0.004 // A shadow crosses against the emergency light.",
       "SUBJECT AT SECTOR 3 // No intervening frames show it crossing the corridor.",
       "LENS PROXIMITY: 0.2 M // The face is not part of the corridor recording.",
+      "REVISIT 04 // The figure now stands on the camera's side of the corridor.",
+      "REVISIT 05 // A second shadow moves while the corridor remains empty.",
+      "REVISIT 06 // The timestamp advances, but the figure walks backward.",
     ],
   },
   "02": {
@@ -745,6 +759,9 @@ const CAMERA_SCENES = {
       "CRT SYNC LOST // One powered-down screen is receiving a signal.",
       "RACK ROW C // A figure moved between two frames without crossing the aisle.",
       "MONITOR ARRAY OVERRIDE // The face has replaced every live feed.",
+      "REVISIT 04 // A face appears on a monitor that is not connected.",
+      "REVISIT 05 // A figure moves behind the racks while its reflection stays still.",
+      "REVISIT 06 // The CRTs show this room from an angle with no camera.",
     ],
   },
   "03": {
@@ -759,6 +776,9 @@ const CAMERA_SCENES = {
       "SOURCE MISMATCH // A reflection appears before the room is visible.",
       "FRAME DEPTH ERROR // The overlapping faces are moving out of sync.",
       "VIEWER REFLECTION DETECTED // The figure is closer than the lens can focus.",
+      "REVISIT 04 // The overlapping faces move in different directions.",
+      "REVISIT 05 // The figure appears closer in every frame that is missing.",
+      "REVISIT 06 // The reflection turns toward the camera before you do.",
     ],
   },
 };
@@ -780,8 +800,16 @@ const ENDING_PRESENTATIONS = {
 
 function setLocalizedText(element, sourceText) {
   if (!element) return;
+  delete element.dataset.i18n;
   element.dataset.sourceText = sourceText;
   element.textContent = translateStoryText(sourceText, currentLanguage);
+}
+
+function setLocalizedKey(element, key) {
+  if (!element) return;
+  delete element.dataset.sourceText;
+  element.dataset.i18n = key;
+  element.textContent = t(key, currentLanguage);
 }
 
 function updateLocalizedDynamicText() {
@@ -898,7 +926,7 @@ function startFinalScare() {
     onReveal: () => {
       endingScare.dataset.phase = "reveal";
       endingScare.classList.add("ending-scare--reveal");
-      horrorAudio.playJumpscare({ impactDelay: 0.78 });
+      horrorAudio.playFinalJumpscare({ impactDelay: 0.78 });
     },
     onEnding: () => {
       serverEnding.hidden = false;
@@ -943,80 +971,192 @@ function refreshCameraLanguage() {
         : scene.alt,
     currentLanguage,
   );
+  serverCameraVideo.setAttribute("aria-label", serverCameraImage.alt);
   setLocalizedText(serverCameraSignal, `SIGNAL ${scene.signal}`);
-  setLocalizedText(serverCameraCaption, feed.stage >= 3 && serverStoryState.cameraScaresPlayed.includes(feed.id)
-    ? "POST-EVENT FEED // THIS CAMERA'S SCARE HAS ALREADY PLAYED."
-    : CAMERA_STAGE_LABELS[feed.stage - 1] ?? CAMERA_STAGE_LABELS[0]);
-  if (!feed.alertShown) {
-    const stageMessage = scene.stages[feed.stage - 1] ?? scene.stages[2];
-    setLocalizedText(serverCameraAlert, feed.stage === 3 && serverStoryState.cameraScaresPlayed.includes(feed.id)
-      ? "SIGNAL COLLAPSE // ONLY THE LAST FRAME REMAINS."
-      : stageMessage);
-  } else {
-    setLocalizedText(serverCameraAlert, scene.clue);
-  }
+  setLocalizedText(serverCameraCaption, CAMERA_STAGE_LABELS[feed.stage - 1] ?? CAMERA_STAGE_LABELS[0]);
+  setLocalizedText(serverCameraAlert, feed.anomaly ?? scene.stages[feed.stage - 1] ?? scene.stages[2]);
   if (serverCameraSourceNotice) {
-    serverCameraSourceNotice.textContent = t("server.frameSourceNotice", currentLanguage);
+    serverCameraSourceNotice.textContent = t(cameraClipReady ? "server.videoSource" : "server.videoUnavailable", currentLanguage);
   }
-  setLocalizedText(serverCameraFrame, `FRAME ${String(Math.round((cameraElapsed / CAMERA_PLAYBACK_DURATION) * 300)).padStart(4, "0")}`);
-  cameraPlayBtn.title = translateStoryText(cameraPlayBtn.disabled ? "Recording is playing" : "Play or replay this recording", currentLanguage);
-  cameraPauseBtn.title = translateStoryText(cameraPauseBtn.disabled ? "Recording is paused" : "Pause the recording", currentLanguage);
+  if (cameraClipReady) updateCameraPlaybackControls();
 }
 
-function stopCameraPlayback() {
-  if (cameraPlaybackTimer) window.clearInterval(cameraPlaybackTimer);
-  cameraPlaybackTimer = null;
-}
-
-function updateCameraPlaybackControls(playing) {
-  cameraPlayBtn.disabled = playing;
-  cameraPlayBtn.title = translateStoryText(playing ? "Recording is playing" : "Play or replay this recording", currentLanguage);
-  cameraPauseBtn.disabled = !playing;
-  cameraPauseBtn.title = translateStoryText(playing ? "Pause the recording" : "Recording is paused", currentLanguage);
+function updateCameraPlaybackControls() {
+  if (!serverCameraVideo || !cameraPlayBtn || !cameraPauseBtn) return;
+  const playing = cameraClipReady && !serverCameraVideo.paused && !serverCameraVideo.ended;
+  const playLabel = serverCameraVideo.ended
+    ? "server.replay"
+    : activeCameraFeed?.hasPlayed
+      ? "server.resume"
+      : "server.play";
+  cameraPlayBtn.hidden = !cameraClipReady;
+  cameraPauseBtn.hidden = !cameraClipReady;
+  cameraPlayBtn.disabled = !cameraClipReady || playing;
+  cameraPauseBtn.disabled = !cameraClipReady || !playing;
+  setLocalizedKey(cameraPlayBtn, playLabel);
+  setLocalizedKey(cameraPauseBtn, "server.pause");
+  cameraPlayBtn.setAttribute("aria-label", t(playLabel, currentLanguage));
+  cameraPauseBtn.setAttribute("aria-label", t("server.pause", currentLanguage));
+  cameraPlayBtn.title = t(playLabel, currentLanguage);
+  cameraPauseBtn.title = t("server.pause", currentLanguage);
   serverCameraScreen.classList.toggle("server-interface__camera-screen--playing", playing);
+  serverCameraTimeline.hidden = !cameraClipReady;
+}
+
+function updateCameraProgress(mediaTime = serverCameraVideo.currentTime) {
+  if (!cameraClipReady || !Number.isFinite(serverCameraVideo.duration) || serverCameraVideo.duration <= 0) return;
+  const duration = serverCameraVideo.duration;
+  const progress = clamp(mediaTime / duration, 0, 1);
+  serverCameraTimeline.value = Math.round(progress * 100);
+  setLocalizedText(serverCameraFrame, `FRAME ${String(Math.round(progress * 300)).padStart(4, "0")}`);
+  const feed = activeCameraFeed;
+  const revealAt = Math.min(CAMERA_SCARE_REVEAL_TIME, Math.max(0, duration - 0.35));
+  if (feed?.scare && !feed.scareTriggered && mediaTime >= revealAt) {
+    feed.scareTriggered = true;
+    serverCameraScreen.classList.add("server-interface__camera-screen--scare-reveal");
+    serverStoryState = recordCameraScarePlayed(serverStoryState, feed.id);
+    storyPersistenceAvailable = saveStoryState(serverStoryState);
+    setLocalizedText(serverCameraAlert, CAMERA_SCENES[feed.id].stages[2]);
+    horrorAudio.playCameraStageCue(feed.id, 3);
+    appendServerTerminalLine(CAMERA_SCENES[feed.id].clue, "red");
+    if (!storyPersistenceAvailable) {
+      appendServerTerminalLine("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", "red");
+    }
+    renderStoryProgress();
+  }
+}
+
+function scheduleCameraFrameCheck(generation) {
+  if (typeof serverCameraVideo.requestVideoFrameCallback !== "function") return;
+  cameraFrameCallbackId = serverCameraVideo.requestVideoFrameCallback((_now, metadata) => {
+    cameraFrameCallbackId = null;
+    if (generation !== cameraPlaybackGeneration || serverCameraVideo.paused) return;
+    updateCameraProgress(metadata.mediaTime);
+    scheduleCameraFrameCheck(generation);
+  });
+}
+
+function resetCameraVideo() {
+  cameraLoadCancel?.();
+  cameraLoadCancel = null;
+  cameraPlaybackGeneration += 1;
+  if (cameraFrameCallbackId !== null && typeof serverCameraVideo.cancelVideoFrameCallback === "function") {
+    serverCameraVideo.cancelVideoFrameCallback(cameraFrameCallbackId);
+  }
+  cameraFrameCallbackId = null;
+  serverCameraVideo.pause();
+  serverCameraVideo.removeAttribute("src");
+  serverCameraVideo.load();
+  serverCameraVideo.hidden = true;
+  serverCameraImage.hidden = false;
+  cameraClipReady = false;
+  cameraPlayBtn.hidden = true;
+  cameraPauseBtn.hidden = true;
+  serverCameraTimeline.hidden = true;
+}
+
+async function loadCameraVideo(feed) {
+  resetCameraVideo();
+  const generation = cameraPlaybackGeneration;
+  const source = CAMERA_VIDEO_ASSETS[feed.id];
+  serverCameraSourceNotice.textContent = t("server.videoLoading", currentLanguage);
+  try {
+    const response = await fetch(source, { method: "HEAD", cache: "force-cache" });
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!response.ok || !contentType.toLowerCase().startsWith("video/")) {
+      if (generation === cameraPlaybackGeneration) {
+        serverCameraSourceNotice.textContent = t("server.videoUnavailable", currentLanguage);
+        updateCameraPlaybackControls();
+      }
+      return false;
+    }
+  } catch {
+    if (generation === cameraPlaybackGeneration) {
+      serverCameraSourceNotice.textContent = t("server.videoUnavailable", currentLanguage);
+      updateCameraPlaybackControls();
+    }
+    return false;
+  }
+
+  if (generation !== cameraPlaybackGeneration || activeCameraFeed?.id !== feed.id) return false;
+  const loaded = new Promise((resolve) => {
+    let timeout = 0;
+    const finish = (success) => {
+      if (timeout) window.clearTimeout(timeout);
+      if (cameraLoadCancel === cancel) cameraLoadCancel = null;
+      serverCameraVideo.removeEventListener("loadedmetadata", onLoaded);
+      serverCameraVideo.removeEventListener("error", onError);
+      resolve(success);
+    };
+    const onLoaded = () => finish(true);
+    const onError = () => finish(false);
+    const cancel = () => finish(false);
+    cameraLoadCancel = cancel;
+    serverCameraVideo.addEventListener("loadedmetadata", onLoaded, { once: true });
+    serverCameraVideo.addEventListener("error", onError, { once: true });
+    timeout = window.setTimeout(cancel, 12000);
+  });
+  serverCameraVideo.src = source;
+  serverCameraVideo.load();
+  const mediaLoaded = await loaded;
+  if (generation !== cameraPlaybackGeneration || activeCameraFeed?.id !== feed.id) return false;
+  if (!mediaLoaded || !Number.isFinite(serverCameraVideo.duration) || serverCameraVideo.duration <= 0) {
+    serverCameraSourceNotice.textContent = t("server.videoError", currentLanguage);
+    resetCameraVideo();
+    return false;
+  }
+
+  cameraClipReady = true;
+  serverCameraVideo.muted = true;
+  serverCameraVideo.currentTime = Math.min(
+    CAMERA_START_OFFSETS[feed.stage - 1] ?? 0,
+    Math.max(0, serverCameraVideo.duration - 0.2),
+  );
+  activeCameraFeed.startOffset = serverCameraVideo.currentTime;
+  serverCameraVideo.hidden = false;
+  serverCameraImage.hidden = true;
+  serverCameraSourceNotice.textContent = t("server.videoSource", currentLanguage);
+  serverCameraTimeline.value = 0;
+  updateCameraPlaybackControls();
+  return true;
 }
 
 function playCameraPlayback() {
-  if (!activeCameraFeed) return;
-  if (cameraElapsed >= CAMERA_PLAYBACK_DURATION) cameraElapsed = 0;
-  stopCameraPlayback();
-  updateCameraPlaybackControls(true);
-  cameraPlaybackTimer = window.setInterval(() => {
-    cameraElapsed = Math.min(CAMERA_PLAYBACK_DURATION, cameraElapsed + 250);
-    const progress = Math.round((cameraElapsed / CAMERA_PLAYBACK_DURATION) * 100);
-    serverCameraTimeline.value = progress;
-    setLocalizedText(serverCameraFrame, `FRAME ${String(Math.round(progress * 3)).padStart(4, "0")}`);
-    if (cameraElapsed >= CAMERA_SCARE_REVEAL_AT && activeCameraFeed.scare && !activeCameraFeed.scareTriggered) {
-      activeCameraFeed.scareTriggered = true;
-      serverCameraScreen.classList.remove("server-interface__camera-screen--blackout");
-      serverCameraScreen.classList.add("server-interface__camera-screen--scare-reveal");
-      serverStoryState = recordCameraScarePlayed(serverStoryState, activeCameraFeed.id);
-      storyPersistenceAvailable = saveStoryState(serverStoryState);
-      setLocalizedText(serverCameraAlert, CAMERA_SCENES[activeCameraFeed.id].stages[2]);
-      horrorAudio.playCameraStageCue(activeCameraFeed.id, 3);
-      if (!storyPersistenceAvailable) {
-        appendServerTerminalLine("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", "red");
-      }
-    }
-    if (cameraElapsed >= 4_000 && !activeCameraFeed.alertShown) {
-      activeCameraFeed.alertShown = true;
-      setLocalizedText(serverCameraAlert, CAMERA_SCENES[activeCameraFeed.id].clue);
-      appendServerTerminalLine(CAMERA_SCENES[activeCameraFeed.id].clue, "red");
-      horrorAudio.playCctvStatic();
-    }
-    if (cameraElapsed >= CAMERA_PLAYBACK_DURATION) {
-      stopCameraPlayback();
-      setLocalizedText(serverCameraCaption, "STILL FRAME COMPLETE // REPLAY OR SELECT ANOTHER CAMERA.");
-      updateCameraPlaybackControls(false);
-    }
-  }, 250);
+  if (!activeCameraFeed || !cameraClipReady) return;
+  const feed = activeCameraFeed;
+  if (serverCameraVideo.ended || !feed.hasPlayed) {
+    serverCameraVideo.currentTime = feed.startOffset ?? 0;
+  }
+  feed.hasPlayed = true;
+  const generation = cameraPlaybackGeneration;
+  serverCameraVideo.play().then(() => {
+    if (generation !== cameraPlaybackGeneration) return;
+    updateCameraPlaybackControls();
+    scheduleCameraFrameCheck(generation);
+  }).catch(() => {
+    setLocalizedText(serverCameraCaption, "CAMERA PLAYBACK COULD NOT START // TAP PLAY TO TRY AGAIN.");
+    updateCameraPlaybackControls();
+  });
 }
+
+serverCameraVideo.addEventListener("timeupdate", () => updateCameraProgress());
+serverCameraVideo.addEventListener("ended", () => {
+  updateCameraProgress();
+  setLocalizedText(serverCameraCaption, "CAMERA PLAYBACK COMPLETE // PRESS REPLAY TO WATCH AGAIN.");
+  updateCameraPlaybackControls();
+});
+serverCameraVideo.addEventListener("pause", updateCameraPlaybackControls);
+serverCameraVideo.addEventListener("play", updateCameraPlaybackControls);
+serverCameraVideo.addEventListener("error", () => {
+  if (!cameraClipReady || !activeCameraFeed) return;
+  resetCameraVideo();
+  serverCameraSourceNotice.textContent = t("server.videoError", currentLanguage);
+});
 
 function renderCameraFeed(feed) {
   if (!feed) return;
-  stopCameraPlayback();
-  cameraElapsed = 0;
-  activeCameraFeed = { ...feed, alertShown: false };
+  resetCameraVideo();
+  activeCameraFeed = { ...feed, hasPlayed: false, scareTriggered: false };
   const scene = CAMERA_SCENES[feed.id];
   const imageAsset = feed.stage >= 3 && feed.id === "01"
     ? scene.closeupImage
@@ -1028,6 +1168,7 @@ function renderCameraFeed(feed) {
   serverCameraImage.sizes = imageAsset.sizes;
   serverCameraImage.srcset = imageAsset.srcSet;
   serverCameraImage.src = imageAsset.src;
+  serverCameraImage.hidden = false;
   serverCameraImage.alt = translateStoryText(
     feed.stage >= 3 && feed.id === "01"
       ? scene.closeupAlt
@@ -1036,47 +1177,46 @@ function renderCameraFeed(feed) {
         : scene.alt,
     currentLanguage,
   );
+  serverCameraVideo.setAttribute("aria-label", serverCameraImage.alt);
   serverCameraTimestamp.textContent = scene.timestamp;
   setLocalizedText(serverCameraSignal, `SIGNAL ${scene.signal}`);
-  setLocalizedText(serverCameraCaption, feed.stage >= 3 && serverStoryState.cameraScaresPlayed.includes(feed.id)
-    ? "POST-EVENT FEED // THIS CAMERA'S SCARE HAS ALREADY PLAYED."
-    : CAMERA_STAGE_LABELS[feed.stage - 1] ?? CAMERA_STAGE_LABELS[0]);
-  setLocalizedText(serverCameraAlert, feed.stage === 3 && serverStoryState.cameraScaresPlayed.includes(feed.id)
-    ? "SIGNAL COLLAPSE // ONLY THE LAST FRAME REMAINS."
-    : scene.stages[feed.stage - 1] ?? scene.stages[2]);
-  if (serverCameraSourceNotice) {
-    serverCameraSourceNotice.textContent = t("server.frameSourceNotice", currentLanguage);
-  }
+  setLocalizedText(serverCameraCaption, CAMERA_STAGE_LABELS[feed.stage - 1] ?? CAMERA_STAGE_LABELS[0]);
+  setLocalizedText(serverCameraAlert, feed.anomaly ?? scene.stages[feed.stage - 1] ?? scene.stages[2]);
+  serverCameraSourceNotice.textContent = t("server.videoUnavailable", currentLanguage);
   serverCameraTimeline.value = 0;
   setLocalizedText(serverCameraFrame, "FRAME 0000");
   serverCameraScreen.dataset.camera = feed.id;
   serverCameraScreen.dataset.stage = String(feed.stage);
   serverCameraScreen.classList.toggle("server-interface__camera-screen--repeat", feed.visitCount > 1);
   serverCameraScreen.classList.remove(
+    "server-interface__camera-screen--playing",
     "server-interface__camera-screen--blackout",
     "server-interface__camera-screen--scare-reveal",
   );
-  if (feed.scare) {
-    activeCameraFeed.scareTriggered = false;
-    serverCameraScreen.classList.add("server-interface__camera-screen--blackout");
-  } else {
-    activeCameraFeed.scareTriggered = true;
-  }
-  playCameraPlayback();
-  if (feed.stage < 3) horrorAudio.playCameraStageCue(feed.id, feed.stage);
-  else if (!feed.scare) horrorAudio.playCctvStatic();
-  serverCamera.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  if (feed.stage === 1) horrorAudio.playCameraStageCue(feed.id, 1);
+  else if (feed.scare) horrorAudio.playCameraStageCue(feed.id, 2);
+  else horrorAudio.playCctvStatic();
+  loadCameraVideo(activeCameraFeed);
+  serverCamera.scrollIntoView({ block: "nearest", behavior: motionReduced ? "auto" : "smooth" });
 }
 
 function closeCameraFeed() {
-  stopCameraPlayback();
+  resetCameraVideo();
   activeCameraFeed = null;
   serverCamera.hidden = true;
   serverCameraScreen.classList.remove(
     "server-interface__camera-screen--blackout",
     "server-interface__camera-screen--scare-reveal",
+    "server-interface__camera-screen--playing",
   );
-  updateCameraPlaybackControls(false);
+}
+
+function pauseCameraPlayback() {
+  if (!cameraClipReady) return;
+  serverCameraVideo.pause();
+  updateCameraProgress();
+  setLocalizedText(serverCameraCaption, "PLAYBACK PAUSED");
+  updateCameraPlaybackControls();
 }
 
 function clearSequence() {
@@ -1335,7 +1475,15 @@ function resetServerTerminal() {
 function runServerCommand(rawCommand) {
   if (endingScareActive) return;
   const command = String(rawCommand ?? "").trim();
-  if (!command) return;
+  if (!command) {
+    const emptyResult = processServerCommand(serverStoryState, "");
+    emptyResult.lines.forEach(({ text, type }) => appendServerTerminalLine(text, type));
+    horrorAudio.playInteractionCue("error");
+    serverTerminal.classList.remove("server-interface__terminal--glitch");
+    void serverTerminal.offsetWidth;
+    serverTerminal.classList.add("server-interface__terminal--glitch");
+    return;
+  }
   const canonicalCommand = normalizeServerCommand(command);
   appendServerTerminalLine(`NODE_57@UNKNOWN_SERVER:~$ ${command}`, "white");
   const result = processServerCommand(serverStoryState, command);
@@ -1343,18 +1491,24 @@ function runServerCommand(rawCommand) {
   storyPersistenceAvailable = saveStoryState(serverStoryState);
   storySaveCorrupted = false;
   result.lines.forEach(({ text, type }) => appendServerTerminalLine(text, type));
+  const hasError = result.lines.some(({ type }) => type === "red");
+  if (hasError) horrorAudio.playInteractionCue("error");
+  else if (canonicalCommand.startsWith("READ ")) horrorAudio.playInteractionCue("file");
+  else if (canonicalCommand.startsWith("CHOOSE ")) horrorAudio.playInteractionCue("choice");
+  else if (canonicalCommand === "TRACE" && result.lines.some(({ text }) => text.startsWith("SIMULATED TRACE"))) {
+    horrorAudio.playTraceHeartbeat();
+  } else if (canonicalCommand === "START INVESTIGATION") horrorAudio.playInteractionCue("notification");
+  else if (!result.camera && !result.exit) horrorAudio.playInteractionCue("command");
   if (!storyPersistenceAvailable) {
     appendServerTerminalLine("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", "red");
+    horrorAudio.playInteractionCue("error");
   }
   renderServerChoices(result.actions);
   renderCameraFeed(result.camera);
   horrorAudio.setScene(`chapter-${getCurrentChapter(serverStoryState).number}`);
-  if (canonicalCommand === "TRACE" && result.lines.some(({ text }) => text.startsWith("SIMULATED TRACE"))) {
-    horrorAudio.playTraceHeartbeat();
-  }
   renderStoryProgress();
 
-  if (result.camera === null && command.toUpperCase() === "CAMERA") {
+  if (result.camera === null && /^CAMERA(?:\s+(?:01|02|03))?$/.test(canonicalCommand)) {
     closeCameraFeed();
   }
 
@@ -1381,11 +1535,7 @@ startInvestigationBtn.addEventListener("click", () => {
 });
 
 cameraPlayBtn.addEventListener("click", playCameraPlayback);
-cameraPauseBtn.addEventListener("click", () => {
-  stopCameraPlayback();
-  setLocalizedText(serverCameraCaption, "PLAYBACK PAUSED");
-  updateCameraPlaybackControls(false);
-});
+cameraPauseBtn.addEventListener("click", pauseCameraPlayback);
 cameraCloseBtn.addEventListener("click", closeCameraFeed);
 endingNewGameBtn.addEventListener("click", () => serverNewGameBtn.click());
 
@@ -1430,7 +1580,11 @@ if (window.location.hash === "#unknown-server") {
 /* ---------------- Sound control (Web Audio, opt-in, persistent) ---------------- */
 const soundToggle = $("#sound-toggle");
 const soundToggleText = soundToggle?.querySelector(".sound-toggle__text");
+const soundVolume = $("#sound-volume");
+const serverSoundVolume = $("#server-sound-volume");
 const SOUND_STORAGE_KEY = "dead_node_sound";
+const VOLUME_STORAGE_KEY = "dead_node_volume";
+let audioVolume = 0.78;
 let soundEnabled = false;
 const MOTION_STORAGE_KEY = "dead_node_motion";
 const motionPreferenceQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -1454,7 +1608,18 @@ try {
   soundEnabled = false;
 }
 
+try {
+  const storedVolume = localStorage.getItem(VOLUME_STORAGE_KEY);
+  if (storedVolume !== null) {
+    const savedVolume = Number(storedVolume);
+    if (Number.isFinite(savedVolume)) audioVolume = Math.max(0, Math.min(1, savedVolume));
+  }
+} catch {
+  audioVolume = 0.78;
+}
+
 const horrorAudio = createHorrorAudioSystem({ isEnabled: () => soundEnabled });
+horrorAudio.setVolume(audioVolume);
 let audioGestureUnlocked = false;
 
 function saveSoundPreference() {
@@ -1476,6 +1641,26 @@ function updateSoundUi() {
     serverSoundToggle.setAttribute("aria-pressed", String(soundEnabled));
     serverSoundToggle.textContent = t(soundEnabled ? "server.soundOn" : "server.soundOff", currentLanguage);
     serverSoundToggle.setAttribute("aria-label", t(soundEnabled ? "server.soundOn" : "server.soundOff", currentLanguage));
+  }
+  [soundVolume, serverSoundVolume].forEach((control) => {
+    if (!control) return;
+    control.value = String(audioVolume);
+    control.setAttribute("aria-valuetext", `${Math.round(audioVolume * 100)}%`);
+  });
+}
+
+function updateAudioVolume(value, persist = false) {
+  const volume = Number(value);
+  if (!Number.isFinite(volume)) return;
+  audioVolume = Math.max(0, Math.min(1, volume));
+  horrorAudio.setVolume(audioVolume);
+  updateSoundUi();
+  if (persist) {
+    try {
+      localStorage.setItem(VOLUME_STORAGE_KEY, String(audioVolume));
+    } catch {
+      /* Volume remains adjustable for this page if storage is blocked. */
+    }
   }
 }
 
@@ -1560,6 +1745,10 @@ soundToggle?.addEventListener("click", () => {
   setSoundEnabled(!soundEnabled);
 });
 serverSoundToggle?.addEventListener("click", () => setSoundEnabled(!soundEnabled));
+[soundVolume, serverSoundVolume].forEach((control) => {
+  control?.addEventListener("input", (event) => updateAudioVolume(event.currentTarget.value));
+  control?.addEventListener("change", (event) => updateAudioVolume(event.currentTarget.value, true));
+});
 serverMotionToggle?.addEventListener("click", () => {
   if (systemMotionReduced) return;
   motionReduced = !motionReduced;
@@ -1605,6 +1794,7 @@ function runOpeningIntro() {
   const INTRO_CLASSES = [
     "intro-scare--emerge",
     "intro-scare--merge",
+      "intro-scare--silence",
     "intro-scare--strike",
     "intro-scare--exit",
   ];
@@ -1632,6 +1822,7 @@ function runOpeningIntro() {
     introScare.setAttribute("aria-hidden", "true");
     document.body.style.overflow = "";
     document.removeEventListener("keydown", onIntroKey);
+    horrorAudio.resumeAfterOpeningScare();
   }
 
   function onIntroKey(e) {
@@ -1674,11 +1865,17 @@ function runOpeningIntro() {
       setIntroStage("intro-scare--merge");
     }, 960));
 
+    /* Brief silence before the reveal clears the continuous soundtrack. */
+    timers.push(setTimeout(() => {
+      setIntroStage("intro-scare--silence");
+      horrorAudio.silenceForOpeningScare();
+    }, 1230));
+
     /* Step 4: Sudden VHS/red glitch distortion, shake, and synchronized horror sting */
     timers.push(setTimeout(() => {
       if (introFeedLabel) setLocalizedText(introFeedLabel, "SIGNAL BREACH // CAM-57");
       setIntroStage("intro-scare--strike");
-      horrorAudio.playJumpscare();
+      horrorAudio.playOpeningJumpscare();
     }, 1560));
 
     /* Step 5: Rapid cut to the untouched DEAD NODE homepage */

@@ -55,7 +55,7 @@ function unlockEndingPath({
 test("HELP and START explain and begin a fictional investigation", () => {
   const help = run(createStoryState(), "HELP");
   const helpText = help.lines.map(({ text }) => text).join(" ");
-  for (const command of ["HELP", "FILES", "STATUS", "CAMERA", "TRACE", "READ", "CHOOSE", "EXIT"]) {
+  for (const command of ["HELP", "FILES", "STATUS", "CAMERA", "TRACE", "READ", "CHOOSE", "ABORT CONNECTION", "EXIT"]) {
     assert.match(helpText, new RegExp(command));
   }
   assert.match(helpText, /fictional simulations/i);
@@ -111,13 +111,29 @@ test("CAMERA menu and three recordings count unique views and repeat visits", ()
   let state = startGame();
   const menu = run(state, "CAMERA");
   assert.equal(menu.actions.length, 3);
-  for (const id of ["01", "02", "03"]) {
+  assert.equal(menu.actions.find(({ command }) => command === "CAMERA 03").disabled, true);
+  assert.match(run(state, "CAMERA 03").lines[0].text, /READ MIRROR_MAP FIRST/);
+  for (const id of ["01", "02"]) {
     const result = run(state, `CAMERA ${id}`);
     assert.equal(result.camera.id, id);
     assert.equal(result.camera.firstView, true);
     assert.match(result.lines[1].text, /no real camera/i);
     state = result.state;
   }
+  state = advance(
+    state,
+    "READ BOOT.LOG",
+    "READ NISA.MEMO",
+    "CHOOSE TRUST NISA",
+    "READ CAM_INDEX",
+    "READ INCIDENT_57",
+    "TRACE",
+    "CHOOSE FOLLOW SIGNAL",
+    "READ MIRROR_MAP",
+  ).state;
+  const cameraThree = run(state, "CAMERA 03");
+  assert.equal(cameraThree.camera.firstView, true);
+  state = cameraThree.state;
   const revisit = run(state, "CAMERA 02");
   assert.equal(revisit.camera.firstView, false);
   assert.equal(revisit.camera.visitCount, 2);
@@ -128,14 +144,15 @@ test("CAMERA menu and three recordings count unique views and repeat visits", ()
   assert.match(run(state, "CAMERA 99").lines[0].text, /COMMAND NOT RECOGNIZED/);
 });
 
-test("each camera advances through three saved stages and its scare only plays once", () => {
-  let state = startGame();
+test("each camera progresses through six distinct visit stages and scares only once", () => {
+  let state = unlockEndingPath();
   for (const id of ["01", "02", "03"]) {
-    for (let visit = 1; visit <= 3; visit += 1) {
+    for (let visit = state.cameraVisitCounts[id] + 1; visit <= 6; visit += 1) {
       const result = run(state, `CAMERA ${id}`);
       state = result.state;
       assert.equal(result.camera.stage, visit, `CAMERA ${id}, visit ${visit}`);
       assert.equal(result.camera.scare, visit === 3, `CAMERA ${id}, visit ${visit}`);
+      assert.ok(result.camera.anomaly, `CAMERA ${id}, visit ${visit} should reveal a new anomaly`);
       if (visit === 3) {
         state = recordCameraScarePlayed(state, id);
         assert.ok(state.cameraScaresPlayed.includes(id));
@@ -143,7 +160,7 @@ test("each camera advances through three saved stages and its scare only plays o
     }
     const laterVisit = run(state, `CAMERA ${id}`);
     state = laterVisit.state;
-    assert.equal(laterVisit.camera.stage, 3, `CAMERA ${id} remains at its final stage`);
+    assert.equal(laterVisit.camera.stage, 4, `CAMERA ${id} cycles through later anomaly stages`);
     assert.equal(laterVisit.camera.scare, false, `CAMERA ${id} scare must not repeat`);
     assert.equal(laterVisit.camera.visitCount, 4);
   }
@@ -158,7 +175,7 @@ test("STATUS reports accurate saved counts, decisions, clues, and fixed integrit
   const text = first.lines.map(({ text: line }) => line).join(" ");
   assert.match(text, /RECORDS OPENED: 6\/6/);
   assert.match(text, /CCTV RECORDINGS VIEWED: 3\/3/);
-  assert.match(text, /CCTV STAGES: CAM_01 1\/3 \/\/ CAM_02 1\/3 \/\/ CAM_03 1\/3 \/\/ SCARES SEEN: 0\/3/);
+  assert.match(text, /CCTV VISIT STAGES: CAM_01 1\/6 \/\/ CAM_02 1\/6 \/\/ CAM_03 1\/6 \/\/ SCARES SEEN: 0\/3/);
   assert.match(text, /CLUES: 6\/6/);
   assert.match(text, /TRACE: FOLLOW/);
   assert.match(text, /NISA: TRUST/);
@@ -166,6 +183,17 @@ test("STATUS reports accurate saved counts, decisions, clues, and fixed integrit
   assert.match(text, /FINAL INVESTIGATION: COMPLETE/);
   assert.match(text, /61% \/\/ FIXED MIRROR CHECKSUM/);
   assert.equal(first.lines[2].text, second.lines[2].text);
+});
+
+test("empty input and ABORT CONNECTION return localized-capable responses without resetting progress", () => {
+  const started = startGame();
+  const empty = run(started, "");
+  assert.match(empty.lines[0].text, /EMPTY COMMAND/);
+  const aborted = run(empty.state, "ABORT CONNECTION");
+  assert.equal(aborted.exit, true);
+  assert.equal(aborted.aborted, true);
+  assert.equal(aborted.state.gameStarted, true);
+  assert.equal(run(started, "BAĞLANTIYI İPTAL ET").aborted, true);
 });
 
 test("TRACE must be run first and the route reflects the selected signal", () => {
@@ -188,9 +216,21 @@ test("choices require their source, can be changed, and do not duplicate repeate
   assert.match(repeated.lines[0].text, /ALREADY SAVED/);
   state = run(repeated.state, "CHOOSE REPORT NISA").state;
   assert.equal(state.choices.nisa, "report");
-  state = advance(state, "CAMERA 01", "CAMERA 02", "CAMERA 03", "CHOOSE PRESERVE FOOTAGE", "CHOOSE PURGE FOOTAGE").state;
+  state = advance(
+    state,
+    "CAMERA 01",
+    "CAMERA 02",
+    "READ CAM_INDEX",
+    "READ INCIDENT_57",
+    "TRACE",
+    "CHOOSE SEVER LINK",
+    "READ MIRROR_MAP",
+    "CAMERA 03",
+    "CHOOSE PRESERVE FOOTAGE",
+    "CHOOSE PURGE FOOTAGE",
+  ).state;
   assert.equal(state.choices.evidence, "purge");
-  assert.equal(state.choiceHistory.length, 4);
+  assert.equal(state.choiceHistory.length, 5);
 });
 
 test("Nisa choice changes the Mirror Map unlock route without creating a dead end", () => {

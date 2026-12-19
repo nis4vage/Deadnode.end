@@ -66,6 +66,14 @@ const CAMERA_FEEDS = {
       "FRAME 0012: the shadow stops beneath the camera and looks up.",
       "FRAME 0013: signal lost. A voice whispers, 'you came back.'",
     ],
+    anomalies: [
+      "The emergency light blinks once. A shadow crosses against its direction.",
+      "FRAME 0012: the figure stops beneath the lens and looks up.",
+      "FRAME 0013: the signal breaks as the face reaches the camera.",
+      "REVISIT 04: the figure now stands on the camera's side of the corridor.",
+      "REVISIT 05: a second shadow moves while the corridor remains empty.",
+      "REVISIT 06: the timestamp advances, but the figure walks backward.",
+    ],
   },
   "02": {
     title: "CAM_02 // SERVER RACKS // 03:17:41",
@@ -75,6 +83,14 @@ const CAMERA_FEEDS = {
       "FRAME 0009: every CRT shows the same face, one second out of sync.",
       "FRAME 0010: the shape is closer. No intervening frames exist.",
     ],
+    anomalies: [
+      "A powered-down CRT receives a signal from inside the rack.",
+      "FRAME 0009: every CRT shows the same face, one second out of sync.",
+      "FRAME 0010: the face replaces the rack lights. No intervening frames exist.",
+      "REVISIT 04: the face appears on a monitor that is not connected.",
+      "REVISIT 05: a figure moves behind the racks while its reflection stays still.",
+      "REVISIT 06: the CRTs display this room from an angle with no camera.",
+    ],
   },
   "03": {
     title: "CAM_03 // UNASSIGNED SOURCE // LIVE BUFFER",
@@ -83,6 +99,14 @@ const CAMERA_FEEDS = {
       "A woman sits inside a monitor. She holds up a handwritten word: TRUST.",
       "A second face appears over hers and mouths: DO NOT TRUST THE FIRST.",
       "The feed records the viewer-shaped reflection, then cuts to black.",
+    ],
+    anomalies: [
+      "NO CAMERA REGISTERED // a reflection appears before the room loads.",
+      "A woman inside the monitor holds up a handwritten word: TRUST.",
+      "A second face mouths: DO NOT TRUST THE FIRST.",
+      "REVISIT 04: the overlapping faces move in different directions.",
+      "REVISIT 05: the figure appears closer in every frame that is missing.",
+      "REVISIT 06: the reflection turns toward the camera before you do.",
     ],
   },
 };
@@ -280,9 +304,14 @@ export function saveStoryState(state, storage) {
 export function normalizeServerCommand(rawCommand) {
   const command = String(rawCommand ?? "").trim().replace(/\s+/g, " ");
   const upper = command.toUpperCase();
+  if (upper === "ABORT" || upper === "ABORT CONNECTION") return "ABORT CONNECTION";
   const aliases = [
     ["ARAŞTIRMAYI BAŞLAT", "START INVESTIGATION"],
     ["ARASTIRMAYI BASLAT", "START INVESTIGATION"],
+    ["BAĞLANTIYI İPTAL ET", "ABORT CONNECTION"],
+    ["BAGLANTIYI IPTAL ET", "ABORT CONNECTION"],
+    ["BAĞLANTIYI DURDUR", "ABORT CONNECTION"],
+    ["BAGLANTIYI DURDUR", "ABORT CONNECTION"],
     ["NİSA'YI KURTAR", "CHOOSE RESCUE NISA"],
     ["NISA'YI KURTAR", "CHOOSE RESCUE NISA"],
     ["DÜĞÜMÜ KAPAT", "CHOOSE SHUT DOWN NODE"],
@@ -467,7 +496,7 @@ export function processServerCommand(previousState, rawCommand) {
     return result;
   }
 
-  if (state.ending && !["HELP", "STATUS", "FILES", "EXIT"].includes(upper)) {
+  if (state.ending && !["HELP", "STATUS", "FILES", "EXIT", "ABORT CONNECTION"].includes(upper)) {
     result.lines.push(line("! SESSION TERMINATED // TYPE HELP, STATUS, FILES, OR EXIT. USE NEW GAME TO START OVER.", "red"));
     return result;
   }
@@ -477,7 +506,7 @@ export function processServerCommand(previousState, rawCommand) {
       result.lines.push(line("CHAPTER 1 // CONNECTION", "white"));
       result.lines.push(line("START INVESTIGATION begins the story. Then use the buttons or type commands below.", "dim"));
     }
-    result.lines.push(line("AVAILABLE: HELP · FILES · STATUS · CAMERA [01|02|03] · TRACE · READ <FILE> · CHOOSE <ACTION> · EXIT", "white"));
+    result.lines.push(line("AVAILABLE: HELP · FILES · STATUS · CAMERA [01|02|03] · TRACE · READ <FILE> · CHOOSE <ACTION> · ABORT CONNECTION · EXIT", "white"));
     result.lines.push(line("Choices are saved locally. Use NEW GAME only when you want to erase this story.", "dim"));
     result.lines.push(line("All files and camera feeds are fictional simulations contained in this page.", "dim"));
     if (state.ending) result.lines.push(line(`ENDING RECORDED: ${state.ending}. EXIT RETURNS TO THE ARCHIVE.`, "red"));
@@ -553,9 +582,13 @@ export function processServerCommand(previousState, rawCommand) {
     result.lines.push(line(`ARCHIVE MIRROR INTEGRITY: 61% // FIXED MIRROR CHECKSUM // RECORDS OPENED: ${state.discoveredFiles.length}/6`, "white"));
     result.lines.push(line(`CCTV RECORDINGS VIEWED: ${state.cameraDiscoveries.length}/3 (${state.cameraDiscoveries.map((id) => `CAM_${id}`).join(", ") || "NONE"}) // TOTAL VISITS: ${Object.values(state.cameraVisitCounts).reduce((sum, count) => sum + count, 0)}`, "dim"));
     const cameraStages = ["01", "02", "03"]
-      .map((id) => `CAM_${id} ${Math.min(state.cameraVisitCounts[id], 3)}/3`)
+      .map((id) => {
+        const visits = state.cameraVisitCounts[id];
+        const stage = visits <= 3 ? visits : 4 + ((visits - 4) % 3);
+        return `CAM_${id} ${stage}/6`;
+      })
       .join(" // ");
-    result.lines.push(line(`CCTV STAGES: ${cameraStages} // SCARES SEEN: ${state.cameraScaresPlayed.length}/3`, "dim"));
+    result.lines.push(line(`CCTV VISIT STAGES: ${cameraStages} // SCARES SEEN: ${state.cameraScaresPlayed.length}/3`, "dim"));
     result.lines.push(line(`NISA: ${state.choices.nisa?.toUpperCase() ?? "UNDECIDED"} // CAMERA 03 FOOTAGE: ${state.choices.evidence?.toUpperCase() ?? "UNDECIDED"}`, "dim"));
     result.lines.push(line(`CLUES: ${state.storyClues.length}/6 // TRACE: ${state.choices.signal?.toUpperCase() ?? "UNRESOLVED"} // ENDING: ${state.ending ?? "NONE"}`, "dim"));
     result.lines.push(line(`FINAL INVESTIGATION: ${readiness.ready ? "COMPLETE" : readiness.missing.join(" · ")}`, readiness.ready ? "ok" : "red"));
@@ -578,11 +611,16 @@ export function processServerCommand(previousState, rawCommand) {
       return result;
     }
     result.lines.push(line(`SIMULATED CCTV ARCHIVE // VIEWED ${state.cameraViews.length}/3 // NO DEVICE CAMERA ACCESS`, "white"));
-    result.lines.push(line("CAMERA 01: service corridor. CAMERA 02: server racks. CAMERA 03: unassigned source.", "dim"));
-    result.actions = ["01", "02", "03"].map((feed) => ({
-      label: `OPEN CAMERA ${feed}${state.cameraViews.includes(feed) ? " // VIEWED" : ""}`,
-      command: `CAMERA ${feed}`,
-    }));
+    result.lines.push(line("CAMERA 01: service corridor. CAMERA 02: server racks. CAMERA 03: unassigned source, unlocked after MIRROR_MAP.", "dim"));
+    result.actions = ["01", "02", "03"].map((feed) => {
+      const locked = feed === "03" && !state.discoveredFiles.includes("MIRROR_MAP");
+      return {
+        label: `${locked ? "SEALED" : "OPEN"} CAMERA ${feed}${state.cameraViews.includes(feed) ? " // VIEWED" : ""}`,
+        command: `CAMERA ${feed}`,
+        disabled: locked,
+        reason: locked ? "READ MIRROR_MAP FIRST" : `Open CAMERA ${feed}`,
+      };
+    });
     return result;
   }
 
@@ -594,23 +632,32 @@ export function processServerCommand(previousState, rawCommand) {
     }
     const feedId = cameraMatch[1];
     const feed = CAMERA_FEEDS[feedId];
+    if (feedId === "03" && !state.discoveredFiles.includes("MIRROR_MAP")) {
+      result.lines.push(line("! CAMERA_03 IS SEALED // REQUIREMENT: READ MIRROR_MAP FIRST.", "red"));
+      return result;
+    }
     const firstView = !state.cameraDiscoveries.includes(feedId);
     if (firstView) state.cameraViews.push(feedId);
     if (!state.cameraDiscoveries.includes(feedId)) state.cameraDiscoveries.push(feedId);
     state.cameraVisitCounts[feedId] += 1;
+    const visitCount = state.cameraVisitCounts[feedId];
+    const anomalyIndex = visitCount <= 3 ? visitCount - 1 : 3 + ((visitCount - 4) % 3);
+    const anomaly = feed.anomalies[anomalyIndex];
     addClue(state, CAMERA_CLUES[feedId]);
     result.camera = {
       id: feedId,
       title: feed.title,
       lines: feed.lines,
+      anomaly,
+      anomalyIndex,
       firstView,
-      visitCount: state.cameraVisitCounts[feedId],
-      stage: Math.min(state.cameraVisitCounts[feedId], 3),
-      scare: state.cameraVisitCounts[feedId] >= 3 && !state.cameraScaresPlayed.includes(feedId),
+      visitCount,
+      stage: visitCount <= 3 ? visitCount : 4 + ((visitCount - 4) % 3),
+      scare: visitCount >= 3 && !state.cameraScaresPlayed.includes(feedId),
     };
-    result.lines.push(line(`PLAYBACK OPENED: ${feed.title}${firstView ? "" : ` // VISIT ${state.cameraVisitCounts[feedId]} // NO DUPLICATE CLUE`}`, "white"));
-    result.lines.push(line("This is a fictional recording generated by the website; no real camera is used.", "dim"));
-    result.lines.push(line(feed.lines.at(-1), firstView ? "ok" : "dim"));
+    result.lines.push(line(`PLAYBACK OPENED: ${feed.title}${firstView ? "" : ` // VISIT ${visitCount} // NO DUPLICATE CLUE`}`, "white"));
+    result.lines.push(line("This is a fictional recording contained in the website; no real camera is used.", "dim"));
+    result.lines.push(line(anomaly, firstView ? "ok" : "dim"));
     if (firstView) result.lines.push(line(`CLUE DISCOVERED: ${STORY_CLUES.find(({ id }) => id === CAMERA_CLUES[feedId]).label}.`, "ok"));
     if (feedId === "03") {
       result.lines.push(line(`CURRENT FOOTAGE DECISION: ${state.choices.evidence?.toUpperCase() ?? "UNDECIDED"} // PRESERVE OR PURGE.`, "red"));
@@ -779,6 +826,13 @@ export function processServerCommand(previousState, rawCommand) {
   if (upper === "EXIT") {
     result.lines.push(line("SESSION CLOSED // RETURNING TO THE ARCHIVE. STORY PROGRESS IS SAVED.", "dim"));
     result.exit = true;
+    return result;
+  }
+
+  if (upper === "ABORT CONNECTION") {
+    result.lines.push(line("CONNECTION ABORTED // LOCAL STORY PROGRESS REMAINS SAVED.", "red"));
+    result.exit = true;
+    result.aborted = true;
     return result;
   }
 

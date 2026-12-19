@@ -150,6 +150,7 @@
         </div>
       </div>
       <div class="intro-scare__stage">
+        <div class="intro-scare__silhouette" aria-hidden="true"></div>
         <div class="intro-scare__faces"></div>
         <div class="intro-scare__faces-echo"></div>
         <div class="intro-scare__static"></div>
@@ -197,6 +198,10 @@
         <span class="sound-toggle__dot" aria-hidden="true"></span>
         <span id="sound-toggle-label" class="sound-toggle__text" data-i18n="sound.off">SES: KAPALI</span>
       </button>
+      <label class="sound-volume" data-i18n-aria="server.volume" aria-label="Oyun ses düzeyi">
+        <span class="sr-only" data-i18n="sound.volume">SES DÜZEYİ</span>
+        <input id="sound-volume" type="range" min="0" max="1" step="0.01" value="0.78" data-i18n-aria="server.volume" aria-label="Oyun ses düzeyi" />
+      </label>
       <div class="topbar__clock" aria-hidden="true">
         <span class="topbar__rec-dot"></span>
         <time id="clock">--:--:--</time>
@@ -384,6 +389,10 @@
           <button id="server-sound-toggle" class="btn btn--ghost" type="button" aria-pressed="false" data-i18n="server.soundOff">
             SESİ AÇ
           </button>
+          <label class="sound-volume sound-volume--server" data-i18n-aria="server.volume" aria-label="Oyun ses düzeyi">
+            <span class="sr-only" data-i18n="sound.volume">SES DÜZEYİ</span>
+            <input id="server-sound-volume" type="range" min="0" max="1" step="0.01" value="0.78" data-i18n-aria="server.volume" aria-label="Oyun ses düzeyi" />
+          </label>
           <button id="server-motion-toggle" class="btn btn--ghost" type="button" aria-pressed="false" data-i18n="server.motionReduce">
             HAREKETİ AZALT
           </button>
@@ -460,6 +469,16 @@
                   loading="lazy"
                   decoding="async"
                 />
+                <video
+                  id="server-camera-video"
+                  class="server-interface__camera-video"
+                  playsinline
+                  muted
+                  preload="none"
+                  data-i18n-aria="server.cameraAlt"
+                  aria-label="Kurmaca CCTV karesi"
+                  hidden
+                ></video>
                 <div class="server-interface__camera-scanlines" aria-hidden="true"></div>
                 <span id="server-camera-timestamp" class="server-interface__camera-timestamp">03:17:08</span>
                 <span id="server-camera-signal" class="server-interface__camera-signal">SİNYAL 61%</span>
@@ -470,7 +489,7 @@
                 <span id="server-camera-frame">KARE 0000</span>
               </div>
               <p id="server-camera-source-notice" class="server-interface__camera-source" data-i18n="server.frameSourceNotice">
-                STILL FRAME SOURCE // CAMERA MOTION IS SIMULATED
+                REFERENCE STILL ONLY // MOVING VIDEO ASSET NOT AVAILABLE
               </p>
               <progress id="server-camera-timeline" max="100" value="0" data-i18n-aria="server.cameraProgress" aria-label="CCTV kaydı oynatma ilerlemesi"></progress>
               <div class="server-interface__camera-controls" role="group" data-i18n-aria="server.cameraControls" aria-label="CCTV oynatma kontrolleri">
