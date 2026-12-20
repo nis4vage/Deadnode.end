@@ -68,6 +68,11 @@ const GENERIC_SCARE_PROFILES = {
 
 const INTERACTION_CUES = {
   button: { notes: [1060, 760], type: "triangle", interval: 0.022, duration: 0.045, peak: 0.007 },
+  hover: { notes: [1280], type: "sine", interval: 0.01, duration: 0.028, peak: 0.0035 },
+  tab: { notes: [880, 1140], type: "triangle", interval: 0.026, duration: 0.055, peak: 0.008 },
+  panelOpen: { notes: [420, 680], type: "triangle", interval: 0.032, duration: 0.08, peak: 0.01 },
+  panelClose: { notes: [640, 360], type: "triangle", interval: 0.032, duration: 0.075, peak: 0.009 },
+  softClose: { notes: [520, 390], type: "sine", interval: 0.04, duration: 0.09, peak: 0.007 },
   command: { notes: [1120, 760], type: "square", interval: 0.045, duration: 0.1, peak: 0.016 },
   success: { notes: [520, 780, 620], type: "triangle", interval: 0.055, duration: 0.14, peak: 0.018 },
   file: { notes: [86, 286, 622], type: "triangle", interval: 0.075, duration: 0.22, peak: 0.025 },

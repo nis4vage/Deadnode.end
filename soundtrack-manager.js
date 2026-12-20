@@ -1,0 +1,483 @@
+/**
+ * Centralized multi-channel soundtrack & ambient audio manager for DEAD NODE.
+ * Manages real MP3 audio assets across three coordinated layers:
+ *   - Music channel (crossfaded per section; continuous across gameplay chapters & cameras)
+ *   - Ambient channel (section-specific industrial/connection ambience)
+ *   - CCTV ambience layer (subtle camera-specific overlay without restarting music)
+ *
+ * Uses lazy-loaded HTML5 Audio elements for low memory footprint and smooth
+ * Android/mobile streaming, with deterministic timer-based fades and full cleanup.
+ */
+
+export const AUDIO_TRACKS = {
+  menu: "/audio/dead-node-menu-theme.mp3",
+  gameplay: "/audio/dead-node-gameplay-theme.mp3",
+  connect: "/audio/dead-node-connect-tension.mp3",
+  serverAmbience: "/audio/dead-node-server-ambience.mp3",
+  cctvAmbience: "/audio/dead-node-cctv-ambience.mp3",
+  endingRescue: "/audio/dead-node-ending-rescue.mp3",
+  endingShutdown: "/audio/dead-node-ending-shutdown.mp3",
+  endingPublish: "/audio/dead-node-ending-publish.mp3",
+};
+
+export const SFX_TRACKS = {
+  openingJumpscare: "/audio/sfx/opening-jumpscare.mp3",
+  endingJumpscare: "/audio/sfx/ending-jumpscare.mp3",
+  serverStartup: "/audio/sfx/server-startup.mp3",
+  cameraSwitch: "/audio/sfx/camera-switch.mp3",
+  cameraMalfunction: "/audio/sfx/camera-malfunction.mp3",
+  anomalyFootsteps: "/audio/sfx/anomaly-footsteps.mp3",
+  anomalyMetallic: "/audio/sfx/anomaly-metallic.mp3",
+  anomalyRadioWhisper: "/audio/sfx/anomaly-radio-whisper.mp3",
+  personalChime: "/audio/sfx/ui-soft-chime.mp3",
+  systemAlert: "/audio/sfx/system-alert.mp3",
+};
+
+export const CAMERA_ANOMALY_SFX = {
+  "01": "anomalyFootsteps",
+  "02": "anomalyMetallic",
+  "03": "anomalyRadioWhisper",
+};
+
+export const SCENE_AUDIO_MAP = {
+  opening: {
+    music: AUDIO_TRACKS.menu,
+    musicGain: 0.56,
+    ambient: AUDIO_TRACKS.serverAmbience,
+    ambientGain: 0.22,
+  },
+  connecting: {
+    music: AUDIO_TRACKS.menu,
+    musicGain: 0.34,
+    ambient: AUDIO_TRACKS.connect,
+    ambientGain: 0.62,
+  },
+  "chapter-1": {
+    music: AUDIO_TRACKS.gameplay,
+    musicGain: 0.58,
+    ambient: AUDIO_TRACKS.serverAmbience,
+    ambientGain: 0.42,
+  },
+  "chapter-2": {
+    music: AUDIO_TRACKS.gameplay,
+    musicGain: 0.64,
+    ambient: AUDIO_TRACKS.serverAmbience,
+    ambientGain: 0.45,
+  },
+  "chapter-3": {
+    music: AUDIO_TRACKS.gameplay,
+    musicGain: 0.68,
+    ambient: AUDIO_TRACKS.serverAmbience,
+    ambientGain: 0.48,
+  },
+  "chapter-4": {
+    music: AUDIO_TRACKS.gameplay,
+    musicGain: 0.74,
+    ambient: AUDIO_TRACKS.serverAmbience,
+    ambientGain: 0.52,
+  },
+  "chapter-5": {
+    music: AUDIO_TRACKS.gameplay,
+    musicGain: 0.78,
+    ambient: AUDIO_TRACKS.serverAmbience,
+    ambientGain: 0.46,
+  },
+  "ending-rescue": {
+    music: AUDIO_TRACKS.endingRescue,
+    musicGain: 0.64,
+    ambient: AUDIO_TRACKS.serverAmbience,
+    ambientGain: 0.16,
+  },
+  "ending-shutdown": {
+    music: AUDIO_TRACKS.endingShutdown,
+    musicGain: 0.66,
+    ambient: null,
+    ambientGain: 0,
+  },
+  "ending-publish": {
+    music: AUDIO_TRACKS.endingPublish,
+    musicGain: 0.66,
+    ambient: AUDIO_TRACKS.cctvAmbience,
+    ambientGain: 0.24,
+  },
+};
+
+const CAMERA_AMBIENCE_GAINS = {
+  "01": 0.4,
+  "02": 0.48,
+  "03": 0.56,
+};
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+function defaultCreateAudio(src) {
+  if (typeof globalThis.Audio !== "function") return null;
+  const audio = new globalThis.Audio();
+  audio.preload = "none";
+  audio.loop = true;
+  audio.volume = 0;
+  audio.src = src;
+  return audio;
+}
+
+export function createSoundtrackManager({
+  isEnabled = () => false,
+  createAudio = defaultCreateAudio,
+  setIntervalFn = (fn, ms) => globalThis.setInterval(fn, ms),
+  clearIntervalFn = (id) => globalThis.clearInterval(id),
+  fadeStepMs = 30,
+  defaultFadeMs = 900,
+} = {}) {
+  const pool = new Map(); // src -> Audio element (one instance per looping track, no duplicates)
+  const sfxPool = new Map(); // key -> Audio element (one instance per SFX, prevents overlap)
+  const sfxLastPlayed = new Map(); // key -> timestamp ms (prevents rapid double-triggers)
+  const fades = new Map(); // Audio -> intervalId
+
+  let masterVolume = 0.78;
+  let musicVolume = 0.72;
+  let ambientVolume = 0.65;
+  let sfxVolume = 0.82;
+  let unlocked = false;
+  let silenced = false;
+  let suspended = false;
+  let currentScene = "opening";
+  let activeMusicSrc = null;
+  let activeAmbientSrc = null;
+  let activeCameraId = null;
+  let lastSfxKey = null;
+
+  function getOrCreateTrack(src) {
+    if (!src) return null;
+    if (pool.has(src)) return pool.get(src);
+    const audio = createAudio(src);
+    if (!audio) return null;
+    audio.loop = true;
+    audio.volume = 0;
+    pool.set(src, audio);
+    return audio;
+  }
+
+  function clearFade(audio) {
+    const id = fades.get(audio);
+    if (id !== undefined) {
+      clearIntervalFn(id);
+      fades.delete(audio);
+    }
+  }
+
+  function fadeTrack(audio, targetVolume, durationMs = defaultFadeMs, { pauseAtZero = false } = {}) {
+    if (!audio) return;
+    clearFade(audio);
+    const target = clamp(Number(targetVolume) || 0, 0, 1);
+    const start = clamp(Number(audio.volume) || 0, 0, 1);
+    if (durationMs <= 0 || Math.abs(target - start) < 0.005) {
+      audio.volume = target;
+      if (pauseAtZero && target === 0) audio.pause();
+      return;
+    }
+    const steps = Math.max(1, Math.round(durationMs / fadeStepMs));
+    let step = 0;
+    const id = setIntervalFn(() => {
+      step += 1;
+      const ratio = Math.min(1, step / steps);
+      audio.volume = clamp(start + (target - start) * ratio, 0, 1);
+      if (ratio >= 1) {
+        clearFade(audio);
+        if (pauseAtZero && target === 0) audio.pause();
+      }
+    }, fadeStepMs);
+    fades.set(audio, id);
+  }
+
+  function safePlay(audio) {
+    if (!audio) return false;
+    try {
+      const result = audio.play();
+      if (result && typeof result.catch === "function") {
+        result.catch(() => {
+          /* Browser autoplay policy blocked playback until next gesture. */
+        });
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function canPlay() {
+    return Boolean(isEnabled()) && unlocked && !silenced && !suspended;
+  }
+
+  function targetMusicGain(sceneName = currentScene) {
+    const preset = SCENE_AUDIO_MAP[sceneName] ?? SCENE_AUDIO_MAP.opening;
+    return clamp(masterVolume * musicVolume * (preset.musicGain ?? 0), 0, 1);
+  }
+
+  function targetAmbientGain(sceneName = currentScene) {
+    const preset = SCENE_AUDIO_MAP[sceneName] ?? SCENE_AUDIO_MAP.opening;
+    return clamp(masterVolume * ambientVolume * (preset.ambientGain ?? 0), 0, 1);
+  }
+
+  function targetCameraGain(cameraId = activeCameraId) {
+    if (!cameraId) return 0;
+    const gain = CAMERA_AMBIENCE_GAINS[cameraId] ?? 0.42;
+    return clamp(masterVolume * ambientVolume * gain, 0, 1);
+  }
+
+  function syncScene(fadeMs = defaultFadeMs) {
+    const preset = SCENE_AUDIO_MAP[currentScene] ?? SCENE_AUDIO_MAP.opening;
+    if (!canPlay()) {
+      pauseAll(120);
+      return;
+    }
+
+    // Music channel — crossfade only if track URL changed; never restart same track
+    const nextMusicSrc = preset.music;
+    if (activeMusicSrc && activeMusicSrc !== nextMusicSrc) {
+      const prevMusic = pool.get(activeMusicSrc);
+      fadeTrack(prevMusic, 0, fadeMs, { pauseAtZero: true });
+    }
+    activeMusicSrc = nextMusicSrc;
+    if (nextMusicSrc) {
+      const track = getOrCreateTrack(nextMusicSrc);
+      if (track) {
+        if (track.paused) safePlay(track);
+        fadeTrack(track, targetMusicGain(currentScene), fadeMs);
+      }
+    }
+
+    // Ambient channel — crossfade only if track URL changed
+    const nextAmbientSrc = preset.ambient;
+    if (activeAmbientSrc && activeAmbientSrc !== nextAmbientSrc) {
+      const prevAmbient = pool.get(activeAmbientSrc);
+      fadeTrack(prevAmbient, 0, fadeMs, { pauseAtZero: true });
+    }
+    activeAmbientSrc = nextAmbientSrc;
+    if (nextAmbientSrc) {
+      const track = getOrCreateTrack(nextAmbientSrc);
+      if (track) {
+        if (track.paused) safePlay(track);
+        fadeTrack(track, targetAmbientGain(currentScene), fadeMs);
+      }
+    }
+
+    // Dedicated CCTV ambience layer (stacked independently over gameplay music)
+    syncCameraLayer(Math.min(fadeMs, 420));
+  }
+
+  function syncCameraLayer(fadeMs = 360) {
+    const cctvTrack = activeCameraId ? getOrCreateTrack(AUDIO_TRACKS.cctvAmbience) : pool.get(AUDIO_TRACKS.cctvAmbience);
+    if (!cctvTrack) return;
+    // Avoid clashing if the current scene's ambient channel itself uses cctvAmbience (e.g. ending-publish)
+    if (activeAmbientSrc === AUDIO_TRACKS.cctvAmbience) return;
+    if (!canPlay() || !activeCameraId) {
+      fadeTrack(cctvTrack, 0, fadeMs, { pauseAtZero: true });
+      return;
+    }
+    if (cctvTrack.paused) safePlay(cctvTrack);
+    fadeTrack(cctvTrack, targetCameraGain(activeCameraId), fadeMs);
+  }
+
+  function pauseAll(fadeMs = 0) {
+    for (const audio of pool.values()) {
+      fadeTrack(audio, 0, fadeMs, { pauseAtZero: true });
+    }
+  }
+
+  function setScene(sceneName, { fadeMs = defaultFadeMs } = {}) {
+    currentScene = SCENE_AUDIO_MAP[sceneName] ? sceneName : "opening";
+    syncScene(fadeMs);
+  }
+
+  function setCameraAmbience(cameraId) {
+    const normalized = cameraId && CAMERA_AMBIENCE_GAINS[cameraId] ? cameraId : null;
+    if (normalized === activeCameraId) return;
+    activeCameraId = normalized;
+    syncCameraLayer(360);
+  }
+
+  function setMasterVolume(value) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) masterVolume = clamp(parsed, 0, 1);
+    if (canPlay()) syncScene(160);
+    return masterVolume;
+  }
+
+  function setMusicVolume(value) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) musicVolume = clamp(parsed, 0, 1);
+    if (canPlay()) syncScene(160);
+    return musicVolume;
+  }
+
+  function setAmbientVolume(value) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) ambientVolume = clamp(parsed, 0, 1);
+    if (canPlay()) syncScene(160);
+    return ambientVolume;
+  }
+
+  function setSfxVolume(value) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) sfxVolume = clamp(parsed, 0, 1);
+    for (const audio of sfxPool.values()) {
+      if (!audio.paused) {
+        audio.volume = clamp(masterVolume * sfxVolume * (audio._sfxGain ?? 0.85), 0, 1);
+      }
+    }
+    return sfxVolume;
+  }
+
+  function getOrCreateSfx(key) {
+    const src = SFX_TRACKS[key];
+    if (!src) return null;
+    if (sfxPool.has(key)) return sfxPool.get(key);
+    const audio = createAudio(src);
+    if (!audio) return null;
+    audio.loop = false;
+    audio.volume = 0;
+    sfxPool.set(key, audio);
+    return audio;
+  }
+
+  function playSfx(key, { gain = 0.82, cooldownMs = 140, allowWhileSilenced = false } = {}) {
+    if (!isEnabled() || suspended) return false;
+    if (silenced && !allowWhileSilenced) return false;
+    if (!SFX_TRACKS[key]) return false;
+    const now = Date.now();
+    const prevTime = sfxLastPlayed.get(key) ?? 0;
+    if (cooldownMs > 0 && now - prevTime < cooldownMs) return false;
+    const audio = getOrCreateSfx(key);
+    if (!audio) return false;
+    sfxLastPlayed.set(key, now);
+    lastSfxKey = key;
+    audio._sfxGain = clamp(gain, 0, 1);
+    audio.volume = clamp(masterVolume * sfxVolume * audio._sfxGain, 0, 1);
+    try {
+      audio.pause();
+      if ("currentTime" in audio) audio.currentTime = 0;
+    } catch {
+      /* ignore seek errors before metadata loads */
+    }
+    return safePlay(audio);
+  }
+
+  function stopSfx(keys = null) {
+    const entries = keys
+      ? keys.map((k) => [k, sfxPool.get(k)]).filter(([, el]) => Boolean(el))
+      : [...sfxPool.entries()];
+    for (const [, audio] of entries) {
+      try {
+        audio.pause();
+        if ("currentTime" in audio) audio.currentTime = 0;
+      } catch {
+        /* ignore stop errors */
+      }
+    }
+  }
+
+  function setEnabled(enabled) {
+    if (!enabled) {
+      stopSfx();
+      pauseAll(120);
+      return;
+    }
+    unlocked = true;
+    suspended = false;
+    syncScene(600);
+  }
+
+  function unlock() {
+    if (!isEnabled()) return false;
+    unlocked = true;
+    suspended = false;
+    syncScene(700);
+    return true;
+  }
+
+  function setSilenced(nextSilenced, { fadeMs = 120 } = {}) {
+    silenced = Boolean(nextSilenced);
+    if (silenced) {
+      stopSfx();
+      pauseAll(0);
+    } else if (canPlay()) {
+      syncScene(fadeMs);
+    }
+  }
+
+  function suspend() {
+    suspended = true;
+    stopSfx();
+    pauseAll(0);
+  }
+
+  function resume() {
+    suspended = false;
+    if (canPlay()) syncScene(500);
+  }
+
+  function dispose() {
+    stopSfx();
+    for (const audio of sfxPool.values()) {
+      try {
+        audio.removeAttribute?.("src");
+      } catch {
+        /* ignore teardown errors */
+      }
+    }
+    sfxPool.clear();
+    sfxLastPlayed.clear();
+    for (const audio of pool.values()) {
+      clearFade(audio);
+      try {
+        audio.pause();
+        audio.removeAttribute?.("src");
+      } catch {
+        /* ignore teardown errors */
+      }
+    }
+    pool.clear();
+    fades.clear();
+    activeMusicSrc = null;
+    activeAmbientSrc = null;
+    activeCameraId = null;
+  }
+
+  function getState() {
+    return {
+      scene: currentScene,
+      activeMusicSrc,
+      activeAmbientSrc,
+      activeCameraId,
+      masterVolume,
+      musicVolume,
+      ambientVolume,
+      sfxVolume,
+      lastSfxKey,
+      unlocked,
+      silenced,
+      suspended,
+      playing: canPlay(),
+      loadedTracks: [...pool.keys()],
+      loadedSfx: [...sfxPool.keys()],
+    };
+  }
+
+  return {
+    setScene,
+    setCameraAmbience,
+    setMasterVolume,
+    setMusicVolume,
+    setAmbientVolume,
+    setSfxVolume,
+    playSfx,
+    stopSfx,
+    setEnabled,
+    unlock,
+    setSilenced,
+    suspend,
+    resume,
+    dispose,
+    getState,
+  };
+}

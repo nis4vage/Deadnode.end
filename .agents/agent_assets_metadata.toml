@@ -1,3 +1,128 @@
 uploads = []
 generated = []
-outputs = []
+
+[[outputs]]
+id = "H5jHHYUGMLFZI3xLuDf_O"
+uri = "file://public/audio/dead-node-connect-tension.mp3"
+type = "audio"
+title = "dead node connect tension"
+description = "Generated sound effect: Gradually increasing electrical tension in an underground server room, mechanical relay startup, low transformer hum, subtle analog data interference and dark industrial activ…"
+
+[[outputs]]
+id = "MteOc1hZx-carl0xuDQ8M"
+uri = "file://public/audio/dead-node-ending-rescue.mp3"
+type = "audio"
+title = "dead node ending rescue"
+description = "Generated music: Haunting psychological horror ending ambience, eerie cold dark drone, fragile distant hollow resonance, unsettling quiet electronic shimmer, no melody, no music box, no drums"
+
+[[outputs]]
+id = "Dk6581079U-n62uF4D_5R"
+uri = "file://public/audio/dead-node-ending-shutdown.mp3"
+type = "audio"
+title = "dead node ending shutdown"
+description = "Generated music: Heavy dark ambient horror ending soundscape of a sealed underground facility shutting down, deep dying sub-bass drone, distant metallic power-down echoes, oppressive cold silence, no…"
+
+[[outputs]]
+id = "0yDXoCtb8shBwh2ILScut"
+uri = "file://public/audio/dead-node-cctv-ambience.mp3"
+type = "audio"
+title = "dead node cctv ambience"
+description = "Generated sound effect: Subtle analog CCTV surveillance monitor ambience, faint VHS tape static hiss, quiet electrical signal interference and distant fluorescent buzz in a dark corridor"
+
+[[outputs]]
+id = "qlxgFguvdFO_JslqYBRr-"
+uri = "file://public/audio/dead-node-ending-publish.mp3"
+type = "audio"
+title = "dead node ending publish"
+description = "Generated music: Ominous analog horror broadcast ending soundscape, dark rising distorted electronic interference, cold dissonant radio drones spreading across frequencies, unsettling psychological t…"
+
+[[outputs]]
+id = "oa7T0BJvGy90nsl01MQiJ"
+uri = "file://public/audio/dead-node-server-ambience.mp3"
+type = "audio"
+title = "dead node server ambience"
+description = "Generated sound effect: Abandoned underground server room industrial ventilation airflow, deep low mechanical rumbling, subtle electrical transformer hum and very faint distant metallic creaks, dark …"
+
+[[outputs]]
+id = "lxn4F8aarXU8NwrZLN1Yh"
+uri = "file://public/audio/dead-node-menu-theme.mp3"
+type = "audio"
+title = "dead node menu theme"
+description = "Generated music: Dark cinematic psychological horror ambient soundtrack for an abandoned underground computer facility. Deep sub-bass drones, subtle electrical hum, distant metallic resonance, unsett…"
+
+[[outputs]]
+id = "JumdiYACmhz5xOEJHJrAw"
+uri = "file://public/audio/dead-node-gameplay-theme.mp3"
+type = "audio"
+title = "dead node gameplay theme"
+description = "Generated music: Continuous dark industrial psychological horror background soundtrack inside an abandoned server room where something unknown is present. Low-frequency rumbling, deep cinematic drone…"
+
+[[outputs]]
+id = "6TwZZYx7y4_LDoKKIi5X_"
+uri = "file://public/audio/sfx/camera-switch.mp3"
+type = "audio"
+title = "dead node camera switch"
+description = "Generated sound effect: Analog security CCTV monitor channel switch, crisp mechanical relay click followed by a short burst of CRT video static hiss locking onto a signal"
+
+[[outputs]]
+id = "VmH4Mja577epWzCr8xzLJ"
+uri = "file://public/audio/sfx/system-alert.mp3"
+type = "audio"
+title = "dead node system alert"
+description = "Generated sound effect: Dark sci-fi computer terminal system malfunction alert, low digital warning tone with brief electrical power fluctuation buzz"
+
+[[outputs]]
+id = "c4zSA6SU66aJ-1GJ6sOcD"
+uri = "file://public/audio/sfx/ending-jumpscare.mp3"
+type = "audio"
+title = "dead node ending jumpscare"
+description = "Generated sound effect: Disturbing cinematic psychological horror finale jumpscare, violent analog broadcast signal rupture, heavy dissonant metallic industrial crash with eerie warped electronic how…"
+
+[[outputs]]
+id = "xef3TQkqJsO4TeUgQYS0r"
+uri = "file://public/audio/sfx/camera-malfunction.mp3"
+type = "audio"
+title = "dead node camera malfunction"
+description = "Generated sound effect: CCTV security camera malfunction and signal loss, sharp VHS tape distortion tear, electrical interference buzz cutting to brief static and snapping back online"
+
+[[outputs]]
+id = "kSxMeUeJNBUc9XP00GlqT"
+uri = "file://public/audio/sfx/anomaly-metallic.mp3"
+type = "audio"
+title = "dead node anomaly metallic"
+description = "Generated sound effect: Unsettling distant heavy metallic door clang and faint metal scraping resonance echoing inside an abandoned concrete stairwell, dark horror"
+
+[[outputs]]
+id = "IyY6GQTwigbn10TSho7Cb"
+uri = "file://public/audio/sfx/server-startup.mp3"
+type = "audio"
+title = "dead node server startup"
+description = "Generated sound effect: Heavy retro industrial mainframe computer startup, mechanical relay clunk, electrical power surge and cooling server rack fans spinning up in a dark concrete room"
+
+[[outputs]]
+id = "Tn0-7VmxJd0QQAqIGyf4E"
+uri = "file://public/audio/sfx/anomaly-radio-whisper.mp3"
+type = "audio"
+title = "dead node anomaly radio whisper"
+description = "Generated sound effect: Creepy distorted analog shortwave radio transmission burst with faint unnatural breathy whisper texture and electrical static in a dark abandoned warehouse"
+
+[[outputs]]
+id = "RC4FLojuyzV3S4oaD_DAZ"
+uri = "file://public/audio/sfx/opening-jumpscare.mp3"
+type = "audio"
+title = "dead node opening jumpscare"
+description = "Generated sound effect: Sudden terrifying cinematic horror jumpscare impact, massive deep sub-bass slam with distorted inhuman vocal-like shriek texture, brief harsh analog static distortion and dark…"
+
+[[outputs]]
+id = "xwdKuZ7D9aVianUAXSoho"
+uri = "file://public/audio/sfx/anomaly-footsteps.mp3"
+type = "audio"
+title = "dead node anomaly footsteps"
+description = "Generated sound effect: Eerie distant slow footsteps echoing down a dark wet concrete underground tunnel, subtle hollow reverb, psychological horror atmosphere"
+
+[[outputs]]
+id = "6923LFGN95GO9ymClFTGa"
+uri = "file://public/audio/sfx/ui-soft-chime.mp3"
+type = "audio"
+title = "dead node warm personal chime"
+description = "Generated sound effect: Warm gentle minimalist electronic chime, soft calm peaceful confirmation tone with subtle airy decay, comforting and delicate, not horror"

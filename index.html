@@ -438,6 +438,18 @@
             <span class="sr-only" data-i18n="sound.volume">SES DÜZEYİ</span>
             <input id="server-sound-volume" type="range" min="0" max="1" step="0.01" value="0.78" data-i18n-aria="server.volume" aria-label="Oyun ses düzeyi" />
           </label>
+          <label class="sound-volume sound-volume--server sound-volume--channel" data-i18n-aria="server.musicVolume" aria-label="Müzik ses düzeyi">
+            <span class="sound-volume__tag" data-i18n="sound.music">MÜZİK</span>
+            <input id="server-music-volume" type="range" min="0" max="1" step="0.01" value="0.72" data-i18n-aria="server.musicVolume" aria-label="Müzik ses düzeyi" />
+          </label>
+          <label class="sound-volume sound-volume--server sound-volume--channel" data-i18n-aria="server.ambientVolume" aria-label="Ortam ses düzeyi">
+            <span class="sound-volume__tag" data-i18n="sound.ambient">ORTAM</span>
+            <input id="server-ambient-volume" type="range" min="0" max="1" step="0.01" value="0.65" data-i18n-aria="server.ambientVolume" aria-label="Ortam ses düzeyi" />
+          </label>
+          <label class="sound-volume sound-volume--server sound-volume--channel" data-i18n-aria="server.sfxVolume" aria-label="Efekt ses düzeyi">
+            <span class="sound-volume__tag" data-i18n="sound.sfx">EFEKT</span>
+            <input id="server-sfx-volume" type="range" min="0" max="1" step="0.01" value="0.82" data-i18n-aria="server.sfxVolume" aria-label="Efekt ses düzeyi" />
+          </label>
           <button id="server-motion-toggle" class="btn btn--ghost" type="button" aria-pressed="false" data-i18n="server.motionReduce">
             HAREKETİ AZALT
           </button>

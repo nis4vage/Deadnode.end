@@ -670,6 +670,24 @@ body {
   cursor: pointer;
 }
 
+.sound-volume--channel {
+  width: auto;
+  gap: 6px;
+  padding: 0 8px;
+}
+
+.sound-volume__tag {
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.sound-volume--channel input {
+  width: 56px;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

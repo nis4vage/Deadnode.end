@@ -11,6 +11,7 @@ import {
   STORY_CLUES,
 } from "./server-story.js";
 import { createHorrorAudioSystem } from "./audio-system.js";
+import { CAMERA_ANOMALY_SFX, createSoundtrackManager } from "./soundtrack-manager.js";
 import { createFinalScareSequence } from "./ending-sequence.js";
 import { createOpeningSequence } from "./opening-sequence.js";
 import { createCctvAnimator } from "./cctv-animator.js";
@@ -961,12 +962,14 @@ function startFinalScare() {
   endingScare.dataset.phase = "blackout";
   document.body.classList.add("ending-scare-active");
   horrorAudio.silenceForFinalScare();
+  soundtrack.setSilenced(true);
 
   finalScareSequence.start({
     reducedMotion: motionReduced || systemMotionReduced,
     onReveal: () => {
       endingScare.dataset.phase = "reveal";
       endingScare.classList.add("ending-scare--reveal");
+      soundtrack.playSfx("endingJumpscare", { allowWhileSilenced: true, gain: 0.95, cooldownMs: 0 });
       horrorAudio.playFinalJumpscare({ impactDelay: 0.78 });
     },
     onEnding: () => {
@@ -986,8 +989,12 @@ function finishFinalScare() {
   document.body.classList.remove("ending-scare-active");
   endingScareActive = false;
   const endingScene = ENDING_AUDIO_SCENES[serverStoryState.ending];
-  if (endingScene) horrorAudio.setScene(endingScene);
+  if (endingScene) {
+    horrorAudio.setScene(endingScene);
+    soundtrack.setScene(endingScene, { fadeMs: 1100 });
+  }
   horrorAudio.resumeAfterFinalScare();
+  soundtrack.setSilenced(false, { fadeMs: 1100 });
   serverEndingTitle.focus({ preventScroll: true });
 }
 
@@ -998,7 +1005,10 @@ function cancelFinalScare() {
   endingScare.removeAttribute("data-ending");
   serverInterface.inert = false;
   document.body.classList.remove("ending-scare-active");
-  if (endingScareActive) horrorAudio.resumeAfterFinalScare();
+  if (endingScareActive) {
+    horrorAudio.resumeAfterFinalScare();
+    soundtrack.setSilenced(false, { fadeMs: 500 });
+  }
   endingScareActive = false;
 }
 
@@ -1076,12 +1086,22 @@ function applyCameraGlitch({ active, topPercent, heightPx, intensity }) {
   serverCameraStage.classList.toggle("cctv-stage--glitch-heavy", intensity === "heavy");
 }
 
+let cameraAnomalyTimer = null;
+
+function clearCameraAnomalyTimer() {
+  if (cameraAnomalyTimer !== null) {
+    window.clearTimeout(cameraAnomalyTimer);
+    cameraAnomalyTimer = null;
+  }
+}
+
 function handleCameraScarePhase({ cameraId, phase }) {
   if (!activeCameraFeed || activeCameraFeed.id !== cameraId || !serverCameraStage) return;
   const scene = CAMERA_SCENES[cameraId];
   if (phase === "blackout") {
     serverCameraStage.classList.remove("cctv-stage--scare-reveal");
     serverCameraStage.classList.add("cctv-stage--scare-blackout");
+    soundtrack.playSfx("cameraMalfunction", { gain: 0.74, cooldownMs: 300 });
     return;
   }
   if (phase === "reveal") {
@@ -1092,6 +1112,8 @@ function handleCameraScarePhase({ cameraId, phase }) {
       serverStoryState = recordCameraScarePlayed(serverStoryState, cameraId);
       storyPersistenceAvailable = saveStoryState(serverStoryState);
       horrorAudio.playCameraStageCue(cameraId, 3);
+      const anomalySfx = CAMERA_ANOMALY_SFX[cameraId];
+      if (anomalySfx) soundtrack.playSfx(anomalySfx, { gain: 0.84, cooldownMs: 400 });
       setLocalizedText(serverCameraAlert, scene.scareAlert);
       appendServerTerminalLine(scene.scareAlert, "red");
       appendServerTerminalLine(scene.clue, "red");
@@ -1140,6 +1162,16 @@ function renderCameraFeed(feed) {
   }
 
   horrorAudio.playCameraStageCue(feed.id, feed.stage === 1 ? 1 : 2);
+  soundtrack.setCameraAmbience(feed.id);
+  soundtrack.playSfx("cameraSwitch", { gain: 0.62, cooldownMs: 120 });
+  clearCameraAnomalyTimer();
+  const anomalySfx = CAMERA_ANOMALY_SFX[feed.id];
+  if (anomalySfx && feed.stage >= 2) {
+    cameraAnomalyTimer = window.setTimeout(() => {
+      if (!activeCameraFeed || activeCameraFeed.id !== feed.id || serverCamera.hidden) return;
+      soundtrack.playSfx(anomalySfx, { gain: 0.56, cooldownMs: 600 });
+    }, 550);
+  }
   cctvAnimator.start({
     id: feed.id,
     stage: feed.stage,
@@ -1176,7 +1208,10 @@ function pauseCameraPlayback() {
 }
 
 function closeCameraFeed() {
+  clearCameraAnomalyTimer();
   cctvAnimator.stop();
+  soundtrack.setCameraAmbience(null);
+  soundtrack.stopSfx(["cameraSwitch", "cameraMalfunction", "anomalyFootsteps", "anomalyMetallic", "anomalyRadioWhisper"]);
   clearCameraStageTransientClasses();
   activeCameraFeed = null;
   serverCamera.hidden = true;
@@ -1194,7 +1229,13 @@ function openModal() {
 }
 
 function closeModal() {
-  if (connecting && !connected) horrorAudio.playInteractionCue("disconnect");
+  if (connecting && !connected) {
+    horrorAudio.playInteractionCue("disconnect");
+    soundtrack.playSfx("systemAlert", { gain: 0.52, cooldownMs: 200 });
+    soundtrack.setScene("opening", { fadeMs: 650 });
+  } else {
+    horrorAudio.playInteractionCue("panelClose");
+  }
   modal.hidden = true;
   document.body.style.overflow = "";
   document.body.classList.remove("connection-impact");
@@ -1223,10 +1264,10 @@ function showServerInterface() {
   renderStoryProgress();
   if (wasHidden) announceStoryProgress();
   window.setTimeout(() => {
+    const targetScene = ENDING_AUDIO_SCENES[serverStoryState.ending] ?? `chapter-${getCurrentChapter(serverStoryState).number}`;
+    soundtrack.setScene(targetScene, { fadeMs: 1100 });
     if (soundEnabled) {
-      horrorAudio.setScene(
-        ENDING_AUDIO_SCENES[serverStoryState.ending] ?? `chapter-${getCurrentChapter(serverStoryState).number}`,
-      );
+      horrorAudio.setScene(targetScene);
     }
   }, 0);
   if (serverStoryState.gameStarted && !window.matchMedia("(pointer: coarse)").matches) serverTerminalInput.focus();
@@ -1235,7 +1276,9 @@ function showServerInterface() {
 function returnToArchive() {
   closePersonalPhotoViewer();
   closeCameraFeed();
+  soundtrack.stopSfx();
   horrorAudio.setScene("opening");
+  soundtrack.setScene("opening", { fadeMs: 900 });
   serverInterface.hidden = true;
   app.hidden = false;
   topbar.hidden = false;
@@ -1274,13 +1317,14 @@ function clearPersonalTerminalTimers() {
 function openPersonalImageOverlay() {
   if (!personalPhotoViewer) return;
   personalPhotoViewer.hidden = false;
-  horrorAudio.playInteractionCue("file");
+  soundtrack.playSfx("personalChime", { gain: 0.46, cooldownMs: 120 });
   personalViewerClose?.focus();
 }
 
 function closePersonalImageOverlay() {
   if (!personalPhotoViewer || personalPhotoViewer.hidden) return;
   personalPhotoViewer.hidden = true;
+  horrorAudio.playInteractionCue("softClose");
   personalPhotoRevealBtn?.focus();
 }
 
@@ -1309,6 +1353,7 @@ function startPersonalTerminalAnimation() {
     if (!personalPhotoModal || personalPhotoModal.hidden) return;
     if (lineIndex >= PERSONAL_TERMINAL_SEQUENCE.length) {
       personalTerminalActions.hidden = false;
+      soundtrack.playSfx("personalChime", { gain: 0.34, cooldownMs: 150 });
       personalPhotoRevealBtn?.focus();
       return;
     }
@@ -1341,7 +1386,7 @@ function openPersonalPhotoViewer() {
   if (personalPhotoViewer) personalPhotoViewer.hidden = true;
   personalPhotoModal.hidden = false;
   document.body.style.overflow = "hidden";
-  horrorAudio.playInteractionCue("file");
+  soundtrack.playSfx("personalChime", { gain: 0.42, cooldownMs: 120 });
   personalPhotoClose?.focus();
   startPersonalTerminalAnimation();
 }
@@ -1352,6 +1397,7 @@ function closePersonalPhotoViewer() {
   if (!personalPhotoModal || personalPhotoModal.hidden) return;
   personalPhotoModal.hidden = true;
   document.body.style.overflow = "";
+  horrorAudio.playInteractionCue("softClose");
   const personalBtn = serverStoryChoices?.querySelector("[data-personal-photo='true']");
   if (personalBtn && !serverInterface.hidden) personalBtn.focus();
 }
@@ -1405,7 +1451,9 @@ function appendLine(cls, text) {
 
 connectBtn.addEventListener("click", () => {
   if (connecting || connected) return;
-  horrorAudio.playInteractionCue("connect");
+  horrorAudio.playInteractionCue("panelOpen");
+  soundtrack.playSfx("serverStartup", { gain: 0.7, cooldownMs: 300 });
+  soundtrack.setScene("connecting", { fadeMs: 650 });
   connecting = true;
   modalTerminal.textContent = "";
   modalBar.style.width = "0%";
@@ -1567,7 +1615,9 @@ function resetServerTerminal() {
   serverTerminal.scrollTop = serverTerminal.scrollHeight;
   renderServerChoices([], { showPersonalPhoto: false });
   renderStoryProgress();
-  horrorAudio.setScene(`chapter-${getCurrentChapter(serverStoryState).number}`);
+  const chapterScene = `chapter-${getCurrentChapter(serverStoryState).number}`;
+  horrorAudio.setScene(chapterScene);
+  soundtrack.setScene(chapterScene, { fadeMs: 900 });
   if (!storyPersistenceAvailable) {
     appendServerTerminalLine("! LOCAL STORAGE IS UNAVAILABLE // THIS STORY MAY NOT SURVIVE A REFRESH.", "red");
   }
@@ -1623,7 +1673,9 @@ function runServerCommand(rawCommand) {
   }
   renderServerChoices(result.actions, { showPersonalPhoto: Boolean(result.showPersonalPhoto) });
   renderCameraFeed(result.camera);
-  horrorAudio.setScene(`chapter-${getCurrentChapter(serverStoryState).number}`);
+  const nextScene = ENDING_AUDIO_SCENES[serverStoryState.ending] ?? `chapter-${getCurrentChapter(serverStoryState).number}`;
+  horrorAudio.setScene(nextScene);
+  if (!serverStoryState.ending) soundtrack.setScene(nextScene, { fadeMs: 850 });
   renderStoryProgress();
 
   if (result.camera === null && /^CAMERA(?:\s+(?:01|02|03))?$/.test(canonicalCommand)) {
@@ -1631,6 +1683,7 @@ function runServerCommand(rawCommand) {
   }
 
   if (result.lines.some(({ type }) => type === "red")) {
+    soundtrack.playSfx("systemAlert", { gain: 0.54, cooldownMs: 260 });
     serverTerminal.classList.remove("server-interface__terminal--glitch");
     void serverTerminal.offsetWidth;
     serverTerminal.classList.add("server-interface__terminal--glitch");
@@ -1712,9 +1765,18 @@ const soundToggle = $("#sound-toggle");
 const soundToggleText = soundToggle?.querySelector(".sound-toggle__text");
 const soundVolume = $("#sound-volume");
 const serverSoundVolume = $("#server-sound-volume");
+const serverMusicVolume = $("#server-music-volume");
+const serverAmbientVolume = $("#server-ambient-volume");
+const serverSfxVolume = $("#server-sfx-volume");
 const SOUND_STORAGE_KEY = "dead_node_sound";
 const VOLUME_STORAGE_KEY = "dead_node_volume";
+const MUSIC_VOLUME_STORAGE_KEY = "dead_node_music_volume";
+const AMBIENT_VOLUME_STORAGE_KEY = "dead_node_ambient_volume";
+const SFX_VOLUME_STORAGE_KEY = "dead_node_sfx_volume";
 let audioVolume = 0.78;
+let musicVolume = 0.72;
+let ambientVolume = 0.65;
+let sfxVolume = 0.82;
 let soundEnabled = false;
 const MOTION_STORAGE_KEY = "dead_node_motion";
 const motionPreferenceQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -1744,12 +1806,35 @@ try {
     const savedVolume = Number(storedVolume);
     if (Number.isFinite(savedVolume)) audioVolume = Math.max(0, Math.min(1, savedVolume));
   }
+  const storedMusic = localStorage.getItem(MUSIC_VOLUME_STORAGE_KEY);
+  if (storedMusic !== null) {
+    const savedMusic = Number(storedMusic);
+    if (Number.isFinite(savedMusic)) musicVolume = Math.max(0, Math.min(1, savedMusic));
+  }
+  const storedAmbient = localStorage.getItem(AMBIENT_VOLUME_STORAGE_KEY);
+  if (storedAmbient !== null) {
+    const savedAmbient = Number(storedAmbient);
+    if (Number.isFinite(savedAmbient)) ambientVolume = Math.max(0, Math.min(1, savedAmbient));
+  }
+  const storedSfx = localStorage.getItem(SFX_VOLUME_STORAGE_KEY);
+  if (storedSfx !== null) {
+    const savedSfx = Number(storedSfx);
+    if (Number.isFinite(savedSfx)) sfxVolume = Math.max(0, Math.min(1, savedSfx));
+  }
 } catch {
   audioVolume = 0.78;
+  musicVolume = 0.72;
+  ambientVolume = 0.65;
+  sfxVolume = 0.82;
 }
 
 const horrorAudio = createHorrorAudioSystem({ isEnabled: () => soundEnabled });
-horrorAudio.setVolume(audioVolume);
+horrorAudio.setVolume(audioVolume * sfxVolume);
+const soundtrack = createSoundtrackManager({ isEnabled: () => soundEnabled });
+soundtrack.setMasterVolume(audioVolume);
+soundtrack.setMusicVolume(musicVolume);
+soundtrack.setAmbientVolume(ambientVolume);
+soundtrack.setSfxVolume(sfxVolume);
 let audioGestureUnlocked = false;
 
 const BUTTON_SOUND_EXCLUSIONS = [
@@ -1780,8 +1865,23 @@ const BUTTON_SOUND_EXCLUSIONS = [
 document.addEventListener("click", (event) => {
   const button = event.target instanceof Element ? event.target.closest("button") : null;
   if (!button || button.disabled || button.matches(BUTTON_SOUND_EXCLUSIONS.join(","))) return;
+  if (button.matches(".language-picker__button")) {
+    horrorAudio.playInteractionCue("tab");
+    return;
+  }
   horrorAudio.playInteractionCue("button");
 }, true);
+
+let lastHoverCueAt = 0;
+document.addEventListener("mouseover", (event) => {
+  if (!soundEnabled || window.matchMedia?.("(pointer: coarse)").matches) return;
+  const target = event.target instanceof Element ? event.target.closest("button:not(:disabled), .nav a") : null;
+  if (!target || (event.relatedTarget instanceof Node && target.contains(event.relatedTarget))) return;
+  const now = performance.now();
+  if (now - lastHoverCueAt < 95) return;
+  lastHoverCueAt = now;
+  horrorAudio.playInteractionCue("hover");
+});
 
 serverTerminalInput.addEventListener("input", () => {
   horrorAudio.playTerminalTypingTick();
@@ -1812,19 +1912,78 @@ function updateSoundUi() {
     control.value = String(audioVolume);
     control.setAttribute("aria-valuetext", `${Math.round(audioVolume * 100)}%`);
   });
+  if (serverMusicVolume) {
+    serverMusicVolume.value = String(musicVolume);
+    serverMusicVolume.setAttribute("aria-valuetext", `${Math.round(musicVolume * 100)}%`);
+  }
+  if (serverAmbientVolume) {
+    serverAmbientVolume.value = String(ambientVolume);
+    serverAmbientVolume.setAttribute("aria-valuetext", `${Math.round(ambientVolume * 100)}%`);
+  }
+  if (serverSfxVolume) {
+    serverSfxVolume.value = String(sfxVolume);
+    serverSfxVolume.setAttribute("aria-valuetext", `${Math.round(sfxVolume * 100)}%`);
+  }
 }
 
 function updateAudioVolume(value, persist = false) {
   const volume = Number(value);
   if (!Number.isFinite(volume)) return;
   audioVolume = Math.max(0, Math.min(1, volume));
-  horrorAudio.setVolume(audioVolume);
+  horrorAudio.setVolume(audioVolume * sfxVolume);
+  soundtrack.setMasterVolume(audioVolume);
   updateSoundUi();
   if (persist) {
     try {
       localStorage.setItem(VOLUME_STORAGE_KEY, String(audioVolume));
     } catch {
       /* Volume remains adjustable for this page if storage is blocked. */
+    }
+  }
+}
+
+function updateSfxVolume(value, persist = false) {
+  const volume = Number(value);
+  if (!Number.isFinite(volume)) return;
+  sfxVolume = Math.max(0, Math.min(1, volume));
+  horrorAudio.setVolume(audioVolume * sfxVolume);
+  soundtrack.setSfxVolume(sfxVolume);
+  updateSoundUi();
+  if (persist) {
+    try {
+      localStorage.setItem(SFX_VOLUME_STORAGE_KEY, String(sfxVolume));
+    } catch {
+      /* ignore storage errors */
+    }
+  }
+}
+
+function updateMusicVolume(value, persist = false) {
+  const volume = Number(value);
+  if (!Number.isFinite(volume)) return;
+  musicVolume = Math.max(0, Math.min(1, volume));
+  soundtrack.setMusicVolume(musicVolume);
+  updateSoundUi();
+  if (persist) {
+    try {
+      localStorage.setItem(MUSIC_VOLUME_STORAGE_KEY, String(musicVolume));
+    } catch {
+      /* ignore storage errors */
+    }
+  }
+}
+
+function updateAmbientVolume(value, persist = false) {
+  const volume = Number(value);
+  if (!Number.isFinite(volume)) return;
+  ambientVolume = Math.max(0, Math.min(1, volume));
+  soundtrack.setAmbientVolume(ambientVolume);
+  updateSoundUi();
+  if (persist) {
+    try {
+      localStorage.setItem(AMBIENT_VOLUME_STORAGE_KEY, String(ambientVolume));
+    } catch {
+      /* ignore storage errors */
     }
   }
 }
@@ -1862,12 +2021,15 @@ function setSoundEnabled(enabled, { feedback = true } = {}) {
   updateSoundUi();
   if (!soundEnabled) {
     horrorAudio.setEnabled(false);
+    soundtrack.setEnabled(false);
     return;
   }
   const scene = serverInterface.hidden
-    ? "opening"
+    ? (connecting ? "connecting" : "opening")
     : ENDING_AUDIO_SCENES[serverStoryState.ending] ?? `chapter-${getCurrentChapter(serverStoryState).number}`;
-  horrorAudio.setScene(scene);
+  horrorAudio.setScene(scene === "connecting" ? "opening" : scene);
+  soundtrack.setScene(scene, { fadeMs: 700 });
+  soundtrack.setEnabled(true);
   horrorAudio.setEnabled(true).then((started) => {
     if (!started || !soundEnabled) return;
     audioGestureUnlocked = true;
@@ -1883,6 +2045,7 @@ function unlockAudioOnGesture(event) {
     ? event.target.closest("#sound-toggle, #server-sound-toggle")
     : null;
   if (target) return;
+  soundtrack.unlock();
   horrorAudio.unlock().then((started) => {
     if (!started) return;
     audioGestureUnlocked = true;
@@ -1898,12 +2061,23 @@ if (soundEnabled) {
 
 document.addEventListener("visibilitychange", () => {
   cctvAnimator.setHidden(document.hidden);
-  if (document.hidden) horrorAudio.suspend();
-  else if (soundEnabled) horrorAudio.resume();
+  if (document.hidden) {
+    horrorAudio.suspend();
+    soundtrack.suspend();
+  } else if (soundEnabled) {
+    horrorAudio.resume();
+    soundtrack.resume();
+  }
 });
-window.addEventListener("pagehide", () => horrorAudio.dispose());
+window.addEventListener("pagehide", () => {
+  horrorAudio.dispose();
+  soundtrack.dispose();
+});
 window.addEventListener("pageshow", (event) => {
-  if (event.persisted && soundEnabled) horrorAudio.resume();
+  if (event.persisted && soundEnabled) {
+    horrorAudio.resume();
+    soundtrack.resume();
+  }
 });
 
 soundToggle?.addEventListener("click", () => {
@@ -1914,6 +2088,12 @@ serverSoundToggle?.addEventListener("click", () => setSoundEnabled(!soundEnabled
   control?.addEventListener("input", (event) => updateAudioVolume(event.currentTarget.value));
   control?.addEventListener("change", (event) => updateAudioVolume(event.currentTarget.value, true));
 });
+serverMusicVolume?.addEventListener("input", (event) => updateMusicVolume(event.currentTarget.value));
+serverMusicVolume?.addEventListener("change", (event) => updateMusicVolume(event.currentTarget.value, true));
+serverAmbientVolume?.addEventListener("input", (event) => updateAmbientVolume(event.currentTarget.value));
+serverAmbientVolume?.addEventListener("change", (event) => updateAmbientVolume(event.currentTarget.value, true));
+serverSfxVolume?.addEventListener("input", (event) => updateSfxVolume(event.currentTarget.value));
+serverSfxVolume?.addEventListener("change", (event) => updateSfxVolume(event.currentTarget.value, true));
 serverMotionToggle?.addEventListener("click", () => {
   if (systemMotionReduced) return;
   motionReduced = !motionReduced;
@@ -1974,6 +2154,7 @@ function runOpeningIntro() {
 
   function unlockIntroAudioSilently() {
     if (!soundEnabled || audioGestureUnlocked) return;
+    soundtrack.unlock();
     horrorAudio.unlock().then((started) => {
       if (!started) return;
       audioGestureUnlocked = true;
@@ -2001,6 +2182,8 @@ function runOpeningIntro() {
     introScare.setAttribute("aria-hidden", "true");
     document.body.style.overflow = "";
     horrorAudio.resumeAfterOpeningScare();
+    soundtrack.setScene("opening", { fadeMs: 1200 });
+    soundtrack.setSilenced(false, { fadeMs: 1200 });
   }
 
   function onIntroKey(e) {
@@ -2031,11 +2214,13 @@ function runOpeningIntro() {
     reducedMotion: motionReduced || systemMotionReduced,
     onDarkness: () => {
       horrorAudio.silenceForOpeningScare();
+      soundtrack.setSilenced(true);
       setIntroStage("intro-scare--darkness");
     },
     onImpact: () => {
       setIntroStage("intro-scare--impact");
       if (soundEnabled) {
+        soundtrack.playSfx("openingJumpscare", { allowWhileSilenced: true, gain: 0.96, cooldownMs: 0 });
         if (!horrorAudio.playOpeningJumpscare()) {
           horrorAudio.unlock().then((started) => {
             if (started && !finished) horrorAudio.playOpeningJumpscare();

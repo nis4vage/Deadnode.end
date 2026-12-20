@@ -1,0 +1,224 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { AUDIO_TRACKS, CAMERA_ANOMALY_SFX, SCENE_AUDIO_MAP, SFX_TRACKS, createSoundtrackManager } from "../soundtrack-manager.js";
+
+function createFakeAudioEnv() {
+  const created = [];
+  let nextIntervalId = 1;
+  const intervals = new Map();
+
+  function createAudio(src) {
+    const el = {
+      src,
+      loop: false,
+      volume: 0,
+      paused: true,
+      playCount: 0,
+      pauseCount: 0,
+      play() {
+        this.paused = false;
+        this.playCount += 1;
+        return Promise.resolve();
+      },
+      pause() {
+        this.paused = true;
+        this.pauseCount += 1;
+      },
+      removeAttribute(attr) {
+        if (attr === "src") this.src = "";
+      },
+    };
+    created.push(el);
+    return el;
+  }
+
+  function setIntervalFn(fn) {
+    const id = nextIntervalId++;
+    intervals.set(id, fn);
+    return id;
+  }
+
+  function clearIntervalFn(id) {
+    intervals.delete(id);
+  }
+
+  function flushFades(steps = 40) {
+    for (let i = 0; i < steps; i += 1) {
+      for (const fn of [...intervals.values()]) fn();
+    }
+  }
+
+  return { created, intervals, createAudio, setIntervalFn, clearIntervalFn, flushFades };
+}
+
+test("all eight original soundtrack and ambient MP3 assets exist in public/audio/", () => {
+  const trackPaths = Object.values(AUDIO_TRACKS);
+  assert.equal(trackPaths.length, 8);
+  for (const webPath of trackPaths) {
+    const diskPath = path.join(process.cwd(), "public", webPath.replace(/^\//, ""));
+    assert.ok(fs.existsSync(diskPath), `missing audio file: ${diskPath}`);
+    const stat = fs.statSync(diskPath);
+    assert.ok(stat.size > 50_000, `audio file unexpectedly small: ${diskPath} (${stat.size} bytes)`);
+  }
+});
+
+test("gameplay background music stays continuous across chapters and camera switches without restarting", () => {
+  const env = createFakeAudioEnv();
+  let enabled = true;
+  const mgr = createSoundtrackManager({
+    isEnabled: () => enabled,
+    createAudio: env.createAudio,
+    setIntervalFn: env.setIntervalFn,
+    clearIntervalFn: env.clearIntervalFn,
+    defaultFadeMs: 120,
+    fadeStepMs: 30,
+  });
+
+  mgr.unlock();
+  mgr.setScene("opening");
+  env.flushFades();
+  assert.equal(mgr.getState().activeMusicSrc, AUDIO_TRACKS.menu);
+
+  // Server connection raises tension ambience
+  mgr.setScene("connecting");
+  env.flushFades();
+  assert.equal(mgr.getState().activeAmbientSrc, AUDIO_TRACKS.connect);
+
+  // Enter gameplay chapter-1
+  mgr.setScene("chapter-1");
+  env.flushFades();
+  const gameplayAudio = env.created.find((el) => el.src === AUDIO_TRACKS.gameplay);
+  assert.ok(gameplayAudio);
+  assert.equal(gameplayAudio.paused, false);
+  assert.equal(gameplayAudio.playCount, 1);
+
+  // Progress through chapters and open/switch/close all 3 cameras: gameplay music must NEVER restart
+  mgr.setScene("chapter-2");
+  mgr.setCameraAmbience("01");
+  env.flushFades();
+  const cctvAudio = env.created.find((el) => el.src === AUDIO_TRACKS.cctvAmbience);
+  assert.ok(cctvAudio);
+  assert.equal(cctvAudio.paused, false);
+  const cam01Vol = cctvAudio.volume;
+
+  mgr.setCameraAmbience("02");
+  env.flushFades();
+  const cam02Vol = cctvAudio.volume;
+
+  mgr.setCameraAmbience("03");
+  env.flushFades();
+  const cam03Vol = cctvAudio.volume;
+  assert.ok(cam01Vol < cam02Vol && cam02Vol < cam03Vol, "each camera has distinct CCTV ambience level");
+
+  // Close camera: CCTV ambience fades out & pauses, gameplay music keeps playing seamlessly
+  mgr.setCameraAmbience(null);
+  env.flushFades();
+  assert.equal(cctvAudio.paused, true);
+  assert.equal(gameplayAudio.paused, false);
+  assert.equal(gameplayAudio.playCount, 1, "gameplay music never restarted during camera switching");
+
+  mgr.dispose();
+  assert.equal(env.intervals.size, 0);
+});
+
+test("all three endings crossfade to distinct ending tracks and volume/mute/silence controls behave cleanly", () => {
+  const env = createFakeAudioEnv();
+  let enabled = true;
+  const mgr = createSoundtrackManager({
+    isEnabled: () => enabled,
+    createAudio: env.createAudio,
+    setIntervalFn: env.setIntervalFn,
+    clearIntervalFn: env.clearIntervalFn,
+    defaultFadeMs: 90,
+    fadeStepMs: 30,
+  });
+
+  mgr.unlock();
+  mgr.setMasterVolume(1);
+  mgr.setMusicVolume(0.5);
+  mgr.setAmbientVolume(0.4);
+
+  const endingScenes = ["ending-rescue", "ending-shutdown", "ending-publish"];
+  const endingTracks = new Set();
+  for (const scene of endingScenes) {
+    mgr.setScene(scene);
+    env.flushFades();
+    const state = mgr.getState();
+    endingTracks.add(state.activeMusicSrc);
+    const activeTrack = env.created.find((el) => el.src === state.activeMusicSrc);
+    assert.ok(activeTrack && !activeTrack.paused);
+    const expectedVol = SCENE_AUDIO_MAP[scene].musicGain * 0.5;
+    assert.ok(Math.abs(activeTrack.volume - expectedVol) < 0.02);
+  }
+  assert.equal(endingTracks.size, 3, "all three endings use distinct audio tracks");
+
+  // Silence for opening/final scare drops immediately
+  mgr.setSilenced(true);
+  assert.ok(env.created.every((el) => el.paused));
+
+  // Un-silence restores playback
+  mgr.setSilenced(false);
+  env.flushFades();
+  assert.equal(mgr.getState().playing, true);
+
+  // Mute pauses all tracks
+  enabled = false;
+  mgr.setEnabled(false);
+  env.flushFades();
+  assert.ok(env.created.every((el) => el.paused));
+
+  mgr.dispose();
+  assert.equal(env.intervals.size, 0);
+});
+
+test("all ten SFX and jumpscare MP3 assets exist on disk and opening/ending jumpscares are distinct", () => {
+  const sfxEntries = Object.entries(SFX_TRACKS);
+  assert.equal(sfxEntries.length, 10);
+  assert.notEqual(SFX_TRACKS.openingJumpscare, SFX_TRACKS.endingJumpscare);
+  assert.equal(new Set(Object.values(CAMERA_ANOMALY_SFX)).size, 3, "each camera has a distinct anomaly SFX");
+
+  for (const [, webPath] of sfxEntries) {
+    const diskPath = path.join(process.cwd(), "public", webPath.replace(/^\//, ""));
+    assert.ok(fs.existsSync(diskPath), `missing sfx file: ${diskPath}`);
+    const stat = fs.statSync(diskPath);
+    assert.ok(stat.size > 10_000, `sfx file unexpectedly small: ${diskPath} (${stat.size} bytes)`);
+  }
+});
+
+test("SFX channel enforces independent volume, anti-overlap deduplication, jumpscare silence override, and clean stop", () => {
+  const env = createFakeAudioEnv();
+  let enabled = true;
+  const mgr = createSoundtrackManager({
+    isEnabled: () => enabled,
+    createAudio: env.createAudio,
+    setIntervalFn: env.setIntervalFn,
+    clearIntervalFn: env.clearIntervalFn,
+    defaultFadeMs: 60,
+    fadeStepMs: 30,
+  });
+
+  mgr.unlock();
+  mgr.setMasterVolume(1);
+  mgr.setSfxVolume(0.5);
+
+  assert.equal(mgr.playSfx("cameraSwitch", { gain: 0.8, cooldownMs: 500 }), true);
+  assert.equal(mgr.playSfx("cameraSwitch", { gain: 0.8, cooldownMs: 500 }), false);
+  const switchEl = env.created.find((el) => el.src === SFX_TRACKS.cameraSwitch);
+  assert.ok(switchEl && !switchEl.paused);
+  assert.ok(Math.abs(switchEl.volume - 0.4) < 0.01);
+
+  mgr.setSilenced(true);
+  assert.equal(switchEl.paused, true);
+  assert.equal(mgr.playSfx("systemAlert", { cooldownMs: 0 }), false);
+  assert.equal(mgr.playSfx("openingJumpscare", { allowWhileSilenced: true, cooldownMs: 0 }), true);
+  const openingEl = env.created.find((el) => el.src === SFX_TRACKS.openingJumpscare);
+  assert.ok(openingEl && !openingEl.paused);
+
+  mgr.stopSfx(["openingJumpscare"]);
+  assert.equal(openingEl.paused, true);
+
+  mgr.dispose();
+  assert.equal(env.intervals.size, 0);
+});
