@@ -460,40 +460,73 @@
                 <span class="server-interface__camera-rec"><span></span><span id="server-camera-media-status" data-i18n="server.mediaStaticStatus">STATİK KARE</span></span>
               </header>
               <div id="server-camera-screen" class="server-interface__camera-screen">
-                <img
-                  id="server-camera-image"
-                  data-i18n-alt="server.cameraAlt"
-                  alt="Kurmaca CCTV görüntüsü"
-                  width="960"
-                  height="540"
-                  loading="lazy"
-                  decoding="async"
-                />
-                <video
-                  id="server-camera-video"
-                  class="server-interface__camera-video"
-                  width="1920"
-                  height="1080"
-                  playsinline
-                  muted
-                  preload="none"
-                  data-i18n-aria="server.cameraAlt"
-                  aria-label="Kurmaca CCTV karesi"
-                  hidden
-                ></video>
-                <div class="server-interface__camera-scanlines" aria-hidden="true"></div>
-                <span id="server-camera-timestamp" class="server-interface__camera-timestamp">03:17:08</span>
-                <span id="server-camera-signal" class="server-interface__camera-signal">SİNYAL 61%</span>
-                <p id="server-camera-alert" class="server-interface__camera-alert" aria-live="polite"></p>
+                <div id="server-camera-stage" class="cctv-stage" data-camera="01" data-stage="1">
+                  <img
+                    id="server-camera-image"
+                    class="cctv-stage__image"
+                    data-i18n-alt="server.cameraAlt"
+                    alt="Kurmaca CCTV görüntüsü"
+                    width="1376"
+                    height="768"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <!-- Camera 01: Access Tunnel & Hub -->
+                  <div id="cctv-layers-01" class="cctv-layers cctv-layers--01" aria-hidden="true">
+                    <span class="cctv-cam01-crt cctv-cam01-crt--a"></span>
+                    <span class="cctv-cam01-crt cctv-cam01-crt--b"></span>
+                    <span class="cctv-cam01-crt cctv-cam01-crt--c"></span>
+                    <span class="cctv-cam01-crt cctv-cam01-crt--d"></span>
+                    <span class="cctv-cam01-floor-glow"></span>
+                    <span class="cctv-cam01-led cctv-cam01-led--1"></span>
+                    <span class="cctv-cam01-led cctv-cam01-led--2"></span>
+                    <span class="cctv-cam01-led cctv-cam01-led--3"></span>
+                    <span class="cctv-cam01-led cctv-cam01-led--shelf"></span>
+                    <span class="cctv-cam01-cage-light"></span>
+                    <span class="cctv-cam01-corridor-dim"></span>
+                    <span class="cctv-cam01-surge"></span>
+                  </div>
+                  <!-- Camera 02: B1 Stairwell -->
+                  <div id="cctv-layers-02" class="cctv-layers cctv-layers--02" aria-hidden="true" hidden>
+                    <span class="cctv-cam02-fluoro-tube"></span>
+                    <span class="cctv-cam02-fluoro-wash"></span>
+                    <span class="cctv-cam02-exit-glow"></span>
+                    <span class="cctv-cam02-stair-shadow"></span>
+                    <span class="cctv-cam02-void-shadow"></span>
+                    <span class="cctv-cam02-blackout-surge"></span>
+                  </div>
+                  <!-- Camera 03: Warehouse Yard -->
+                  <div id="cctv-layers-03" class="cctv-layers cctv-layers--03" aria-hidden="true" hidden>
+                    <span class="cctv-cam03-haze cctv-cam03-haze--a"></span>
+                    <span class="cctv-cam03-haze cctv-cam03-haze--b"></span>
+                    <span class="cctv-cam03-chain cctv-cam03-chain--1"></span>
+                    <span class="cctv-cam03-chain cctv-cam03-chain--2"></span>
+                    <span class="cctv-cam03-chain cctv-cam03-chain--3"></span>
+                    <span class="cctv-cam03-chain cctv-cam03-chain--4"></span>
+                    <span class="cctv-cam03-light cctv-cam03-light--door"></span>
+                    <span class="cctv-cam03-light cctv-cam03-light--fence"></span>
+                    <span class="cctv-cam03-light cctv-cam03-light--flood"></span>
+                    <span class="cctv-cam03-light cctv-cam03-light--torch"></span>
+                    <span class="cctv-cam03-reflect cctv-cam03-reflect--door"></span>
+                    <span class="cctv-cam03-reflect cctv-cam03-reflect--yard"></span>
+                    <span class="cctv-cam03-reflect cctv-cam03-reflect--flood"></span>
+                    <span class="cctv-cam03-blowout"></span>
+                  </div>
+                  <div class="server-interface__camera-scanlines" aria-hidden="true"></div>
+                  <div class="cctv-analog-grain" aria-hidden="true"></div>
+                  <div id="server-camera-glitch-bar" class="cctv-glitch-bar" aria-hidden="true"></div>
+                  <span id="server-camera-timestamp" class="server-interface__camera-timestamp">03:51:02</span>
+                  <span id="server-camera-signal" class="server-interface__camera-signal">SİNYAL 61%</span>
+                  <p id="server-camera-alert" class="server-interface__camera-alert" aria-live="polite"></p>
+                </div>
               </div>
               <div class="server-interface__camera-meta">
                 <span id="server-camera-caption" data-i18n="server.bufferReady">ÖNBELLEK HAZIR</span>
                 <span id="server-camera-frame">KARE 0000</span>
               </div>
-              <p id="server-camera-source-notice" class="server-interface__camera-source" data-i18n="server.frameSourceNotice">
-                REFERENCE STILL ONLY // MOVING VIDEO ASSET NOT AVAILABLE
+              <p id="server-camera-source-notice" class="server-interface__camera-source" data-i18n="server.animatedSceneNotice">
+                CODE-DRIVEN ANIMATED CCTV SCENE // REFERENCE IMAGE WITH SIMULATED EFFECTS (NOT AN MP4 VIDEO)
               </p>
-              <progress id="server-camera-timeline" max="100" value="0" data-i18n-aria="server.cameraProgress" aria-label="CCTV kaydı oynatma ilerlemesi"></progress>
               <div class="server-interface__camera-controls" role="group" data-i18n-aria="server.cameraControls" aria-label="CCTV oynatma kontrolleri">
                 <button id="camera-play-btn" class="btn btn--ghost" type="button" data-i18n="server.play">OYNAT</button>
                 <button id="camera-pause-btn" class="btn btn--ghost" type="button" data-i18n="server.pause">DURAKLAT</button>

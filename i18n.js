@@ -183,6 +183,8 @@ export const UI_TEXT = {
   "server.cameraSection": ["Kurmaca CCTV arşivi", "Fictional CCTV archive"],
   "server.cctvBuffer": ["KURMACA CCTV // KAYIT ÖNBELLEĞİ", "FICTIONAL CCTV // ARCHIVE BUFFER"],
   "server.mediaStaticStatus": ["STATİK KARE", "STATIC FRAME"],
+  "server.mediaAnimatedStatus": ["KAYIT // SİMÜLASYON", "REC // ANIMATED"],
+  "server.mediaPausedStatus": ["DURAKLATILDI", "PAUSED"],
   "server.mediaPlaybackStatus": ["ARŞİV OYNATIMI", "ARCHIVE PLAYBACK"],
   "server.mediaCheckingStatus": ["VİDEO KONTROLÜ", "CHECKING VIDEO"],
   "server.cameraAlt": ["Kurmaca CCTV karesi", "Fictional CCTV still frame"],
@@ -213,6 +215,10 @@ export const UI_TEXT = {
   "server.frameSourceNotice": [
     "STATİK REFERANS KARESİ // CCTV VİDEO DOSYASI YOK",
     "STATIC REFERENCE FRAME // NO CCTV VIDEO FILE",
+  ],
+  "server.animatedSceneNotice": [
+    "KOD TABANLI ANİMASYONLU CCTV SAHNESİ // REFERANS GÖRSEL ÜZERİNDE SİMÜLE EFEKTLER (MP4 VİDEO DEĞİLDİR)",
+    "CODE-DRIVEN ANIMATED CCTV SCENE // SIMULATED EFFECTS ON REFERENCE IMAGE (NOT A RECORDED MP4)",
   ],
   "server.ending": ["SON", "ENDING"],
   "server.conclusion": ["OTURUM 57 // SONUÇ", "SESSION 57 // CONCLUSION"],
@@ -725,6 +731,16 @@ const STORY_TR = {
   "VIEWER REFLECTION DETECTED // The figure is closer than the lens can focus.": "İZLEYİCİ YANSIMASI ALGILANDI // Siluet, merceğin odaklayabileceğinden daha yakın.",
   "CAMERA PLAYBACK COMPLETE // PRESS REPLAY TO WATCH AGAIN.": "KAMERA KAYDI TAMAMLANDI // YENİDEN İZLEMEK İÇİN YENİDEN OYNAT'A BAS.",
   "CAMERA PLAYBACK COULD NOT START // TAP PLAY TO TRY AGAIN.": "KAMERA KAYDI BAŞLATILAMADI // YENİDEN DENEMEK İÇİN OYNAT'A DOKUN.",
+  "CAM_01 // ACCESS TUNNEL & HUB": "CAM_01 // ERİŞİM TÜNELİ VE MERKEZ",
+  "CAM_02 // B1 STAIRWELL": "CAM_02 // B1 MERDİVEN BOŞLUĞU",
+  "CAM_03 // WAREHOUSE YARD": "CAM_03 // DEPO AVLUSU",
+  "Fictional animated CCTV view of the underground access tunnel and CRT computer hub": "Yeraltı erişim tüneli ve CRT bilgisayar merkezinin kurmaca animasyonlu CCTV görüntüsü",
+  "Fictional animated CCTV view of the abandoned B1 stairwell with fluorescent lighting and EXIT sign": "Floresan ışıklı ve EXIT tabelalı terk edilmiş B1 merdiven boşluğunun kurmaca animasyonlu CCTV görüntüsü",
+  "Fictional animated CCTV view of the green night-vision industrial warehouse yard with hanging chains": "Asılı zincirli ve yeşil gece görüşlü endüstriyel depo avlusunun kurmaca animasyonlu CCTV görüntüsü",
+  "POWER SURGE // ALL FOUR CRT MONITORS OVERLOAD IN THE HUB.": "GÜÇ DALGALANMASI // MERKEZDEKİ DÖRT CRT MONİTÖR AŞIRI YÜKLENDİ.",
+  "FLUORESCENT FAILURE // STAIRWELL DROPS TO EMERGENCY EXIT LIGHT.": "FLORESAN ARIZASI // MERDİVEN BOŞLUĞU YALNIZCA ACİL ÇIKIŞ IŞIĞINDA KALDI.",
+  "FLOODLIGHT BLOWOUT // NIGHT-VISION SIGNAL SEIZES ACROSS THE YARD.": "PROJEKTÖR PATLAMASI // AVLUDAKİ GECE GÖRÜŞÜ SİNYALİ KİLİTLENDİ.",
+  "FEED PAUSED // PRESS RESUME TO CONTINUE ANIMATED SCENE.": "GÖRÜNTÜ DURAKLATILDI // ANİMASYONLU SAHNEYİ SÜRDÜRMEK İÇİN SÜRDÜR'E BAS.",
 };
 
 export function getSavedLanguage(storage) {
