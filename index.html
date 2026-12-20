@@ -365,27 +365,54 @@
       </div>
     </div>
 
-    <!-- ============ MODAL: PERSONAL PHOTO VIEWER ============ -->
-    <div id="personal-photo-modal" class="modal personal-photo-modal" hidden>
-      <div class="modal__panel personal-photo-modal__panel" role="dialog" aria-modal="true" aria-labelledby="personal-photo-title">
-        <header class="panel__head personal-photo-modal__head">
-          <h2 id="personal-photo-title" class="personal-photo-modal__title">Nisahmet🤍</h2>
-          <button id="personal-photo-close" class="icon-btn" type="button" data-i18n-aria="server.personalPhotoCloseAria" aria-label="Nisahmet🤍 görselini kapat">×</button>
+    <!-- ============ FULLSCREEN: NISAHMET🤍 SECRET TERMINAL & PHOTO VIEWER ============ -->
+    <div id="personal-photo-modal" class="personal-terminal" hidden>
+      <div class="personal-terminal__scanlines" aria-hidden="true"></div>
+      <div class="personal-terminal__shell" role="dialog" aria-modal="true" aria-labelledby="personal-terminal-quote">
+        <header class="personal-terminal__topbar">
+          <span class="personal-terminal__badge">
+            <span class="personal-terminal__dot" aria-hidden="true"></span>
+            <span>Nisahmet🤍 // PRIVATE_NODE</span>
+          </span>
+          <button id="personal-photo-close" class="icon-btn" type="button" data-i18n-aria="server.personalPhotoCloseAria" aria-label="Nisahmet🤍 terminalini kapat">×</button>
         </header>
-        <div class="personal-photo-modal__body">
-          <img
-            id="personal-photo-img"
-            class="personal-photo-modal__image"
-            src="/assets/nisahmet.jpg"
-            alt="Nisahmet🤍"
-            width="500"
-            height="650"
-            loading="lazy"
-            decoding="async"
-          />
+
+        <div class="personal-terminal__header">
+          <p id="personal-terminal-quote" class="personal-terminal__quote">Hayattaki o kadar korkunç şeyin içinde, güzel olan tek şey.</p>
         </div>
-        <div class="personal-photo-modal__foot">
+
+        <div class="personal-terminal__console" role="log" aria-live="polite">
+          <div id="personal-terminal-lines" class="personal-terminal__lines"></div>
+          <span id="personal-terminal-cursor" class="personal-terminal__cursor" aria-hidden="true">█</span>
+        </div>
+
+        <div id="personal-terminal-actions" class="personal-terminal__actions" hidden>
+          <button id="personal-photo-reveal-btn" class="btn personal-terminal__open-btn" type="button">[ FOTOĞRAFI AÇ ]</button>
           <button id="personal-photo-close-btn" class="btn btn--ghost" type="button" data-i18n="server.personalPhotoClose">KAPAT</button>
+        </div>
+      </div>
+
+      <div id="personal-photo-viewer" class="personal-viewer" hidden>
+        <div class="personal-viewer__panel" role="dialog" aria-modal="true" aria-labelledby="personal-viewer-title">
+          <header class="panel__head personal-viewer__head">
+            <h2 id="personal-viewer-title" class="personal-viewer__title">NISAHMET🤍.jpg</h2>
+            <button id="personal-viewer-close" class="icon-btn" type="button" data-i18n-aria="server.personalPhotoCloseAria" aria-label="Nisahmet🤍 görselini kapat">×</button>
+          </header>
+          <div class="personal-viewer__body">
+            <img
+              id="personal-photo-img"
+              class="personal-viewer__image"
+              src="/assets/nisahmet.jpg"
+              alt="Nisahmet🤍"
+              width="500"
+              height="650"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <div class="personal-viewer__foot">
+            <button id="personal-viewer-close-btn" class="btn btn--ghost" type="button" data-i18n="server.personalPhotoClose">KAPAT</button>
+          </div>
         </div>
       </div>
     </div>

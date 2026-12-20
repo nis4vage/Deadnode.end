@@ -659,6 +659,13 @@ const modalClose = $("#modal-close");
 const personalPhotoModal = $("#personal-photo-modal");
 const personalPhotoClose = $("#personal-photo-close");
 const personalPhotoCloseBtn = $("#personal-photo-close-btn");
+const personalTerminalLines = $("#personal-terminal-lines");
+const personalTerminalCursor = $("#personal-terminal-cursor");
+const personalTerminalActions = $("#personal-terminal-actions");
+const personalPhotoRevealBtn = $("#personal-photo-reveal-btn");
+const personalPhotoViewer = $("#personal-photo-viewer");
+const personalViewerClose = $("#personal-viewer-close");
+const personalViewerCloseBtn = $("#personal-viewer-close-btn");
 const statusText = $("#status-text");
 const statusDot = document.querySelector(".status-dot");
 const app = $("#app");
@@ -1249,15 +1256,99 @@ function triggerConnectionImpact() {
   }, 760));
 }
 
+const PERSONAL_TERMINAL_SEQUENCE = [
+  { text: "UNKNOWN_NODE_57 // PRIVATE ARCHIVE", cls: "personal-terminal__line--header", pauseAfterMs: 360 },
+  { text: "CONNECTING TO PERSONAL MEMORY...", cls: "personal-terminal__line--connect", pauseAfterMs: 460 },
+  { text: "[OK] PRIVATE FILE FOUND", cls: "personal-terminal__line--ok", pauseAfterMs: 280 },
+  { text: "[OK] IMAGE DATA RESTORED", cls: "personal-terminal__line--ok", pauseAfterMs: 280 },
+  { text: "[OK] MEMORY PRESERVED", cls: "personal-terminal__line--ok", pauseAfterMs: 340 },
+  { text: "NISAHMET🤍.jpg", cls: "personal-terminal__line--file", pauseAfterMs: 260 },
+];
+let personalTerminalTimers = [];
+
+function clearPersonalTerminalTimers() {
+  personalTerminalTimers.forEach(clearTimeout);
+  personalTerminalTimers = [];
+}
+
+function openPersonalImageOverlay() {
+  if (!personalPhotoViewer) return;
+  personalPhotoViewer.hidden = false;
+  horrorAudio.playInteractionCue("file");
+  personalViewerClose?.focus();
+}
+
+function closePersonalImageOverlay() {
+  if (!personalPhotoViewer || personalPhotoViewer.hidden) return;
+  personalPhotoViewer.hidden = true;
+  personalPhotoRevealBtn?.focus();
+}
+
+function startPersonalTerminalAnimation() {
+  clearPersonalTerminalTimers();
+  if (!personalTerminalLines || !personalTerminalActions) return;
+  personalTerminalLines.replaceChildren();
+  personalTerminalActions.hidden = true;
+  if (personalTerminalCursor) personalTerminalCursor.hidden = false;
+
+  const instant = motionReduced || systemMotionReduced;
+  if (instant) {
+    PERSONAL_TERMINAL_SEQUENCE.forEach(({ text, cls }) => {
+      const p = document.createElement("p");
+      p.className = `personal-terminal__line ${cls}`;
+      p.textContent = text;
+      personalTerminalLines.appendChild(p);
+    });
+    personalTerminalActions.hidden = false;
+    return;
+  }
+
+  let lineIndex = 0;
+
+  function typeNextLine() {
+    if (!personalPhotoModal || personalPhotoModal.hidden) return;
+    if (lineIndex >= PERSONAL_TERMINAL_SEQUENCE.length) {
+      personalTerminalActions.hidden = false;
+      personalPhotoRevealBtn?.focus();
+      return;
+    }
+    const { text, cls, pauseAfterMs } = PERSONAL_TERMINAL_SEQUENCE[lineIndex];
+    const chars = Array.from(text);
+    const p = document.createElement("p");
+    p.className = `personal-terminal__line ${cls}`;
+    personalTerminalLines.appendChild(p);
+
+    let charIndex = 0;
+    function typeNextChar() {
+      if (!personalPhotoModal || personalPhotoModal.hidden) return;
+      charIndex += 1;
+      p.textContent = chars.slice(0, charIndex).join("");
+      if (charIndex < chars.length) {
+        personalTerminalTimers.push(window.setTimeout(typeNextChar, 26));
+      } else {
+        lineIndex += 1;
+        personalTerminalTimers.push(window.setTimeout(typeNextLine, pauseAfterMs));
+      }
+    }
+    personalTerminalTimers.push(window.setTimeout(typeNextChar, 24));
+  }
+
+  personalTerminalTimers.push(window.setTimeout(typeNextLine, 420));
+}
+
 function openPersonalPhotoViewer() {
   if (!personalPhotoModal) return;
+  if (personalPhotoViewer) personalPhotoViewer.hidden = true;
   personalPhotoModal.hidden = false;
   document.body.style.overflow = "hidden";
   horrorAudio.playInteractionCue("file");
   personalPhotoClose?.focus();
+  startPersonalTerminalAnimation();
 }
 
 function closePersonalPhotoViewer() {
+  clearPersonalTerminalTimers();
+  if (personalPhotoViewer) personalPhotoViewer.hidden = true;
   if (!personalPhotoModal || personalPhotoModal.hidden) return;
   personalPhotoModal.hidden = true;
   document.body.style.overflow = "";
@@ -1265,23 +1356,31 @@ function closePersonalPhotoViewer() {
   if (personalBtn && !serverInterface.hidden) personalBtn.focus();
 }
 
-/* Esc closes modal */
+/* Esc closes overlays in order: photo viewer -> secret terminal -> connect modal */
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && personalPhotoModal && !personalPhotoModal.hidden) {
+  if (e.key !== "Escape") return;
+  if (personalPhotoViewer && !personalPhotoViewer.hidden) {
+    closePersonalImageOverlay();
+    return;
+  }
+  if (personalPhotoModal && !personalPhotoModal.hidden) {
     closePersonalPhotoViewer();
     return;
   }
-  if (e.key === "Escape" && !modal.hidden) closeModal();
+  if (!modal.hidden) closeModal();
 });
 modal.addEventListener("click", (e) => {
   if (e.target === modal) closeModal();
 });
 modalClose.addEventListener("click", closeModal);
-personalPhotoModal?.addEventListener("click", (e) => {
-  if (e.target === personalPhotoModal) closePersonalPhotoViewer();
-});
 personalPhotoClose?.addEventListener("click", closePersonalPhotoViewer);
 personalPhotoCloseBtn?.addEventListener("click", closePersonalPhotoViewer);
+personalPhotoRevealBtn?.addEventListener("click", openPersonalImageOverlay);
+personalPhotoViewer?.addEventListener("click", (e) => {
+  if (e.target === personalPhotoViewer) closePersonalImageOverlay();
+});
+personalViewerClose?.addEventListener("click", closePersonalImageOverlay);
+personalViewerCloseBtn?.addEventListener("click", closePersonalImageOverlay);
 
 const STEPS = [
   { delay: 300,  bar: 8,  statusKey: "modal.locating", line: ["t-dim", "> initiating handshake protocol v0.57"] },
@@ -1670,6 +1769,9 @@ const BUTTON_SOUND_EXCLUSIONS = [
   "#modal-close",
   "#personal-photo-close",
   "#personal-photo-close-btn",
+  "#personal-photo-reveal-btn",
+  "#personal-viewer-close",
+  "#personal-viewer-close-btn",
   "[data-personal-photo]",
   "[data-terminal-command]",
   "button[type='submit']",
