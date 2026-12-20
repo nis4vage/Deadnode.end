@@ -1,0 +1,79 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 1447 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+14 TL
+(CLASSIFIED DOCUMENT 03 // RELAY CONTAINMENT) Tj
+T*
+(ACCESS: TRACE-4 REQUIRED | FILE DATE: 2026-11-04 | STATUS: PARTIALLY REDACTED) Tj
+T*
+() Tj
+T*
+(This document becomes available after the mirror route has been traced and MIRROR_MAP) Tj
+T*
+(has been read.) Tj
+T*
+(Containment protocol: FOLLOW SIGNAL retains a path to the unresolved archive buffer.) Tj
+T*
+(SEVER LINK prevents further relay traffic but permanently removes the available return) Tj
+T*
+(path for this session.) Tj
+T*
+([REDACTED: SOURCE IDENTITY]. No independent evidence confirms that the voice identified) Tj
+T*
+(as Nisa is transmitted from a person, rather than reconstructed from stored memory data.) Tj
+T*
+([REDACTED: ROUTE KEY]. The final hop in the mirror route points to the session that) Tj
+T*
+(opened BOOT.LOG. The route therefore contains a reference to the investigator's current) Tj
+T*
+(local archive session.) Tj
+T*
+(Preservation notice: choosing PURGE FOOTAGE destroys the current evidence copy; choosing) Tj
+T*
+(PRESERVE FOOTAGE retains it for review. Neither choice changes the source files supplied) Tj
+T*
+(with the simulation.) Tj
+T*
+(Final note: if the buffer asks for a response, do not answer. Record the exact wording) Tj
+T*
+(in LAST_PACKET.txt and close the relay.) Tj
+T*
+(Authorized by: SITE INCIDENT REVIEW // signature hash unavailable.) Tj
+T*
+() Tj
+T*
+(DEAD NODE // THE UNKNOWN SERVER  |  FICTIONAL ARCHIVE DOCUMENT) Tj
+T*
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000317 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1816
+%%EOF

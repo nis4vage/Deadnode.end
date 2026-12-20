@@ -1,0 +1,83 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 1681 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+14 TL
+(INCIDENT REPORT 04 // MIRROR SEGMENT 7) Tj
+T*
+(ACCESS: INTERNAL-3 | FILE DATE: 2026-11-04 | STATUS: OPEN / REDACTED) Tj
+T*
+() Tj
+T*
+(Summary: At 03:17 local time, mirror segment 7 restarted after the maintenance team) Tj
+T*
+(isolated power bus C. No corresponding power restoration event was recorded.) Tj
+T*
+(Timeline: 03:17:08 archive reboot; 03:17:12 legacy NISA credentials accepted; 03:18:01) Tj
+T*
+(CAM_01 frame hash diverged from the supplied reference; 03:18:02 CAM_02 returned a) Tj
+T*
+(reflection from a disconnected CRT; 03:18:03 CAM_03 buffer continued without a) Tj
+T*
+(registered camera source.) Tj
+T*
+(Witness accounts: Three operators entered the control room. Four silhouettes appear to) Tj
+T*
+(leave in the reconstructed still sequence. The additional silhouette is not consistently) Tj
+T*
+(visible in every frame.) Tj
+T*
+(Evidence limitation: the archive contains still image references with simulated, code-) Tj
+T*
+(driven overlays. It does not contain original motion footage, raw camera recordings, or) Tj
+T*
+(verified audio from the physical facility.) Tj
+T*
+(Assessment: The available material establishes an inconsistency between power,) Tj
+T*
+(authentication, and the archived images. It does not establish a supernatural cause or) Tj
+T*
+(the physical presence of a fourth operator.) Tj
+T*
+(Recommended action: preserve the local buffer, compare camera feeds independently, and) Tj
+T*
+(review SERVER_LOG_008.log before making a routing decision.) Tj
+T*
+(Redaction: [OPERATOR CONTACT DETAILS REMOVED] [EXTERNAL SITE IDENTIFIER REMOVED].) Tj
+T*
+() Tj
+T*
+(DEAD NODE // THE UNKNOWN SERVER  |  FICTIONAL ARCHIVE DOCUMENT) Tj
+T*
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000317 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+2050
+%%EOF

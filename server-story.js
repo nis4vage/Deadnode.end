@@ -1,3 +1,5 @@
+import { ARCHIVE_DOCUMENT_IDS } from "./document-archive.js";
+
 export const SECRET_FILES = [
   {
     id: "BOOT.LOG",
@@ -156,6 +158,7 @@ export function createStoryState() {
     traceVisited: false,
     ending: null,
     finalScarePlayed: false,
+    readDocumentIds: [],
   };
 }
 
@@ -217,7 +220,16 @@ export function normalizeStoryState(value) {
     finalScarePlayed: typeof state.finalScarePlayed === "boolean"
       ? state.finalScarePlayed
       : Boolean(ENDINGS.has(ending)),
+    readDocumentIds: safeUniqueList(state.readDocumentIds, ARCHIVE_DOCUMENT_IDS),
   };
+}
+
+export function recordArchiveDocumentRead(previousState, documentId) {
+  const state = normalizeStoryState(previousState);
+  if (ARCHIVE_DOCUMENT_IDS.has(documentId) && !state.readDocumentIds.includes(documentId)) {
+    state.readDocumentIds.push(documentId);
+  }
+  return state;
 }
 
 export function recordCameraScarePlayed(previousState, cameraId) {

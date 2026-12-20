@@ -1,0 +1,13 @@
+MIRROR_MAP // ROUTE TABLE
+ACCESS: TRACE-4 // AUTHORIZED BY INVESTIGATION
+IN-GAME TIMESTAMP: 2026-11-04 03:31:09
+
+NODE_57 -> RELAY_ICE_01 -> MIRROR_SEGMENT_7 -> ARCHIVE_LOCAL -> NODE_57
+
+The route does not leave the archive. Each successful trace loops to the session that opened the first record.
+
+Routing note: FOLLOW SIGNAL preserves the unresolved voice channel. SEVER LINK isolates the relay but destroys the path back to the source. Neither option establishes that Nisa is physically present.
+
+The route's final hop points back to the first person who opened BOOT.LOG.
+
+Cross-reference: UNKNOWN_SIGNAL.html, LAST_PACKET.txt.

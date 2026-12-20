@@ -8,8 +8,10 @@ import {
   processServerCommand,
   recordCameraScarePlayed,
   saveStoryState,
+  recordArchiveDocumentRead,
   STORY_CLUES,
 } from "./server-story.js";
+import { ARCHIVE_DOCUMENTS, getArchiveDocumentStatus } from "./document-archive.js";
 import { createHorrorAudioSystem } from "./audio-system.js";
 import { CAMERA_ANOMALY_SFX, createSoundtrackManager } from "./soundtrack-manager.js";
 import { createFinalScareSequence } from "./ending-sequence.js";
@@ -681,6 +683,19 @@ const serverTerminal = $(".server-interface__terminal");
 const serverTerminalForm = $("#server-terminal-form");
 const serverTerminalInput = $("#server-terminal-input");
 const serverStoryChoices = $("#server-story-choices");
+const documentArchive = $("#document-archive");
+const documentArchiveList = $("#document-archive-list");
+const documentArchiveSearch = $("#document-archive-search");
+const documentArchiveCategory = $("#document-archive-category");
+const documentArchiveFolder = $("#document-archive-folder");
+const documentArchiveCount = $("#document-archive-count");
+const documentArchiveClose = $("#document-archive-close");
+const archiveDocumentViewer = $("#archive-document-viewer");
+const archiveViewerTitle = $("#archive-viewer-title");
+const archiveViewerMeta = $("#archive-viewer-meta");
+const archiveViewerContent = $("#archive-viewer-content");
+const archiveViewerOriginal = $("#archive-viewer-original");
+const archiveViewerClose = $("#archive-viewer-close");
 const serverCamera = $("#server-camera");
 const serverTutorial = $("#server-tutorial");
 const serverGameplay = $("#server-gameplay");
@@ -732,6 +747,7 @@ let connected = false;
 let sequenceTimers = [];
 let currentStoryActions = [];
 let currentShowPersonalPhoto = false;
+let archiveVisible = false;
 let currentModalStatusKey = "modal.connecting";
 setLocalizedText(statusText, "UNKNOWN_NODE_57 — SIGNAL PRESENT");
 setLocalizedText(warningText, "UNAUTHORIZED CONNECTION DETECTED");
@@ -879,6 +895,7 @@ function setLanguage(language) {
   updateUptime();
   updateLocalizedDynamicText();
   updateCamera03Access();
+  if (archiveVisible) renderDocumentArchive();
 }
 
 document.addEventListener("click", (event) => {
@@ -1322,6 +1339,9 @@ function showServerInterface() {
 
 function returnToArchive() {
   closePersonalPhotoViewer();
+  archiveVisible = false;
+  documentArchive.hidden = true;
+  archiveDocumentViewer.hidden = true;
   closeCameraFeed();
   soundtrack.stopSfx();
   horrorAudio.setScene("opening");
@@ -1452,6 +1472,14 @@ function closePersonalPhotoViewer() {
 /* Esc closes overlays in order: photo viewer -> secret terminal -> connect modal */
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
+  if (archiveDocumentViewer && !archiveDocumentViewer.hidden) {
+    closeArchiveDocument();
+    return;
+  }
+  if (documentArchive && !documentArchive.hidden) {
+    closeDocumentArchive();
+    return;
+  }
   if (personalPhotoViewer && !personalPhotoViewer.hidden) {
     closePersonalImageOverlay();
     return;
@@ -1620,11 +1648,240 @@ function appendServerTerminalLine(text, type = "dim") {
   serverTerminal.scrollTop = serverTerminal.scrollHeight;
 }
 
+function archiveFormatLabel(format) {
+  return format === "IMAGE" ? "IMG" : format;
+}
+
+const archiveFileSizes = new Map();
+const archiveSizeRequests = new Set();
+
+function requestArchiveFileSize(doc) {
+  if (archiveFileSizes.has(doc.id) || archiveSizeRequests.has(doc.id)) return;
+  archiveSizeRequests.add(doc.id);
+  fetch(doc.path, { method: "HEAD", cache: "force-cache" })
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      archiveFileSizes.set(doc.id, Number(response.headers.get("content-length")) || null);
+    })
+    .catch(() => archiveFileSizes.set(doc.id, null))
+    .finally(() => {
+      archiveSizeRequests.delete(doc.id);
+      if (archiveVisible && !documentArchive.hidden) renderDocumentArchive();
+    });
+}
+
+function renderDocumentArchive() {
+  if (!documentArchiveList) return;
+  const category = documentArchiveCategory?.value ?? "all";
+  const folder = documentArchiveFolder?.value ?? "all";
+  const query = String(documentArchiveSearch?.value ?? "").trim().toLowerCase();
+  const filtered = ARCHIVE_DOCUMENTS.filter((doc) => {
+    const status = getArchiveDocumentStatus(doc, serverStoryState);
+    return (category === "all" || doc.category === category)
+      && (folder === "all" || doc.folder === folder)
+      && (!query || `${doc.fileName} ${doc.title} ${doc.category} ${doc.folder} ${doc.access}`.toLowerCase().includes(query));
+  });
+
+  documentArchiveList.replaceChildren();
+  filtered.forEach((doc) => {
+    requestArchiveFileSize(doc);
+    const status = getArchiveDocumentStatus(doc, serverStoryState);
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `document-archive__card${status.locked ? " document-archive__card--locked" : ""}`;
+    card.disabled = status.locked;
+    card.setAttribute("aria-label", `${doc.fileName} — ${status.locked ? t("archive.status.locked", currentLanguage) : status.read ? t("archive.status.read", currentLanguage) : t("archive.status.unread", currentLanguage)}${status.reason ? `. ${status.reason}` : ""}`);
+
+    const head = document.createElement("span");
+    head.className = "document-archive__card-head";
+    const icon = document.createElement("span");
+    icon.className = "document-archive__icon";
+    icon.textContent = archiveFormatLabel(doc.format);
+    const state = document.createElement("span");
+    state.className = "document-archive__status";
+    state.textContent = t(status.locked ? "archive.status.locked" : status.read ? "archive.status.read" : "archive.status.unread", currentLanguage);
+    head.append(icon, state);
+
+    const filename = document.createElement("span");
+    filename.className = "document-archive__filename";
+    filename.textContent = doc.fileName;
+    const title = document.createElement("span");
+    title.className = "document-archive__title";
+    title.textContent = `${doc.title} // ${doc.category}`;
+    const metadata = document.createElement("span");
+    metadata.className = "document-archive__card-meta";
+    const bytes = archiveFileSizes.get(doc.id);
+    const sizeText = Number.isFinite(bytes) ? `${bytes.toLocaleString()} B` : archiveSizeRequests.has(doc.id) ? "SIZE CHECK…" : "SIZE UNAVAILABLE";
+    metadata.textContent = `${doc.date} · ${doc.access} · ${sizeText}`;
+    card.append(head, filename, title);
+    if (status.locked) {
+      const lock = document.createElement("span");
+      lock.className = "document-archive__lock";
+      lock.textContent = `LOCKED // ${status.reason}`;
+      card.appendChild(lock);
+    }
+    card.appendChild(metadata);
+    if (!status.locked) card.addEventListener("click", () => openArchiveDocument(doc));
+    documentArchiveList.appendChild(card);
+  });
+
+  // Nisahmet🤍 is deliberately kept out of ordinary horror records and always last.
+  const personalCard = document.createElement("button");
+  personalCard.type = "button";
+  personalCard.className = "document-archive__card document-archive__card--personal";
+  personalCard.setAttribute("aria-label", "Nisahmet🤍 personal memory file");
+  const personalHead = document.createElement("span");
+  personalHead.className = "document-archive__card-head";
+  const personalIcon = document.createElement("span");
+  personalIcon.className = "document-archive__icon";
+  personalIcon.textContent = "IMG";
+  const personalStatus = document.createElement("span");
+  personalStatus.className = "document-archive__status";
+  personalStatus.textContent = "PRIVATE";
+  personalHead.append(personalIcon, personalStatus);
+  const personalName = document.createElement("span");
+  personalName.className = "document-archive__filename";
+  personalName.textContent = "Nisahmet🤍";
+  const personalTitle = document.createElement("span");
+  personalTitle.className = "document-archive__title";
+  personalTitle.textContent = t("archive.personalFile", currentLanguage);
+  const personalMeta = document.createElement("span");
+  personalMeta.className = "document-archive__card-meta";
+  const personalBytes = archiveFileSizes.get("personal-photo");
+  personalMeta.textContent = `PRIVATE_NODE · ${Number.isFinite(personalBytes) ? `${personalBytes.toLocaleString()} B` : "OPTIONAL"}`;
+  if (!archiveFileSizes.has("personal-photo") && !archiveSizeRequests.has("personal-photo")) {
+    archiveSizeRequests.add("personal-photo");
+    fetch("/assets/nisahmet.jpg", { method: "HEAD", cache: "force-cache" })
+      .then((response) => archiveFileSizes.set("personal-photo", Number(response.headers.get("content-length")) || null))
+      .catch(() => archiveFileSizes.set("personal-photo", null))
+      .finally(() => {
+        archiveSizeRequests.delete("personal-photo");
+        if (archiveVisible && !documentArchive.hidden) renderDocumentArchive();
+      });
+  }
+  personalCard.append(personalHead, personalName, personalTitle, personalMeta);
+  personalCard.addEventListener("click", openPersonalPhotoViewer);
+  documentArchiveList.appendChild(personalCard);
+
+  if (documentArchiveCount) {
+    documentArchiveCount.textContent = t("archive.documentCount", currentLanguage, {
+      visible: filtered.length + 1,
+      total: ARCHIVE_DOCUMENTS.length + 1,
+    });
+  }
+}
+
+async function openArchiveDocument(doc) {
+  const status = getArchiveDocumentStatus(doc, serverStoryState);
+  if (status.locked) return;
+  if (doc.storyFile) runServerCommand(`READ ${doc.storyFile}`);
+  serverStoryState = recordArchiveDocumentRead(serverStoryState, doc.id);
+  storyPersistenceAvailable = saveStoryState(serverStoryState);
+  renderStoryProgress();
+  renderDocumentArchive();
+  documentArchive.hidden = true;
+  archiveDocumentViewer.hidden = false;
+  archiveViewerTitle.textContent = doc.fileName;
+  archiveViewerMeta.textContent = `${doc.format} · ${doc.category} · ${doc.date} · ACCESS ${doc.access}`;
+  archiveViewerOriginal.href = doc.path;
+  archiveViewerContent.replaceChildren();
+
+  if (doc.format === "PDF" || doc.format === "HTML") {
+    const frame = document.createElement("iframe");
+    frame.title = doc.fileName;
+    frame.src = doc.path;
+    if (doc.format === "HTML") frame.setAttribute("sandbox", "allow-same-origin");
+    archiveViewerContent.appendChild(frame);
+    return;
+  }
+
+  if (doc.format === "IMAGE") {
+    const image = document.createElement("img");
+    image.src = doc.path;
+    image.alt = doc.title;
+    image.addEventListener("error", () => showArchiveLoadError());
+    archiveViewerContent.appendChild(image);
+    return;
+  }
+
+  const pre = document.createElement("pre");
+  pre.textContent = t("archive.loading", currentLanguage);
+  archiveViewerContent.appendChild(pre);
+  try {
+    const response = await fetch(doc.path, { cache: "force-cache" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    pre.textContent = await response.text();
+    const size = response.headers.get("content-length");
+    if (size) archiveViewerMeta.textContent += ` · ${Number(size).toLocaleString()} BYTES`;
+  } catch {
+    showArchiveLoadError();
+  }
+}
+
+function showArchiveLoadError() {
+  const error = document.createElement("p");
+  error.className = "archive-viewer__error";
+  error.textContent = t("archive.documentLoadError", currentLanguage);
+  archiveViewerContent.replaceChildren(error);
+}
+
+function closeArchiveDocument() {
+  if (!archiveDocumentViewer || archiveDocumentViewer.hidden) return;
+  archiveDocumentViewer.hidden = true;
+  documentArchive.hidden = false;
+  documentArchiveSearch?.focus();
+}
+
+function openDocumentArchive() {
+  archiveVisible = true;
+  archiveDocumentViewer.hidden = true;
+  documentArchive.hidden = false;
+  documentArchiveSearch.value = "";
+  if (documentArchiveCategory) documentArchiveCategory.value = "all";
+  if (documentArchiveFolder) documentArchiveFolder.value = "all";
+  renderDocumentArchive();
+  serverStoryChoices.hidden = true;
+  documentArchive.scrollIntoView({ block: "nearest", behavior: motionReduced ? "auto" : "smooth" });
+}
+
+function closeDocumentArchive() {
+  archiveVisible = false;
+  documentArchive.hidden = true;
+  archiveDocumentViewer.hidden = true;
+  if (currentShowPersonalPhoto) {
+    renderServerChoices(currentStoryActions, { showPersonalPhoto: true });
+  }
+}
+
+function initializeDocumentArchiveFilters() {
+  const categories = [...new Set(ARCHIVE_DOCUMENTS.map(({ category }) => category))];
+  const folders = [...new Set(ARCHIVE_DOCUMENTS.map(({ folder }) => folder))];
+  categories.forEach((category) => {
+    const option = document.createElement("option");
+    option.value = category;
+    option.textContent = category;
+    documentArchiveCategory.appendChild(option);
+  });
+  folders.forEach((folderName) => {
+    const option = document.createElement("option");
+    option.value = folderName;
+    option.textContent = folderName;
+    documentArchiveFolder.appendChild(option);
+  });
+  documentArchiveSearch?.addEventListener("input", renderDocumentArchive);
+  documentArchiveCategory?.addEventListener("change", renderDocumentArchive);
+  documentArchiveFolder?.addEventListener("change", renderDocumentArchive);
+  documentArchiveClose?.addEventListener("click", closeDocumentArchive);
+  archiveViewerClose?.addEventListener("click", closeArchiveDocument);
+}
+
+initializeDocumentArchiveFilters();
+
 function renderServerChoices(actions, { showPersonalPhoto = false } = {}) {
   currentStoryActions = actions;
   currentShowPersonalPhoto = Boolean(showPersonalPhoto);
   serverStoryChoices.replaceChildren();
-  serverStoryChoices.hidden = actions.length === 0 && !currentShowPersonalPhoto;
+  serverStoryChoices.hidden = archiveVisible || (actions.length === 0 && !currentShowPersonalPhoto);
   actions.forEach((action) => {
     const button = document.createElement("button");
     button.className = `btn btn--ghost${action.disabled ? " server-interface__choice--sealed" : ""}`;
@@ -1654,6 +1911,9 @@ function renderServerChoices(actions, { showPersonalPhoto = false } = {}) {
 
 function resetServerTerminal() {
   closePersonalPhotoViewer();
+  archiveVisible = false;
+  documentArchive.hidden = true;
+  archiveDocumentViewer.hidden = true;
   cancelFinalScare();
   closeCameraFeed();
   serverStoryState = createStoryState();
@@ -1727,7 +1987,15 @@ function runServerCommand(rawCommand) {
     openPersonalPhotoViewer();
     return;
   }
+  if (canonicalCommand === "FILES" && result.showPersonalPhoto) {
+    openDocumentArchive();
+  } else if (!canonicalCommand.startsWith("READ ")) {
+    archiveVisible = false;
+    documentArchive.hidden = true;
+    archiveDocumentViewer.hidden = true;
+  }
   renderServerChoices(result.actions, { showPersonalPhoto: Boolean(result.showPersonalPhoto) });
+  if (archiveVisible && !documentArchive.hidden) renderDocumentArchive();
   renderCameraFeed(result.camera);
   const nextScene = getStoryAudioScene();
   horrorAudio.setScene(nextScene);

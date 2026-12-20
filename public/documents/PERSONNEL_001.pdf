@@ -1,0 +1,79 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 1500 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+14 TL
+(PERSONNEL FILE 001 // NISA) Tj
+T*
+(ACCESS: PERSONNEL-2 | FILE DATE: 2026-11-04 | STATUS: MISSING) Tj
+T*
+() Tj
+T*
+(Identity: Nisa \(surname withheld by site policy\). Role: archive systems engineer, night) Tj
+T*
+(shift, mirror segment 7.) Tj
+T*
+(Employment record: joined the facility during the mirror archive commissioning.) Tj
+T*
+(Authorized maintenance account NISA was disabled after the first unexplained overnight) Tj
+T*
+(session, then used again at 03:17 on 2026-11-04.) Tj
+T*
+(Training notes: familiar with relay isolation, offline camera buffers, and legacy voice) Tj
+T*
+(archive recovery. No access to physical camera control after 2026-10-29.) Tj
+T*
+(Incident correlation: badge access logs place Nisa in the archive corridor before power) Tj
+T*
+(bus C was cut. The same logs show no exit scan. CAMERA 01 reference frames later show an) Tj
+T*
+(unexplained shadow moving against the emergency light.) Tj
+T*
+(Supervisor note: Nisa repeatedly described the empty room as the room between frames.) Tj
+T*
+(Personnel interviews could not establish whether this referred to a physical room or a) Tj
+T*
+(playback artifact.) Tj
+T*
+(Investigator caution: a matching voice in the archive is not proof of a living speaker.) Tj
+T*
+(Do not infer location or identity from voice playback alone.) Tj
+T*
+(Related records: BOOT.LOG, NISA.MEMO, INCIDENT_REPORT_04.pdf, SERVER_LOG_008.log.) Tj
+T*
+() Tj
+T*
+(DEAD NODE // THE UNKNOWN SERVER  |  FICTIONAL ARCHIVE DOCUMENT) Tj
+T*
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000317 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1869
+%%EOF

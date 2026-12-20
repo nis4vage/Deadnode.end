@@ -1,0 +1,13 @@
+INCIDENT_57 // CONTROL ROOM REPORT
+ACCESS: INTERNAL // STATUS: PARTIALLY REDACTED
+IN-GAME TIMESTAMP: 2026-11-04 03:22:45
+
+At 03:17 the archive segment restarted without a power restore. Three operators entered the control room to isolate the mirror route. The camera record shows four silhouettes leaving the room.
+
+Operator Nisa was listed as both the missing person and the report author. The signature hash on the report matches her deactivated maintenance account. No physical exit record exists for her badge.
+
+Witness statement: The extra silhouette moved only while all local monitors were dark. On frame restoration it was absent from the room and present in the monitor reflection.
+
+Evidence status: Preserve the original CCTV references. The original source files were not found in the facility filesystem. This archive contains only the supplied still references and simulated overlays.
+
+Cross-reference: CAM_01_REVIEW.txt, CAM_02_REVIEW.txt, CLASSIFIED_03.pdf.

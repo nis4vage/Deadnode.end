@@ -1,0 +1,14 @@
+DEAD NODE // THE UNKNOWN SERVER
+PRIVATE BUFFER // NISA.MEMO
+CLASSIFICATION: PERSONNEL // ACCESS: ARCHIVE-02
+IN-GAME TIMESTAMP: 2026-11-04 03:22:41
+
+If this copy reached the archive, the mirror has already started collecting voices. It does not predict what a person will say. It takes the memory attached to the voice and plays it back until someone answers.
+
+I stayed inside the archive because every relay outside it was repeating the same three seconds. The empty room is not empty when the monitors are off.
+
+If the terminal sounds like me, ask what I called the empty room. Do not answer anything else.
+
+Handwritten postscript: I called it the room between frames.
+
+Cross-reference: PERSONNEL_001.pdf, CAM_INDEX.html, INCIDENT_REPORT_04.pdf.
