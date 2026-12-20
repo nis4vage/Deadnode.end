@@ -127,6 +127,7 @@ export function createHorrorAudioSystem({
   let introSilenced = false;
   let lastCameraCue = null;
   let lastInteractionCue = null;
+  let lastInteractionAt = -Infinity;
   let lastJumpscareVariant = null;
   let lastTypingAt = -Infinity;
 
@@ -474,7 +475,7 @@ export function createHorrorAudioSystem({
   }
 
   function playCctvStatic() {
-    if (!isEnabled() || !context || context.state !== "running") return;
+    if (!isEnabled() || !context || context.state !== "running" || finaleSilenced || introSilenced) return;
     stopTransient();
     const now = audioTime();
     const duration = 0.2;
@@ -499,8 +500,10 @@ export function createHorrorAudioSystem({
   function playInteractionCue(kind) {
     const cue = INTERACTION_CUES[kind];
     if (!cue || !isEnabled() || !context || context.state !== "running" || finaleSilenced || introSilenced) return false;
-    stopTransient();
     const now = audioTime();
+    if (lastInteractionCue === kind && now - lastInteractionAt < 0.07) return false;
+    lastInteractionAt = now;
+    stopTransient();
     const nodes = [];
     const sources = [];
     cue.notes.forEach((frequency, index) => {
@@ -711,8 +714,62 @@ export function createHorrorAudioSystem({
   function playTraceHeartbeat() {
     if (!isEnabled() || !context || context.state !== "running" || finaleSilenced || introSilenced) return false;
     stopTransient();
-    playAtmosphericCue("heartbeat");
-    return Boolean(activeTransient);
+    const now = audioTime();
+    const duration = 1.38;
+    const nodes = [];
+    const sources = [];
+    const create = (factory) => {
+      const node = factory();
+      nodes.push(node);
+      return node;
+    };
+
+    const pulse = create(() => context.createOscillator());
+    pulse.type = "sine";
+    pulse.frequency.setValueAtTime(48, now);
+    pulse.frequency.linearRampToValueAtTime(64, now + duration);
+    const pulseGain = create(() => context.createGain());
+    pulseGain.gain.setValueAtTime(0.001, now);
+    const beats = [
+      [0.0, 0.042, 0.16],
+      [0.24, 0.032, 0.38],
+      [0.54, 0.052, 0.69],
+      [0.74, 0.038, 0.88],
+      [0.98, 0.062, 1.16],
+      [1.18, 0.044, 1.36],
+    ];
+    beats.forEach(([start, peak, end]) => {
+      pulseGain.gain.setValueAtTime(0.001, now + start);
+      pulseGain.gain.linearRampToValueAtTime(peak, now + start + 0.03);
+      pulseGain.gain.exponentialRampToValueAtTime(0.001, now + end);
+    });
+    pulse.connect(pulseGain);
+    pulseGain.connect(outputGain);
+    sources.push(pulse);
+    pulse.start(now);
+    pulse.stop(now + duration + 0.02);
+
+    const riser = create(() => context.createOscillator());
+    riser.type = "triangle";
+    riser.frequency.setValueAtTime(92, now);
+    riser.frequency.exponentialRampToValueAtTime(248, now + duration);
+    const riserFilter = create(() => context.createBiquadFilter());
+    riserFilter.type = "bandpass";
+    riserFilter.Q.setValueAtTime(3.2, now);
+    riserFilter.frequency.setValueAtTime(180, now);
+    riserFilter.frequency.exponentialRampToValueAtTime(760, now + duration);
+    const riserGain = create(() => context.createGain());
+    makeEnvelope(riserGain, now, 0.028, duration * 0.78, duration);
+    riser.connect(riserFilter);
+    riserFilter.connect(riserGain);
+    riserGain.connect(outputGain);
+    sources.push(riser);
+    riser.start(now);
+    riser.stop(now + duration + 0.02);
+
+    registerTransient(nodes, sources, duration);
+    lastInteractionCue = "trace";
+    return true;
   }
 
   function playIntroBuildup(durationSeconds = 1.28) {
@@ -806,6 +863,7 @@ export function createHorrorAudioSystem({
     const now = audioTime();
     if (!cameraId && now - lastJumpscareTime < 1.25) return false;
     lastJumpscareTime = now;
+    if (outputGain) automate(outputGain.gain, masterVolume, 0.01);
     const profile = CAMERA_SOUND_PROFILES[cameraId] ?? GENERIC_SCARE_PROFILES[kind] ?? GENERIC_SCARE_PROFILES.ending;
     lastJumpscareVariant = cameraId ? `camera-${cameraId}` : kind;
     const impactAt = now + clamp(Number(impactDelay) || 0, 0, 1.5);

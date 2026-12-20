@@ -244,6 +244,18 @@ test("ending cards, guidance, and static camera scare notices have complete tran
     "Fictional static archive frame of overlapping human-like faces",
     "Choose RESCUE NISA",
     "Open CAMERA 03",
+    "RECOVERED",
+    "CAM_03 FOOTAGE",
+    "! LOCAL SAVE COULD NOT BE READ // START NEW GAME TO CREATE A CLEAN SAVE.",
+    "REVISIT 04 // The figure now stands on the camera's side of the corridor.",
+    "REVISIT 05 // A second shadow moves while the corridor remains empty.",
+    "REVISIT 06 // The timestamp advances, but the figure walks backward.",
+    "REVISIT 04 // A face appears on a monitor that is not connected.",
+    "REVISIT 05 // A figure moves behind the racks while its reflection stays still.",
+    "REVISIT 06 // The CRTs show this room from an angle with no camera.",
+    "REVISIT 04 // The overlapping faces move in different directions.",
+    "REVISIT 05 // The figure appears closer in every frame that is missing.",
+    "REVISIT 06 // The reflection turns toward the camera before you do.",
   ]) {
     assert.notEqual(translateStoryText(source, "tr"), source, source);
     assert.equal(translateStoryText(source, "en"), source);

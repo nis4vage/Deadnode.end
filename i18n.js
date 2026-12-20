@@ -744,6 +744,19 @@ const STORY_TR = {
   "FLUORESCENT FAILURE // STAIRWELL DROPS TO EMERGENCY EXIT LIGHT.": "FLORESAN ARIZASI // MERDİVEN BOŞLUĞU YALNIZCA ACİL ÇIKIŞ IŞIĞINDA KALDI.",
   "FLOODLIGHT BLOWOUT // NIGHT-VISION SIGNAL SEIZES ACROSS THE YARD.": "PROJEKTÖR PATLAMASI // AVLUDAKİ GECE GÖRÜŞÜ SİNYALİ KİLİTLENDİ.",
   "FEED PAUSED // PRESS RESUME TO CONTINUE ANIMATED SCENE.": "GÖRÜNTÜ DURAKLATILDI // ANİMASYONLU SAHNEYİ SÜRDÜRMEK İÇİN SÜRDÜR'E BAS.",
+  "RECOVERED": "KURTARILDI",
+  "NISA": "NİSA",
+  "CAM_03 FOOTAGE": "CAM_03 GÖRÜNTÜSÜ",
+  "! LOCAL SAVE COULD NOT BE READ // START NEW GAME TO CREATE A CLEAN SAVE.": "! YEREL KAYIT OKUNAMADI // TEMİZ BİR KAYIT OLUŞTURMAK İÇİN YENİ OYUN BAŞLAT.",
+  "REVISIT 04 // The figure now stands on the camera's side of the corridor.": "YENİDEN ZİYARET 04 // Siluet artık koridorun kameranın bulunduğu tarafında duruyor.",
+  "REVISIT 05 // A second shadow moves while the corridor remains empty.": "YENİDEN ZİYARET 05 // Koridor boş kalırken ikinci bir gölge hareket ediyor.",
+  "REVISIT 06 // The timestamp advances, but the figure walks backward.": "YENİDEN ZİYARET 06 // Zaman damgası ilerliyor ama siluet geriye doğru yürüyor.",
+  "REVISIT 04 // A face appears on a monitor that is not connected.": "YENİDEN ZİYARET 04 // Bağlı olmayan bir monitörde yüz beliriyor.",
+  "REVISIT 05 // A figure moves behind the racks while its reflection stays still.": "YENİDEN ZİYARET 05 // Yansıması kıpırdamazken rafların arkasında bir siluet hareket ediyor.",
+  "REVISIT 06 // The CRTs show this room from an angle with no camera.": "YENİDEN ZİYARET 06 // CRT'ler bu odayı hiçbir kameranın bulunmadığı bir açıdan gösteriyor.",
+  "REVISIT 04 // The overlapping faces move in different directions.": "YENİDEN ZİYARET 04 // Üst üste binmiş yüzler farklı yönlere hareket ediyor.",
+  "REVISIT 05 // The figure appears closer in every frame that is missing.": "YENİDEN ZİYARET 05 // Siluet, kayıp olan her karede daha yakında beliriyor.",
+  "REVISIT 06 // The reflection turns toward the camera before you do.": "YENİDEN ZİYARET 06 // Yansıma, sen dönmeden önce kameraya dönüyor.",
 };
 
 export function getSavedLanguage(storage) {

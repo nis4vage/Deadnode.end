@@ -33,10 +33,10 @@ const cameraOneScene = cameraImage("dead-node-cam01-tunnel", [688, 1376]);
 const cameraTwoScene = cameraImage("dead-node-cam02-stairwell", [640, 1200]);
 const cameraThreeScene = cameraImage("dead-node-cam03-warehouse", [640, 1200]);
 
-/* ============================================================
+/* ------------------------------------------------------------
    DEAD NODE — homepage simulation
    Everything here is fictional. No real network activity.
-   ============================================================ */
+   ------------------------------------------------------------ */
 
 const $ = (sel) => document.querySelector(sel);
 let currentLanguage = getSavedLanguage();
@@ -156,12 +156,15 @@ function pushLog(text, cls = "") {
   const pad = (n) => String(n).padStart(2, "0");
   const line = document.createElement("p");
   line.className = `log__line ${cls}`.trim();
-  line.dataset.sourceText = text;
   const time = document.createElement("span");
   time.className = "log__time";
   time.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  const body = document.createElement("span");
+  body.className = "log__text";
+  body.dataset.sourceText = text;
+  body.textContent = translateStoryText(text, currentLanguage);
   line.appendChild(time);
-  line.appendChild(document.createTextNode(translateStoryText(text, currentLanguage)));
+  line.appendChild(body);
   logEl.appendChild(line);
   while (logEl.children.length > 40) logEl.removeChild(logEl.firstChild);
   logEl.scrollTop = logEl.scrollHeight;
@@ -1285,6 +1288,10 @@ function closeModal() {
   if (!connected) connectBtn.focus();
 }
 
+function getStoryAudioScene() {
+  return ENDING_AUDIO_SCENES[serverStoryState.ending] ?? `chapter-${getCurrentChapter(serverStoryState).number}`;
+}
+
 function showServerInterface() {
   const wasHidden = serverInterface.hidden;
   connected = true;
@@ -1304,7 +1311,7 @@ function showServerInterface() {
   renderStoryProgress();
   if (wasHidden) announceStoryProgress();
   window.setTimeout(() => {
-    const targetScene = ENDING_AUDIO_SCENES[serverStoryState.ending] ?? `chapter-${getCurrentChapter(serverStoryState).number}`;
+    const targetScene = getStoryAudioScene();
     soundtrack.setScene(targetScene, { fadeMs: 1100 });
     if (soundEnabled) {
       horrorAudio.setScene(targetScene);
@@ -1506,6 +1513,9 @@ connectBtn.addEventListener("click", () => {
   STEPS.forEach((step) => {
     sequenceTimers.push(setTimeout(() => {
       appendLine(step.line[0], step.line[1]);
+      if (step.line[1].startsWith("< UNKNOWN_NODE_57:")) {
+        horrorAudio.playInteractionCue("notification");
+      }
       modalBar.style.width = step.bar + "%";
       currentModalStatusKey = step.statusKey;
       modalStatus.textContent = t(step.statusKey, currentLanguage);
@@ -1685,24 +1695,30 @@ function runServerCommand(rawCommand) {
   storyPersistenceAvailable = saveStoryState(serverStoryState);
   storySaveCorrupted = false;
   result.lines.forEach(({ text, type }) => appendServerTerminalLine(text, type));
-  const hasError = result.lines.some(({ type }) => type === "red");
+  const hasExplicitError = result.lines.some(({ text }) => text.startsWith("!"));
+  const hasIncomingMessage = result.lines.some(({ text }) =>
+    text.startsWith("< UNKNOWN_NODE_57:") || text.startsWith("UNKNOWN_NODE_57:") || text.startsWith("NISA:"),
+  );
   const successfulChoice = canonicalCommand.startsWith("CHOOSE ")
     && result.lines.some(({ text }) => /CHOICE SAVED|DECISION UPDATED|DECISION ALREADY SAVED|ENDING SAVED LOCALLY/.test(text));
   const traceActivation = canonicalCommand === "TRACE"
     && result.lines.some(({ text }) => text.startsWith("SIMULATED TRACE"));
-  const warning = result.lines.some(({ type, text }) =>
-    type === "red" && /SEALED|LOCKED|UNAVAILABLE|NOT FOUND|REQUIREMENT|WARNING|MISSING/.test(text),
+  const warning = result.lines.some(({ text }) =>
+    text.startsWith("!") && /SEALED|LOCKED|UNAVAILABLE|NOT FOUND|REQUIREMENT|WARNING|MISSING/.test(text),
   );
   if (successfulChoice && ["CHOOSE FOLLOW SIGNAL", "CHOOSE SEVER LINK"].includes(canonicalCommand)) {
     horrorAudio.playInteractionCue("traceComplete");
   } else if (successfulChoice) horrorAudio.playInteractionCue("choice");
   else if (traceActivation) {
     horrorAudio.playTraceHeartbeat();
-  } else if (hasError) horrorAudio.playInteractionCue(warning ? "warning" : "error");
+  } else if (hasExplicitError) horrorAudio.playInteractionCue(warning ? "warning" : "error");
   else if (canonicalCommand.startsWith("READ ")) {
     horrorAudio.playInteractionCue(openingNewFile ? "unlock" : "file");
-  } else if (canonicalCommand === "START INVESTIGATION") horrorAudio.playInteractionCue("notification");
-  else if (!result.camera && !result.exit) horrorAudio.playInteractionCue("success");
+  } else if (canonicalCommand === "START INVESTIGATION" || hasIncomingMessage) {
+    horrorAudio.playInteractionCue("notification");
+  } else if (!result.camera && !result.exit) {
+    horrorAudio.playInteractionCue("command");
+  }
   if (!storyPersistenceAvailable) {
     appendServerTerminalLine("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", "red");
     horrorAudio.playInteractionCue("error");
@@ -1713,7 +1729,7 @@ function runServerCommand(rawCommand) {
   }
   renderServerChoices(result.actions, { showPersonalPhoto: Boolean(result.showPersonalPhoto) });
   renderCameraFeed(result.camera);
-  const nextScene = ENDING_AUDIO_SCENES[serverStoryState.ending] ?? `chapter-${getCurrentChapter(serverStoryState).number}`;
+  const nextScene = getStoryAudioScene();
   horrorAudio.setScene(nextScene);
   if (!serverStoryState.ending) soundtrack.setScene(nextScene, { fadeMs: 850 });
   renderStoryProgress();
@@ -2107,6 +2123,10 @@ if (soundEnabled) {
 document.addEventListener("visibilitychange", () => {
   cctvAnimator.setHidden(document.hidden);
   if (document.hidden) {
+    if (endingScareActive) {
+      cancelFinalScare();
+      renderEnding();
+    }
     horrorAudio.suspend();
     soundtrack.suspend();
   } else if (soundEnabled) {
@@ -2115,6 +2135,9 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 window.addEventListener("pagehide", () => {
+  cancelFinalScare();
+  clearSequence();
+  cctvAnimator.stop();
   horrorAudio.dispose();
   soundtrack.dispose();
 });

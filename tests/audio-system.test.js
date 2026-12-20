@@ -406,3 +406,43 @@ test("opening silence remains silent during volume adjustments and includes a fi
   assert.equal(audio.playIntroBuildup(), undefined, "the buildup must not restart during the blackout");
   audio.dispose();
 });
+
+test("repeated identical interaction cues are rate-limited and TRACE plays a multi-layer tension ramp", async () => {
+  let enabled = true;
+  const context = new FakeAudioContext();
+  const audio = createHorrorAudioSystem({
+    isEnabled: () => enabled,
+    audioContextFactory: () => context,
+    random: () => 0.5,
+  });
+
+  await audio.unlock();
+  assert.equal(audio.playInteractionCue("command"), true);
+  assert.equal(audio.playInteractionCue("command"), false, "identical interaction cue inside cooldown must be throttled");
+  assert.equal(audio.playInteractionCue("error"), true, "a distinct cue replaces immediately without stacking");
+  context.currentTime += 0.1;
+  assert.equal(audio.playInteractionCue("error"), true, "identical cue is allowed again after cooldown");
+
+  const nodesBeforeTrace = context.nodes.length;
+  assert.equal(audio.playTraceHeartbeat(), true);
+  const traceOscillators = context.nodes.slice(nodesBeforeTrace).filter((node) => node.kind === "oscillator");
+  assert.equal(traceOscillators.length, 2, "TRACE tension ramp layers a heartbeat pulse and rising filtered sweep");
+  assert.equal(audio.getState().lastInteractionCue, "trace");
+  assert.equal(audio.getState().ambienceRunning, true, "TRACE does not cut out the continuous chapter bed");
+
+  for (const chapter of ["chapter-1", "chapter-2", "chapter-3", "chapter-4", "chapter-5"]) {
+    await audio.setScene(chapter);
+    assert.equal(audio.getState().scene, chapter);
+    assert.equal(audio.getState().ambienceRunning, true);
+  }
+
+  audio.silenceForFinalScare();
+  audio.setVolume(0.5);
+  assert.equal(context.nodes[0].gain.value, 0, "volume change during final blackout stays silent");
+  assert.equal(audio.playFinalJumpscare({ impactDelay: 0.78 }), true);
+  assert.equal(context.nodes[0].gain.value, 0.5, "final jumpscare restores master volume on reveal");
+
+  enabled = false;
+  await audio.setEnabled(false);
+  audio.dispose();
+});

@@ -57,15 +57,27 @@ test("final scare holds black, reveals once, then transitions to the ending", ()
   assert.equal(sequence.start(callbacks), false, "an active scare cannot be started a second time");
   assert.deepEqual(events, [["blackout", 0]]);
 
+  assert.ok(
+    FINAL_SCARE_TIMING.normal.blackout >= 3000 && FINAL_SCARE_TIMING.normal.blackout <= 4000,
+    "normal final scare blackout must hold complete black for 3-4 seconds",
+  );
+  assert.ok(
+    FINAL_SCARE_TIMING.reducedMotion.blackout >= 3000 && FINAL_SCARE_TIMING.reducedMotion.blackout <= 4000,
+    "reduced-motion final scare blackout must also hold complete black for 3-4 seconds",
+  );
+
   clock.advance(FINAL_SCARE_TIMING.normal.blackout - 1);
   assert.equal(events.length, 1, "the screen remains black for the full delay");
   clock.advance(1);
   assert.deepEqual(events[1], ["face", FINAL_SCARE_TIMING.normal.blackout]);
   clock.advance(FINAL_SCARE_TIMING.normal.face);
-  assert.deepEqual(events[2], ["ending", 3900]);
+  assert.deepEqual(events[2], ["ending", FINAL_SCARE_TIMING.normal.blackout + FINAL_SCARE_TIMING.normal.face]);
   assert.equal(sequence.active, true, "the ending transition is still completing");
   clock.advance(FINAL_SCARE_TIMING.normal.transition);
-  assert.deepEqual(events[3], ["complete", 4400]);
+  assert.deepEqual(events[3], [
+    "complete",
+    FINAL_SCARE_TIMING.normal.blackout + FINAL_SCARE_TIMING.normal.face + FINAL_SCARE_TIMING.normal.transition,
+  ]);
   assert.equal(sequence.active, false);
   assert.equal(clock.pendingCount, 0);
 });

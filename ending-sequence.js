@@ -1,6 +1,6 @@
 export const FINAL_SCARE_TIMING = Object.freeze({
-  normal: Object.freeze({ blackout: 2500, face: 1400, transition: 500 }),
-  reducedMotion: Object.freeze({ blackout: 2200, face: 1400, transition: 250 }),
+  normal: Object.freeze({ blackout: 3500, face: 1400, transition: 500 }),
+  reducedMotion: Object.freeze({ blackout: 3000, face: 1400, transition: 250 }),
 });
 
 export function createFinalScareSequence({
