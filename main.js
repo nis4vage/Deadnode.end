@@ -12,6 +12,7 @@ import {
 } from "./server-story.js";
 import { createHorrorAudioSystem } from "./audio-system.js";
 import { createFinalScareSequence } from "./ending-sequence.js";
+import { createOpeningSequence } from "./opening-sequence.js";
 import { createCctvAnimator } from "./cctv-animator.js";
 import {
   getSavedLanguage,
@@ -1726,11 +1727,9 @@ function setSoundEnabled(enabled, { feedback = true } = {}) {
 function unlockAudioOnGesture(event) {
   if (!soundEnabled || audioGestureUnlocked) return;
   const target = event.target instanceof Element
-    ? event.target.closest("#sound-toggle, #server-sound-toggle, #enter-silent-btn")
+    ? event.target.closest("#sound-toggle, #server-sound-toggle")
     : null;
   if (target) return;
-  const introGateElement = document.querySelector("#intro-gate");
-  if (introGateElement && !introGateElement.hidden) return;
   horrorAudio.unlock().then((started) => {
     if (!started) return;
     audioGestureUnlocked = true;
@@ -1777,17 +1776,15 @@ motionPreferenceQuery.addEventListener("change", (event) => {
   updateMotionUi();
 });
 
-/* ---------------- Opening CCTV jumpscare (once per session, user-gated) ---------------- */
+/* ---------------- Opening jumpscare (once per fresh launch) ---------------- */
 const introScare = $("#intro-scare");
-const introGate = $("#intro-gate");
-const enterSoundBtn = $("#enter-sound-btn");
-const enterSilentBtn = $("#enter-silent-btn");
-const introClock = $("#intro-clock");
-const introFeedLabel = $("#intro-feed-label");
 const INTRO_STORAGE_KEY = "dead_node_intro_seen";
+const openingSequence = createOpeningSequence();
+let openingIntroInitialized = false;
 
 function runOpeningIntro() {
-  if (!introScare || !introGate) return;
+  if (openingIntroInitialized || !introScare) return;
+  openingIntroInitialized = true;
   if (window.location.hash === "#unknown-server") return;
 
   const introParam = new URLSearchParams(window.location.search).get("intro");
@@ -1802,13 +1799,10 @@ function runOpeningIntro() {
   if (alreadySeen && !forceIntro) return;
 
   let finished = false;
-  let sequenceStarted = false;
-  const timers = [];
   const INTRO_CLASSES = [
-    "intro-scare--emerge",
-    "intro-scare--merge",
-      "intro-scare--silence",
-    "intro-scare--strike",
+    "intro-scare--darkness",
+    "intro-scare--impact",
+    "intro-scare--fade-black",
     "intro-scare--exit",
   ];
 
@@ -1825,16 +1819,34 @@ function runOpeningIntro() {
     }
   }
 
+  function unlockIntroAudioSilently() {
+    if (!soundEnabled || audioGestureUnlocked) return;
+    horrorAudio.unlock().then((started) => {
+      if (!started) return;
+      audioGestureUnlocked = true;
+      window.removeEventListener("pointerdown", unlockIntroAudioSilently);
+      window.removeEventListener("keydown", unlockIntroAudioSilently);
+      window.removeEventListener("pointerdown", unlockAudioOnGesture);
+      window.removeEventListener("keydown", unlockAudioOnGesture);
+    });
+  }
+
+  function cleanupIntroListeners() {
+    document.removeEventListener("keydown", onIntroKey);
+    window.removeEventListener("pagehide", onIntroPageHide);
+    window.removeEventListener("pointerdown", unlockIntroAudioSilently);
+    window.removeEventListener("keydown", unlockIntroAudioSilently);
+  }
+
   function finishIntro() {
     if (finished) return;
     finished = true;
-    timers.forEach(clearTimeout);
+    openingSequence.cancel({ markCompleted: true });
+    cleanupIntroListeners();
     setIntroStage(null);
-    introGate.hidden = true;
     introScare.hidden = true;
     introScare.setAttribute("aria-hidden", "true");
     document.body.style.overflow = "";
-    document.removeEventListener("keydown", onIntroKey);
     horrorAudio.resumeAfterOpeningScare();
   }
 
@@ -1845,77 +1857,47 @@ function runOpeningIntro() {
     }
   }
 
-  function startSequence() {
-    if (sequenceStarted || finished) return;
-    sequenceStarted = true;
-    markIntroSeen();
-    introGate.hidden = true;
-
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || motionReduced) {
-      finishIntro();
-      return;
-    }
-
-    const now = new Date();
-    const pad = (n) => String(n).padStart(2, "0");
-    if (introClock) {
-      introClock.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-    }
-
-    /* Step 1: Brief pitch-black screen */
-    setIntroStage(null);
-
-    /* Step 2: Faint overlapping faces emerge in the darkness + subtle buildup hum */
-    timers.push(setTimeout(() => {
-      if (introFeedLabel) setLocalizedText(introFeedLabel, "FEED UNSTABLE // CAM-57");
-      setIntroStage("intro-scare--emerge");
-      horrorAudio.playIntroBuildup(1.26);
-    }, 650));
-
-    /* Step 3: Faces blend together and swell toward the camera */
-    timers.push(setTimeout(() => {
-      if (introFeedLabel) setLocalizedText(introFeedLabel, "SIGNAL OVERLAP // DO NOT LOOK");
-      setIntroStage("intro-scare--merge");
-    }, 2100));
-
-    /* Brief silence before the reveal clears the continuous soundtrack. */
-    timers.push(setTimeout(() => {
-      setIntroStage("intro-scare--silence");
-      horrorAudio.silenceForOpeningScare();
-    }, 3300));
-
-    /* Step 4: Sudden VHS/red glitch distortion, shake, and synchronized horror sting */
-    timers.push(setTimeout(() => {
-      if (introFeedLabel) setLocalizedText(introFeedLabel, "SIGNAL BREACH // CAM-57");
-      setIntroStage("intro-scare--strike");
-      horrorAudio.playOpeningJumpscare();
-    }, 4250));
-
-    /* Step 5: Rapid cut to the untouched DEAD NODE homepage */
-    timers.push(setTimeout(() => {
-      introScare.classList.add("intro-scare--exit");
-    }, 5000));
-
-    timers.push(setTimeout(finishIntro, 5400));
+  function onIntroPageHide() {
+    openingSequence.cancel({ markCompleted: false });
+    cleanupIntroListeners();
   }
 
-  enterSoundBtn?.addEventListener("click", () => {
-    setSoundEnabled(true, { feedback: false });
-    startSequence();
-  }, { once: true });
-
-  enterSilentBtn?.addEventListener("click", () => {
-    setSoundEnabled(false);
-    startSequence();
-  }, { once: true });
-
-  setIntroStage(null);
+  markIntroSeen();
   introScare.hidden = false;
   introScare.removeAttribute("aria-hidden");
-  introGate.hidden = false;
   document.body.style.overflow = "hidden";
   document.addEventListener("keydown", onIntroKey);
-  enterSoundBtn?.focus();
+  window.addEventListener("pagehide", onIntroPageHide, { once: true });
+
+  if (soundEnabled) {
+    window.addEventListener("pointerdown", unlockIntroAudioSilently, { passive: true });
+    window.addEventListener("keydown", unlockIntroAudioSilently);
+  }
+
+  openingSequence.start({
+    reducedMotion: motionReduced || systemMotionReduced,
+    onDarkness: () => {
+      horrorAudio.silenceForOpeningScare();
+      setIntroStage("intro-scare--darkness");
+    },
+    onImpact: () => {
+      setIntroStage("intro-scare--impact");
+      if (soundEnabled) {
+        if (!horrorAudio.playOpeningJumpscare()) {
+          horrorAudio.unlock().then((started) => {
+            if (started && !finished) horrorAudio.playOpeningJumpscare();
+          });
+        }
+      }
+    },
+    onFadeToBlack: () => {
+      setIntroStage("intro-scare--fade-black");
+    },
+    onExit: () => {
+      setIntroStage("intro-scare--exit");
+    },
+    onComplete: finishIntro,
+  });
 }
 
 runOpeningIntro();

@@ -124,48 +124,41 @@
     </div>
     <div class="horror-vhs" aria-hidden="true"></div>
 
-    <!-- ============ OPENING CCTV JUMPSCARE (SESSION ONCE) ============ -->
+    <!-- ============ OPENING JUMPSCARE (ONCE PER LAUNCH) ============ -->
     <div id="intro-scare" class="intro-scare" aria-hidden="true" hidden>
-      <div id="intro-gate" class="intro-gate" role="dialog" aria-modal="true" aria-labelledby="intro-gate-title" hidden>
-        <div class="intro-gate__panel">
-          <div class="language-picker intro-gate__language" role="group" data-i18n-aria="language.selector" aria-label="Dil seçimi">
-            <span class="language-picker__label" data-i18n="language.label">Dil</span>
-            <button type="button" class="language-picker__button" data-language="tr" aria-pressed="true">TR</button>
-            <button type="button" class="language-picker__button" data-language="en" aria-pressed="false">EN</button>
-          </div>
-          <p class="intro-gate__kicker" data-i18n="intro.kicker">ARŞİV ERİŞİMİ // CAM-57</p>
-          <h2 id="intro-gate-title" class="intro-gate__title">DEAD NODE</h2>
-          <p class="intro-gate__copy">
-            <span data-i18n="intro.copy">Kurtarılmış bir analog görüntü bulundu. Sinyali yeniden kurmak için ses önerilir.</span>
-          </p>
-          <div class="intro-gate__actions">
-            <button id="enter-sound-btn" class="btn btn--primary" type="button">
-              <span class="btn__label" data-i18n="intro.sound">SES AÇIK GİR</span>
-              <span class="btn__scan" aria-hidden="true"></span>
-            </button>
-            <button id="enter-silent-btn" class="btn btn--ghost" type="button">
-              <span data-i18n="intro.silent">SESSİZ GİR</span>
-            </button>
-          </div>
-        </div>
-      </div>
       <div class="intro-scare__stage">
-        <div class="intro-scare__silhouette" aria-hidden="true"></div>
-        <div class="intro-scare__faces"></div>
-        <div class="intro-scare__faces-echo"></div>
-        <div class="intro-scare__static"></div>
-        <div class="intro-scare__tear"></div>
-        <div class="intro-scare__flash"></div>
-        <div class="intro-scare__hud">
-          <div class="intro-scare__hud-top">
-            <span class="intro-scare__rec"><span class="intro-scare__dot"></span>REC // CAM-57</span>
-            <time id="intro-clock">00:00:00</time>
-          </div>
-          <div class="intro-scare__hud-bottom">
-            <span id="intro-feed-label" data-i18n="intro.feedUnstable">GÖRÜNTÜ KARARSIZ // CAM-57</span>
-            <span>VHS-LP</span>
-          </div>
+        <div class="intro-scare__creature-wrap" aria-hidden="true">
+          <img
+            id="intro-scare-image"
+            class="intro-scare__creature"
+            src="/assets/opening-jumpscare.jpg"
+            alt=""
+            width="675"
+            height="1200"
+            decoding="async"
+            fetchpriority="high"
+          />
+          <img
+            class="intro-scare__rgb intro-scare__rgb--r"
+            src="/assets/opening-jumpscare.jpg"
+            alt=""
+            width="675"
+            height="1200"
+            aria-hidden="true"
+            decoding="async"
+          />
+          <img
+            class="intro-scare__rgb intro-scare__rgb--c"
+            src="/assets/opening-jumpscare.jpg"
+            alt=""
+            width="675"
+            height="1200"
+            aria-hidden="true"
+            decoding="async"
+          />
         </div>
+        <div class="intro-scare__vhs" aria-hidden="true"></div>
+        <div class="intro-scare__white-flash" aria-hidden="true"></div>
       </div>
     </div>
     <div id="ending-scare" class="ending-scare" aria-hidden="true" hidden>
