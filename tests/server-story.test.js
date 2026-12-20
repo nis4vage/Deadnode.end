@@ -324,3 +324,16 @@ test("EXIT leaves the local game state intact and unknown commands fail explicit
   assert.deepEqual(run(state, "EXIT").state, state);
   assert.match(run(state, "FORMAT C:").lines[0].text, /COMMAND NOT RECOGNIZED/);
 });
+
+test("FILES exposes optional Nisahmet🤍 personal photo without changing archive count or story state", () => {
+  const state = startGame();
+  const files = run(state, "FILES");
+  assert.equal(SECRET_FILES.length, 6);
+  assert.equal(files.actions.length, 6);
+  assert.equal(files.showPersonalPhoto, true);
+  assert.equal(files.personalPhoto, undefined);
+
+  const opened = run(state, "READ Nisahmet🤍");
+  assert.deepEqual(opened.personalPhoto, { name: "Nisahmet🤍", src: "/assets/nisahmet.jpg" });
+  assert.deepEqual(opened.state, state);
+});

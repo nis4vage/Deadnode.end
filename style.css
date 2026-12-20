@@ -2523,6 +2523,75 @@ main {
   opacity: 0.52;
 }
 
+.server-interface__choice--personal {
+  border-color: rgba(242, 232, 236, 0.34);
+  background: rgba(242, 232, 236, 0.045);
+  color: #f3eaee;
+  letter-spacing: 0.06em;
+  text-transform: none !important;
+}
+
+.server-interface__choice--personal:hover,
+.server-interface__choice--personal:focus-visible {
+  border-color: rgba(246, 224, 232, 0.62);
+  background: rgba(242, 232, 236, 0.1);
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(242, 224, 232, 0.12);
+}
+
+.personal-photo-modal__panel {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+  border-color: rgba(242, 232, 236, 0.3);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.86), 0 0 36px rgba(242, 228, 234, 0.08);
+}
+
+.personal-photo-modal__title {
+  margin: 0;
+  color: #f5eef1;
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: none !important;
+}
+
+.personal-photo-modal__body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(14px, 3vw, 22px);
+  overflow: auto;
+  background: rgba(6, 7, 10, 0.94);
+}
+
+.personal-photo-modal__image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(68dvh, 650px);
+  object-fit: contain;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+
+.personal-photo-modal__foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(8, 9, 12, 0.92);
+}
+
+.personal-photo-modal__foot .btn {
+  min-height: 40px;
+  padding: 8px 18px;
+}
+
 .server-interface__ending[data-ending="rescue-nisa"] {
   border-color: rgba(61, 220, 132, 0.38);
   box-shadow: inset 3px 0 rgba(61, 220, 132, 0.36), 0 0 38px rgba(61, 220, 132, 0.05);

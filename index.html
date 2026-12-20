@@ -365,6 +365,31 @@
       </div>
     </div>
 
+    <!-- ============ MODAL: PERSONAL PHOTO VIEWER ============ -->
+    <div id="personal-photo-modal" class="modal personal-photo-modal" hidden>
+      <div class="modal__panel personal-photo-modal__panel" role="dialog" aria-modal="true" aria-labelledby="personal-photo-title">
+        <header class="panel__head personal-photo-modal__head">
+          <h2 id="personal-photo-title" class="personal-photo-modal__title">Nisahmet🤍</h2>
+          <button id="personal-photo-close" class="icon-btn" type="button" data-i18n-aria="server.personalPhotoCloseAria" aria-label="Nisahmet🤍 görselini kapat">×</button>
+        </header>
+        <div class="personal-photo-modal__body">
+          <img
+            id="personal-photo-img"
+            class="personal-photo-modal__image"
+            src="/assets/nisahmet.jpg"
+            alt="Nisahmet🤍"
+            width="500"
+            height="650"
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
+        <div class="personal-photo-modal__foot">
+          <button id="personal-photo-close-btn" class="btn btn--ghost" type="button" data-i18n="server.personalPhotoClose">KAPAT</button>
+        </div>
+      </div>
+    </div>
+
     <main id="server-interface" class="server-interface" aria-labelledby="server-interface-title" hidden>
       <header class="server-interface__header">
         <a class="brand" href="#unknown-server" data-i18n-aria="server.brand" aria-label="Bilinmeyen sunucu terminali">

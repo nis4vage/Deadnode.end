@@ -533,6 +533,7 @@ export function processServerCommand(previousState, rawCommand) {
         reason: lockReason ? `UNLOCK: ${lockReason}` : `Open ${file.title}`,
       });
     }
+    result.showPersonalPhoto = true;
     result.lines.push(line("OPEN A RECORD WITH: READ <FILE_ID> // SEALED RECORDS SHOW THEIR REQUIREMENTS.", "dim"));
     return result;
   }
@@ -542,7 +543,13 @@ export function processServerCommand(previousState, rawCommand) {
       result.lines.push(line("! SELECT START INVESTIGATION BEFORE OPENING ARCHIVE FILES.", "red"));
       return result;
     }
+    const rawTarget = command.slice(5).trim();
     const fileId = upper.slice(5).trim();
+    if (fileId === "NISAHMET🤍" || fileId === "NISAHMET" || rawTarget === "Nisahmet🤍") {
+      result.showPersonalPhoto = true;
+      result.personalPhoto = { name: "Nisahmet🤍", src: "/assets/nisahmet.jpg" };
+      return result;
+    }
     const file = FILES_BY_ID.get(fileId);
     if (!file) {
       result.lines.push(line("! FILE NOT FOUND // TYPE FILES TO LIST THE SIX ARCHIVED RECORDS.", "red"));

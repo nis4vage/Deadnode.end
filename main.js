@@ -656,6 +656,9 @@ const serverNewGameBtn = $("#server-new-game-btn");
 const serverSoundToggle = $("#server-sound-toggle");
 const serverMotionToggle = $("#server-motion-toggle");
 const modalClose = $("#modal-close");
+const personalPhotoModal = $("#personal-photo-modal");
+const personalPhotoClose = $("#personal-photo-close");
+const personalPhotoCloseBtn = $("#personal-photo-close-btn");
 const statusText = $("#status-text");
 const statusDot = document.querySelector(".status-dot");
 const app = $("#app");
@@ -714,6 +717,7 @@ let connecting = false;
 let connected = false;
 let sequenceTimers = [];
 let currentStoryActions = [];
+let currentShowPersonalPhoto = false;
 let currentModalStatusKey = "modal.connecting";
 setLocalizedText(statusText, "UNKNOWN_NODE_57 — SIGNAL PRESENT");
 setLocalizedText(warningText, "UNAUTHORIZED CONNECTION DETECTED");
@@ -849,7 +853,7 @@ function updateLocalizedDynamicText() {
   updateSoundUi();
   updateMotionUi();
   renderStoryProgress();
-  renderServerChoices(currentStoryActions);
+  renderServerChoices(currentStoryActions, { showPersonalPhoto: currentShowPersonalPhoto });
   refreshCameraLanguage();
 }
 
@@ -1222,6 +1226,7 @@ function showServerInterface() {
 }
 
 function returnToArchive() {
+  closePersonalPhotoViewer();
   closeCameraFeed();
   horrorAudio.setScene("opening");
   serverInterface.hidden = true;
@@ -1244,14 +1249,39 @@ function triggerConnectionImpact() {
   }, 760));
 }
 
+function openPersonalPhotoViewer() {
+  if (!personalPhotoModal) return;
+  personalPhotoModal.hidden = false;
+  document.body.style.overflow = "hidden";
+  horrorAudio.playInteractionCue("file");
+  personalPhotoClose?.focus();
+}
+
+function closePersonalPhotoViewer() {
+  if (!personalPhotoModal || personalPhotoModal.hidden) return;
+  personalPhotoModal.hidden = true;
+  document.body.style.overflow = "";
+  const personalBtn = serverStoryChoices?.querySelector("[data-personal-photo='true']");
+  if (personalBtn && !serverInterface.hidden) personalBtn.focus();
+}
+
 /* Esc closes modal */
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && personalPhotoModal && !personalPhotoModal.hidden) {
+    closePersonalPhotoViewer();
+    return;
+  }
   if (e.key === "Escape" && !modal.hidden) closeModal();
 });
 modal.addEventListener("click", (e) => {
   if (e.target === modal) closeModal();
 });
 modalClose.addEventListener("click", closeModal);
+personalPhotoModal?.addEventListener("click", (e) => {
+  if (e.target === personalPhotoModal) closePersonalPhotoViewer();
+});
+personalPhotoClose?.addEventListener("click", closePersonalPhotoViewer);
+personalPhotoCloseBtn?.addEventListener("click", closePersonalPhotoViewer);
 
 const STEPS = [
   { delay: 300,  bar: 8,  statusKey: "modal.locating", line: ["t-dim", "> initiating handshake protocol v0.57"] },
@@ -1393,10 +1423,11 @@ function appendServerTerminalLine(text, type = "dim") {
   serverTerminal.scrollTop = serverTerminal.scrollHeight;
 }
 
-function renderServerChoices(actions) {
+function renderServerChoices(actions, { showPersonalPhoto = false } = {}) {
   currentStoryActions = actions;
+  currentShowPersonalPhoto = Boolean(showPersonalPhoto);
   serverStoryChoices.replaceChildren();
-  serverStoryChoices.hidden = actions.length === 0;
+  serverStoryChoices.hidden = actions.length === 0 && !currentShowPersonalPhoto;
   actions.forEach((action) => {
     const button = document.createElement("button");
     button.className = `btn btn--ghost${action.disabled ? " server-interface__choice--sealed" : ""}`;
@@ -1410,9 +1441,22 @@ function renderServerChoices(actions) {
     }
     serverStoryChoices.appendChild(button);
   });
+  if (currentShowPersonalPhoto) {
+    const personalBtn = document.createElement("button");
+    personalBtn.className = "btn btn--ghost server-interface__choice--personal";
+    personalBtn.type = "button";
+    personalBtn.dataset.personalPhoto = "true";
+    personalBtn.textContent = "Nisahmet🤍";
+    const openLabel = t("server.personalPhotoOpen", currentLanguage);
+    personalBtn.title = openLabel;
+    personalBtn.setAttribute("aria-label", openLabel);
+    personalBtn.addEventListener("click", openPersonalPhotoViewer);
+    serverStoryChoices.appendChild(personalBtn);
+  }
 }
 
 function resetServerTerminal() {
+  closePersonalPhotoViewer();
   cancelFinalScare();
   closeCameraFeed();
   serverStoryState = createStoryState();
@@ -1422,7 +1466,7 @@ function resetServerTerminal() {
     serverTerminal.removeChild(serverTerminal.lastElementChild);
   }
   serverTerminal.scrollTop = serverTerminal.scrollHeight;
-  renderServerChoices([]);
+  renderServerChoices([], { showPersonalPhoto: false });
   renderStoryProgress();
   horrorAudio.setScene(`chapter-${getCurrentChapter(serverStoryState).number}`);
   if (!storyPersistenceAvailable) {
@@ -1474,7 +1518,11 @@ function runServerCommand(rawCommand) {
     appendServerTerminalLine("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", "red");
     horrorAudio.playInteractionCue("error");
   }
-  renderServerChoices(result.actions);
+  if (result.personalPhoto) {
+    openPersonalPhotoViewer();
+    return;
+  }
+  renderServerChoices(result.actions, { showPersonalPhoto: Boolean(result.showPersonalPhoto) });
   renderCameraFeed(result.camera);
   horrorAudio.setScene(`chapter-${getCurrentChapter(serverStoryState).number}`);
   renderStoryProgress();
@@ -1620,6 +1668,9 @@ const BUTTON_SOUND_EXCLUSIONS = [
   "#camera-pause-btn",
   "#camera-close-btn",
   "#modal-close",
+  "#personal-photo-close",
+  "#personal-photo-close-btn",
+  "[data-personal-photo]",
   "[data-terminal-command]",
   "button[type='submit']",
 ];
