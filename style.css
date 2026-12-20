@@ -2846,6 +2846,238 @@ body.server-motion-reduced .personal-viewer__panel {
   }
 }
 
+.server-interface__camera-visit-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+}
+
+.server-interface__camera-visit {
+  color: rgba(232, 230, 227, 0.78);
+}
+
+.server-interface__camera-level {
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
+  background: rgba(10, 12, 11, 0.78);
+  color: #8ee6b1;
+}
+
+.server-interface__camera-level[data-level="2"] {
+  border-color: rgba(230, 198, 108, 0.36);
+  color: #ead087;
+}
+
+.server-interface__camera-level[data-level="3"] {
+  border-color: rgba(235, 134, 66, 0.44);
+  color: #f3a46e;
+}
+
+.server-interface__camera-level[data-level="4"],
+.server-interface__camera-level[data-level="5"] {
+  border-color: rgba(224, 27, 47, 0.56);
+  background: rgba(62, 8, 14, 0.52);
+  color: #ff8e99;
+}
+
+/* ============ TIMED ESCALATION & CAMERA-ISOLATED ANOMALY LAYERS ============ */
+.cctv-anomaly {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease-out, transform 0.38s ease-out;
+}
+
+.cctv-stage--freeze .cctv-stage__image {
+  filter: contrast(1.24) saturate(0.75) brightness(0.92);
+  transform: scale(1.012) translateX(2px);
+}
+
+/* Camera 01 — Service Corridor / Access Tunnel (NO Camera 03 creature) */
+.cctv-cam01-distant-shadow {
+  left: 46%;
+  bottom: 24%;
+  width: 7%;
+  height: 28%;
+  background: radial-gradient(ellipse 50% 45% at 50% 48%, rgba(4, 6, 8, 0.88), rgba(4, 6, 8, 0.36) 62%, transparent 80%);
+  filter: blur(2.5px);
+}
+
+.cctv-stage[data-anomaly="01-v2-shadow"] .cctv-cam01-distant-shadow {
+  opacity: 0.72;
+}
+
+.cctv-stage[data-anomaly="01-v4-relocated-shadow"] .cctv-cam01-distant-shadow {
+  left: 33%;
+  bottom: 18%;
+  width: 10%;
+  height: 36%;
+  opacity: 0.86;
+}
+
+.cctv-cam01-shifted-detail {
+  left: 58%;
+  bottom: 14%;
+  width: 14%;
+  height: 22%;
+  background: linear-gradient(160deg, rgba(12, 16, 18, 0.75), rgba(0, 0, 0, 0.25) 65%, transparent);
+  border-left: 2px solid rgba(190, 210, 200, 0.16);
+}
+
+.cctv-stage[data-anomaly="01-v3-shift"] .cctv-cam01-shifted-detail {
+  opacity: 0.78;
+  transform: translateX(-10px) skewX(-3deg);
+}
+
+.cctv-cam01-corridor-silhouette {
+  left: 41%;
+  bottom: 15%;
+  width: 11%;
+  height: 48%;
+  background:
+    radial-gradient(ellipse 36% 18% at 50% 14%, rgba(6, 7, 10, 0.94), transparent 72%),
+    linear-gradient(180deg, transparent 16%, rgba(4, 5, 8, 0.92) 32%, rgba(4, 5, 8, 0.82) 85%, transparent);
+  filter: blur(1.4px);
+}
+
+.cctv-stage[data-anomaly="01-v5-silhouette"] .cctv-cam01-corridor-silhouette {
+  opacity: 0.9;
+  transform: scale(1.04);
+}
+
+/* Camera 02 — Server Room / Stairwell (NO Camera 01 anomalies, NO Camera 03 creature) */
+.cctv-cam02-rack-leds {
+  inset: 18% 12% 36% 12%;
+  background:
+    radial-gradient(circle 4px at 22% 38%, rgba(255, 62, 74, 0.85), transparent 70%),
+    radial-gradient(circle 4px at 26% 52%, rgba(92, 240, 148, 0.8), transparent 70%),
+    radial-gradient(circle 4px at 78% 42%, rgba(255, 62, 74, 0.8), transparent 70%);
+}
+
+.cctv-stage[data-anomaly="02-v1-leds"] .cctv-cam02-rack-leds {
+  opacity: 0.55;
+}
+
+.cctv-stage[data-anomaly="02-v2-irregular-leds"] .cctv-cam02-rack-leds {
+  opacity: 0.92;
+  filter: drop-shadow(0 0 8px rgba(255, 42, 62, 0.55));
+}
+
+.cctv-cam02-glass-reflection {
+  right: 16%;
+  top: 20%;
+  width: 18%;
+  height: 42%;
+  background:
+    radial-gradient(ellipse 35% 18% at 52% 20%, rgba(226, 236, 242, 0.34), transparent 70%),
+    linear-gradient(180deg, transparent 22%, rgba(196, 212, 224, 0.22) 48%, transparent 86%);
+  mix-blend-mode: screen;
+  filter: blur(1.6px);
+}
+
+.cctv-stage[data-anomaly="02-v3-reflection"] .cctv-cam02-glass-reflection {
+  opacity: 0.86;
+}
+
+.cctv-cam02-rack-shift {
+  left: 14%;
+  top: 16%;
+  width: 22%;
+  height: 62%;
+  background: linear-gradient(90deg, rgba(6, 9, 12, 0.72), rgba(224, 27, 47, 0.14) 52%, transparent);
+}
+
+.cctv-stage[data-anomaly="02-v4-rack-shift"] .cctv-cam02-rack-shift {
+  opacity: 0.84;
+  transform: translateX(6px);
+}
+
+.cctv-cam02-rack-silhouette {
+  left: 58%;
+  bottom: 16%;
+  width: 12%;
+  height: 50%;
+  background:
+    radial-gradient(ellipse 38% 16% at 50% 14%, rgba(5, 6, 8, 0.95), transparent 70%),
+    linear-gradient(180deg, transparent 18%, rgba(4, 5, 7, 0.92) 34%, rgba(4, 5, 7, 0.78) 88%, transparent);
+  filter: blur(1.3px);
+}
+
+.cctv-stage[data-anomaly="02-v5-silhouette"] .cctv-cam02-rack-silhouette {
+  opacity: 0.92;
+  transform: translateX(-8px);
+}
+
+/* Camera 03 — Dedicated Pale, Elongated, Long-Limbed Creature (EXCLUSIVELY Camera 03) */
+.cctv-cam03-creature {
+  left: 62%;
+  bottom: 24%;
+  width: 9%;
+  height: 44%;
+  background:
+    /* Pale elongated head */
+    radial-gradient(ellipse 26% 12% at 50% 10%, rgba(232, 236, 230, 0.86), rgba(180, 192, 184, 0.32) 65%, transparent 78%),
+    /* Hollow dark eye sockets */
+    radial-gradient(circle 2px at 46% 10%, rgba(10, 12, 12, 0.92), transparent 80%),
+    radial-gradient(circle 2px at 54% 10%, rgba(10, 12, 12, 0.92), transparent 80%),
+    /* Thin elongated torso */
+    linear-gradient(180deg, transparent 16%, rgba(214, 222, 214, 0.68) 24%, rgba(178, 188, 180, 0.48) 54%, transparent 62%),
+    /* Unnaturally long thin limbs */
+    linear-gradient(174deg, transparent 20%, rgba(216, 224, 216, 0.56) 24%, transparent 28%),
+    linear-gradient(186deg, transparent 20%, rgba(216, 224, 216, 0.56) 24%, transparent 28%),
+    linear-gradient(177deg, transparent 50%, rgba(200, 210, 202, 0.52) 56%, rgba(160, 170, 164, 0.2) 94%, transparent),
+    linear-gradient(183deg, transparent 50%, rgba(200, 210, 202, 0.52) 56%, rgba(160, 170, 164, 0.2) 94%, transparent);
+  filter: blur(1.1px) drop-shadow(0 0 12px rgba(218, 230, 220, 0.18));
+}
+
+.cctv-stage[data-anomaly="03-v2-far-silhouette"] .cctv-cam03-creature {
+  left: 69%;
+  bottom: 30%;
+  width: 5.5%;
+  height: 26%;
+  opacity: 0.34;
+  filter: blur(2.2px);
+}
+
+.cctv-stage[data-anomaly="03-v3-shifted-creature"] .cctv-cam03-creature {
+  left: 34%;
+  bottom: 26%;
+  width: 7.5%;
+  height: 36%;
+  opacity: 0.56;
+  filter: blur(1.6px);
+}
+
+.cctv-stage[data-anomaly="03-v4-anatomy"] .cctv-cam03-creature {
+  left: 48%;
+  bottom: 19%;
+  width: 10.5%;
+  height: 48%;
+  opacity: 0.78;
+  filter: blur(0.9px) drop-shadow(0 0 14px rgba(224, 234, 226, 0.24));
+}
+
+.cctv-stage[data-anomaly="03-v5-close-creature"] .cctv-cam03-creature {
+  left: 44%;
+  bottom: 8%;
+  width: 15%;
+  height: 68%;
+  opacity: 0.94;
+  filter: blur(0.5px) drop-shadow(0 0 18px rgba(232, 240, 232, 0.34));
+  transform: scale(1.06);
+}
+
+.cctv-stage[data-escalation-level="4"] .cctv-analog-grain,
+.cctv-stage[data-escalation-level="5"] .cctv-analog-grain {
+  opacity: 0.28;
+}
+
 .server-interface__ending[data-ending="rescue-nisa"] {
   border-color: rgba(61, 220, 132, 0.38);
   box-shadow: inset 3px 0 rgba(61, 220, 132, 0.36), 0 0 38px rgba(61, 220, 132, 0.05);

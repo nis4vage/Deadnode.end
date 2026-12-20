@@ -14,7 +14,7 @@ import { createHorrorAudioSystem } from "./audio-system.js";
 import { CAMERA_ANOMALY_SFX, createSoundtrackManager } from "./soundtrack-manager.js";
 import { createFinalScareSequence } from "./ending-sequence.js";
 import { createOpeningSequence } from "./opening-sequence.js";
-import { createCctvAnimator } from "./cctv-animator.js";
+import { CAMERA_PROFILES, createCctvAnimator, getCameraEscalation } from "./cctv-animator.js";
 import {
   getSavedLanguage,
   localizeDom,
@@ -690,6 +690,8 @@ const serverChoiceHistory = $("#server-choice-history-text");
 const serverTraceMap = $("#server-trace-map");
 const serverTraceDestination = $("#server-trace-destination");
 const serverCameraTitle = $("#server-camera-title");
+const serverCameraVisit = $("#server-camera-visit");
+const serverCameraLevel = $("#server-camera-level");
 const serverCameraStage = $("#server-camera-stage");
 const serverCameraImage = $("#server-camera-image");
 const serverCameraGlitchBar = $("#server-camera-glitch-bar");
@@ -709,6 +711,7 @@ const serverCameraScreen = $("#server-camera-screen");
 const cameraSelect03 = $("#camera-select-03");
 const cameraPlayBtn = $("#camera-play-btn");
 const cameraPauseBtn = $("#camera-pause-btn");
+const cameraReplayBtn = $("#camera-replay-btn");
 const cameraCloseBtn = $("#camera-close-btn");
 const serverEnding = $("#server-ending");
 const serverEndingTitle = $("#server-ending-title");
@@ -1012,13 +1015,30 @@ function cancelFinalScare() {
   endingScareActive = false;
 }
 
+function updateCameraVisitHud(feed) {
+  if (!feed) return;
+  const visits = Math.max(1, Number(feed.visits) || 1);
+  const esc = getCameraEscalation(visits);
+  const visitPadded = String(visits).padStart(2, "0");
+  if (serverCameraVisit) {
+    serverCameraVisit.textContent = `${t("server.cameraVisit", currentLanguage)} ${feed.id} — ${t("server.visitWord", currentLanguage)} ${visitPadded}`;
+  }
+  if (serverCameraLevel) {
+    serverCameraLevel.dataset.level = String(esc.level);
+    serverCameraLevel.textContent = t(`server.level.${esc.level}`, currentLanguage);
+  }
+  const baseSignal = CAMERA_PROFILES[feed.id]?.baseSignal ?? 50;
+  const adjustedSignal = Math.max(6, baseSignal + esc.signalDelta);
+  setLocalizedText(serverCameraSignal, `SIGNAL ${adjustedSignal}%`);
+}
+
 function refreshCameraLanguage() {
   if (!activeCameraFeed || serverCamera.hidden) return;
   const feed = activeCameraFeed;
   const scene = CAMERA_SCENES[feed.id];
   setLocalizedText(serverCameraTitle, scene.displayTitle);
   serverCameraImage.alt = translateStoryText(scene.alt, currentLanguage);
-  setLocalizedText(serverCameraSignal, `SIGNAL ${scene.signal}`);
+  updateCameraVisitHud(feed);
   const state = cctvAnimator.getState();
   setLocalizedText(
     serverCameraCaption,
@@ -1068,10 +1088,12 @@ function clearCameraStageTransientClasses() {
   serverCameraStage.classList.remove(
     "cctv-stage--glitch",
     "cctv-stage--glitch-heavy",
+    "cctv-stage--freeze",
     "cctv-stage--scare-blackout",
     "cctv-stage--scare-reveal",
     "cctv-stage--paused",
   );
+  serverCameraStage.removeAttribute("data-anomaly");
 }
 
 function applyCameraGlitch({ active, topPercent, heightPx, intensity }) {
@@ -1145,7 +1167,7 @@ function renderCameraFeed(feed) {
   serverCameraImage.src = imageAsset.src;
   serverCameraImage.alt = translateStoryText(scene.alt, currentLanguage);
   serverCameraTimestamp.textContent = scene.timestamp;
-  setLocalizedText(serverCameraSignal, `SIGNAL ${scene.signal}`);
+  updateCameraVisitHud(feed);
   setLocalizedText(serverCameraCaption, CAMERA_STAGE_LABELS[feed.stage - 1] ?? CAMERA_STAGE_LABELS[0]);
   setLocalizedText(serverCameraAlert, feed.anomaly ?? scene.stages[feed.stage - 1] ?? scene.stages[2]);
   if (serverCameraSourceNotice) {
@@ -1154,8 +1176,12 @@ function renderCameraFeed(feed) {
   setLocalizedText(serverCameraFrame, "FRAME 0000");
 
   if (serverCameraStage) {
+    const escalation = getCameraEscalation(feed.visits);
     serverCameraStage.dataset.camera = feed.id;
     serverCameraStage.dataset.stage = String(feed.stage);
+    serverCameraStage.dataset.visit = String(escalation.visitCount);
+    serverCameraStage.dataset.escalationLevel = String(escalation.level);
+    serverCameraStage.removeAttribute("data-anomaly");
   }
   for (const [id, group] of Object.entries(cameraLayerGroups)) {
     if (group) group.hidden = id !== feed.id;
@@ -1175,6 +1201,7 @@ function renderCameraFeed(feed) {
   cctvAnimator.start({
     id: feed.id,
     stage: feed.stage,
+    visitCount: feed.visits,
     scare: feed.scare && !serverStoryState.cameraScaresPlayed.includes(feed.id),
     reducedMotion: motionReduced || systemMotionReduced,
     hidden: document.hidden,
@@ -1184,6 +1211,19 @@ function renderCameraFeed(feed) {
     },
     onGlitch: applyCameraGlitch,
     onScarePhase: handleCameraScarePhase,
+    onAnomalyChange: ({ anomalyId, active, freeze, firstOccurrence }) => {
+      if (!serverCameraStage || !activeCameraFeed || activeCameraFeed.id !== feed.id) return;
+      if (active && anomalyId) {
+        serverCameraStage.dataset.anomaly = anomalyId;
+        serverCameraStage.classList.toggle("cctv-stage--freeze", Boolean(freeze));
+        if (firstOccurrence && anomalySfx) {
+          soundtrack.playSfx(anomalySfx, { gain: 0.62, cooldownMs: 500 });
+        }
+      } else {
+        serverCameraStage.removeAttribute("data-anomaly");
+        serverCameraStage.classList.remove("cctv-stage--freeze");
+      }
+    },
     onStateChange: updateCameraPlaybackControls,
   });
   updateCameraPlaybackControls();
@@ -1713,6 +1753,10 @@ cameraPauseBtn.addEventListener("click", () => {
   horrorAudio.playInteractionCue("playback");
   pauseCameraPlayback();
 });
+cameraReplayBtn?.addEventListener("click", () => {
+  if (!activeCameraFeed || serverCamera.hidden) return;
+  runServerCommand(`CAMERA ${activeCameraFeed.id}`);
+});
 cameraCloseBtn.addEventListener("click", () => {
   horrorAudio.playInteractionCue("cameraClose");
   closeCameraFeed();
@@ -1850,6 +1894,7 @@ const BUTTON_SOUND_EXCLUSIONS = [
   "#ending-new-game-btn",
   "#camera-play-btn",
   "#camera-pause-btn",
+  "#camera-replay-btn",
   "#camera-close-btn",
   "#modal-close",
   "#personal-photo-close",

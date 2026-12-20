@@ -2,8 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   CAMERA_PROFILES,
+  CAMERA_VISIT_ANOMALIES,
   createCctvAnimator,
   formatTimestampSeconds,
+  getCameraEscalation,
+  getCameraVisitAnomalies,
   parseTimestampSeconds,
 } from "../cctv-animator.js";
 import { t, translateStoryText } from "../i18n.js";
@@ -159,5 +162,62 @@ test("new animated CCTV strings have complete Turkish and English translations",
   ]) {
     assert.notEqual(translateStoryText(source, "tr"), source, source);
     assert.equal(translateStoryText(source, "en"), source);
+  }
+});
+
+test("all three cameras escalate through 5 distinct horror levels with strict Camera 03 creature isolation", () => {
+  const expectedCodes = ["NORMAL", "SUSPICIOUS", "DISTURBING", "DANGEROUS", "CRITICAL"];
+  for (let visit = 1; visit <= 6; visit += 1) {
+    const esc = getCameraEscalation(visit);
+    assert.equal(esc.level, Math.min(5, visit));
+    assert.equal(esc.code, expectedCodes[Math.min(4, visit - 1)]);
+    assert.equal(esc.visitCount, visit);
+  }
+
+  for (const camId of ["01", "02"]) {
+    for (let visit = 1; visit <= 6; visit += 1) {
+      const events = getCameraVisitAnomalies(camId, visit);
+      assert.ok(events.length >= 1);
+      assert.ok(events.every((ev) => ev.kind !== "creature"), `Camera ${camId} must never display Camera 03 creature`);
+      assert.ok(events.every((ev) => ev.id.startsWith(`${camId}-`)), `Camera ${camId} anomalies must stay camera-specific`);
+    }
+  }
+
+  for (let visit = 2; visit <= 6; visit += 1) {
+    const events = getCameraVisitAnomalies("03", visit);
+    assert.ok(events.some((ev) => ev.kind === "creature"), `Camera 03 visit ${visit} includes pale elongated creature progression`);
+  }
+});
+
+test("within-recording timed anomalies appear at controlled seconds across visits 1-5 and pause/resume preserves timing", () => {
+  const timers = createFakeTimers();
+  const animator = createCctvAnimator({ ...timers, randomFn: () => 0.5 });
+
+  for (const camId of ["01", "02", "03"]) {
+    for (let visit = 1; visit <= 5; visit += 1) {
+      const seenAnomalies = [];
+      animator.start({
+        id: camId,
+        stage: Math.min(3, visit),
+        visitCount: visit,
+        reducedMotion: true,
+        onAnomalyChange: (evt) => {
+          if (evt.active && evt.anomalyId) seenAnomalies.push(evt.anomalyId);
+        },
+      });
+      assert.equal(seenAnomalies.length, 0);
+      for (let sec = 1; sec <= 10; sec += 1) timers.tickIntervals();
+      const expectedIds = CAMERA_VISIT_ANOMALIES[camId][visit].map((ev) => ev.id);
+      for (const expectedId of expectedIds) {
+        assert.ok(seenAnomalies.includes(expectedId), `Camera ${camId} Visit ${visit} triggered ${expectedId}`);
+      }
+
+      const beforePause = animator.getState();
+      animator.pause();
+      assert.equal(animator.getState().visitCount, beforePause.visitCount);
+      animator.resume();
+      assert.equal(animator.getState().visitCount, beforePause.visitCount);
+      animator.stop();
+    }
   }
 });

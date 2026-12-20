@@ -513,7 +513,14 @@
             <div id="server-story-choices" class="server-interface__choices" role="group" data-i18n-aria="server.storyChoices" aria-label="Hikâye seçimleri" hidden></div>
             <section id="server-camera" class="server-interface__camera" data-i18n-aria="server.cameraSection" aria-label="Kurmaca CCTV kaydı" hidden>
               <header class="server-interface__camera-header">
-                <div><p class="server-interface__camera-label" data-i18n="server.cctvBuffer">KURMACA CCTV // KAYIT ÖNBELLEĞİ</p><h2 id="server-camera-title">CAM_01</h2></div>
+                <div>
+                  <p class="server-interface__camera-label" data-i18n="server.cctvBuffer">KURMACA CCTV // KAYIT ÖNBELLEĞİ</p>
+                  <h2 id="server-camera-title">CAM_01</h2>
+                  <p class="server-interface__camera-visit-bar">
+                    <span id="server-camera-visit" class="server-interface__camera-visit">CAMERA 01 — VISIT 01</span>
+                    <span id="server-camera-level" class="server-interface__camera-level" data-level="1">LEVEL 1 // NORMAL</span>
+                  </p>
+                </div>
                 <span class="server-interface__camera-rec"><span></span><span id="server-camera-media-status" data-i18n="server.mediaStaticStatus">STATİK KARE</span></span>
               </header>
               <div id="server-camera-screen" class="server-interface__camera-screen">
@@ -542,6 +549,9 @@
                     <span class="cctv-cam01-cage-light"></span>
                     <span class="cctv-cam01-corridor-dim"></span>
                     <span class="cctv-cam01-surge"></span>
+                    <span class="cctv-anomaly cctv-cam01-distant-shadow"></span>
+                    <span class="cctv-anomaly cctv-cam01-shifted-detail"></span>
+                    <span class="cctv-anomaly cctv-cam01-corridor-silhouette"></span>
                   </div>
                   <!-- Camera 02: B1 Stairwell -->
                   <div id="cctv-layers-02" class="cctv-layers cctv-layers--02" aria-hidden="true" hidden>
@@ -551,6 +561,10 @@
                     <span class="cctv-cam02-stair-shadow"></span>
                     <span class="cctv-cam02-void-shadow"></span>
                     <span class="cctv-cam02-blackout-surge"></span>
+                    <span class="cctv-anomaly cctv-cam02-rack-leds"></span>
+                    <span class="cctv-anomaly cctv-cam02-glass-reflection"></span>
+                    <span class="cctv-anomaly cctv-cam02-rack-shift"></span>
+                    <span class="cctv-anomaly cctv-cam02-rack-silhouette"></span>
                   </div>
                   <!-- Camera 03: Warehouse Yard -->
                   <div id="cctv-layers-03" class="cctv-layers cctv-layers--03" aria-hidden="true" hidden>
@@ -568,6 +582,7 @@
                     <span class="cctv-cam03-reflect cctv-cam03-reflect--yard"></span>
                     <span class="cctv-cam03-reflect cctv-cam03-reflect--flood"></span>
                     <span class="cctv-cam03-blowout"></span>
+                    <span class="cctv-anomaly cctv-cam03-creature"></span>
                   </div>
                   <div class="server-interface__camera-scanlines" aria-hidden="true"></div>
                   <div class="cctv-analog-grain" aria-hidden="true"></div>
@@ -587,6 +602,7 @@
               <div class="server-interface__camera-controls" role="group" data-i18n-aria="server.cameraControls" aria-label="CCTV oynatma kontrolleri">
                 <button id="camera-play-btn" class="btn btn--ghost" type="button" data-i18n="server.play">OYNAT</button>
                 <button id="camera-pause-btn" class="btn btn--ghost" type="button" data-i18n="server.pause">DURAKLAT</button>
+                <button id="camera-replay-btn" class="btn btn--ghost" type="button" data-i18n="server.replay">TEKRAR OYNAT</button>
                 <button id="camera-close-btn" class="btn btn--ghost" type="button" data-i18n="server.closeFeed">KAYDI KAPAT</button>
                 <button class="btn btn--ghost" type="button" data-terminal-command="CAMERA 01" data-i18n="server.cameraButton1">KAM 01</button>
                 <button class="btn btn--ghost" type="button" data-terminal-command="CAMERA 02" data-i18n="server.cameraButton2">KAM 02</button>
