@@ -56,6 +56,17 @@ test("all static localization keys in the page have Turkish and English values",
     assert.notEqual(t(key, "tr"), key);
     assert.notEqual(t(key, "en"), key);
   }
+  for (const legacyKey of [
+    "intro.kicker",
+    "intro.copy",
+    "intro.sound",
+    "intro.silent",
+    "intro.feedUnstable",
+    "intro.signalOverlap",
+    "intro.signalBreach",
+  ]) {
+    assert.equal(UI_TEXT[legacyKey], undefined, `legacy intro key should be removed: ${legacyKey}`);
+  }
 });
 
 test("all archive files, clue labels, and camera text have Turkish translations", () => {
