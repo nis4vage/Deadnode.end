@@ -32,6 +32,23 @@ import {
   translateStoryText,
 } from "./i18n.js";
 import { getGa4Consent, initializeGa4, setGa4Consent } from "./ga4-analytics.js";
+import {
+  AUDIO_RECORDINGS,
+  SIGNAL_CHANNELS,
+  createConsoleState,
+  formatLogRows,
+  getFileManagerEntries,
+  getFileViewerApplication,
+  getSignalNoise,
+  getTransmissionMessages,
+  isSignalCarrierLocked,
+  loadConsoleState,
+  recordConsoleAnomaly,
+  recordSignalFinding,
+  recordTransmissionRead,
+  saveConsoleState,
+  updateSignalTuning,
+} from "./console-systems.js";
 
 const cameraImage = (name, widths) => ({
   src: `/media/${name}-${widths.at(-1)}.webp`,
@@ -733,16 +750,18 @@ const serverTerminalInput = $("#server-terminal-input");
 const serverStoryChoices = $("#server-story-choices");
 const documentArchive = $("#document-archive");
 const documentArchiveList = $("#document-archive-list");
+const fileManagerItems = $("#file-manager-items");
+const fileManagerBreadcrumbs = $("#file-manager-breadcrumbs");
+const fileManagerUp = $("#file-manager-up");
+const fileManagerStatus = $("#file-manager-status");
 const documentArchiveSearch = $("#document-archive-search");
-const documentArchiveCategory = $("#document-archive-category");
-const documentArchiveFolder = $("#document-archive-folder");
 const documentArchiveCount = $("#document-archive-count");
 const documentArchiveClose = $("#document-archive-close");
 const archiveDocumentViewer = $("#archive-document-viewer");
+const archiveViewerApp = $("#archive-viewer-app");
 const archiveViewerTitle = $("#archive-viewer-title");
 const archiveViewerMeta = $("#archive-viewer-meta");
 const archiveViewerContent = $("#archive-viewer-content");
-const archiveViewerOriginal = $("#archive-viewer-original");
 const archiveViewerClose = $("#archive-viewer-close");
 const serverCamera = $("#server-camera");
 const serverTutorial = $("#server-tutorial");
@@ -764,23 +783,36 @@ const workspacePanels = new Map(
   [...document.querySelectorAll("[data-workspace-panel]")].map((panel) => [panel.dataset.workspacePanel, panel]),
 );
 const workspaceTabs = [...document.querySelectorAll("[data-workspace-tab]")];
+const workspaceBackButton = $("#workspace-back");
 const recordingList = $("#server-recording-list");
+const audioRecordingList = $("#server-audio-recording-list");
+const signalCameraSelect = $("#signal-camera-select");
+const signalFrequency = $("#signal-frequency");
+const signalFrequencyValue = $("#signal-frequency-value");
+const signalGain = $("#signal-gain");
+const signalGainValue = $("#signal-gain-value");
+const signalLockButton = $("#signal-lock-button");
+const signalStatus = $("#signal-status");
+const signalPreview = $("#signal-preview");
+const signalPreviewImage = $("#signal-preview-image");
+const signalPreviewReveal = $("#signal-preview-reveal");
+const signalPreviewReadout = $("#signal-preview-readout");
+const transmissionList = $("#transmission-list");
+const transmissionDetail = $("#transmission-detail");
+const transmissionUnreadCount = $("#transmission-unread-count");
 const cameraBankStatuses = {
   "01": $("#camera-bank-status-01"),
   "02": $("#camera-bank-status-02"),
   "03": $("#camera-bank-status-03"),
 };
 const cameraBankSelect03 = $("#camera-bank-select-03");
-const anomalySummary = $("#workspace-anomaly-summary");
 const anomalyLog = $("#workspace-anomaly-log");
 const anomalyCount = $("#workspace-anomaly-count");
 const systemReadout = $("#workspace-system-readout");
 const trackingProgressStatus = $("#workspace-progress-status");
-const serverAudioPanel = $("#server-audio-panel");
-const serverFilesPanel = $("#server-files-panel");
 const serverTrackingPanel = $("#server-tracking-panel");
-const serverControlPanel = $("#server-control-panel");
 const serverSystemPanel = $("#server-system-panel");
+const transmissionTerminalPanel = $(".transmission-console__terminal");
 const serverQuickCommands = $(".server-interface__quick-commands");
 const serverStoryHud = $(".server-interface__story-hud");
 const serverInvestigation = $(".server-interface__investigation");
@@ -789,6 +821,14 @@ const serverEvidenceTracker = $(".server-interface__evidence-tracker");
 const serverChoiceHistoryPanel = $("#server-choice-history");
 const serverPrivacyPanel = $(".server-interface__privacy");
 let activeWorkspaceTab = "cameras";
+let workspaceHistory = [];
+let fileManagerFolder = [];
+let selectedArchiveId = null;
+let selectedArchiveAt = 0;
+let archiveViewerLoadToken = 0;
+let openTransmissionId = null;
+let cameraReturnTab = null;
+let activeRecordingPlayback = null;
 let cameraResumeAfterTabReturn = false;
 let offCameraAlertTimer = null;
 const offCameraEventsSeen = new Set();
@@ -841,11 +881,53 @@ const loadedStory = loadStoryState();
 let serverStoryState = loadedStory.state;
 let storyPersistenceAvailable = loadedStory.available;
 let storySaveCorrupted = loadedStory.corrupted;
+const loadedConsole = loadConsoleState();
+let consoleState = loadedConsole.state;
+let consoleSaveAvailable = loadedConsole.available;
 let analyticsTaskStates = new Map(
   getInvestigationTasks(serverStoryState).map((task) => [task.id, task.status]),
 );
 let activeCameraFeed = null;
 const anomalyEventIdsSeen = new Set();
+const SIGNAL_CAMERA_IMAGES = {
+  "01": cameraOneScene.src,
+  "02": cameraTwoScene.src,
+  "03": cameraThreeScene.src,
+};
+const SIGNAL_LABELS = {
+  "01": ["THE CORRIDOR HUM HIDES A SECOND FOOTSTEP.", "KORİDOR UĞULTUSU İKİNCİ BİR AYAK SESİNİ GİZLİYOR."],
+  "02": ["THE RACK GLASS RETURNS A SIGNAL THAT THE SERVER DID NOT SEND.", "RAF CAMI, SUNUCUNUN GÖNDERMEDİĞİ BİR SİNYALİ YANSITIYOR."],
+  "03": ["A VOICE ANSWERS FROM THE UNASSIGNED BUFFER.", "KAYITSIZ ÖNBELLEKTEN BİR SES YANIT VERİYOR."],
+};
+const SIGNAL_TIMES = { "01": "03:51:12", "02": "03:14:32", "03": "03:22:52" };
+const AUDIO_RECORDING_KEYS = AUDIO_RECORDINGS.map(({ source }) => source);
+
+function persistConsoleState() {
+  consoleSaveAvailable = saveConsoleState(consoleState);
+  if (systemReadout) renderSystemReadout();
+  return consoleSaveAvailable;
+}
+
+function addConsoleAnomaly(event) {
+  consoleState = recordConsoleAnomaly(consoleState, event);
+  persistConsoleState();
+  renderAnomalyRegister();
+  renderTrackingPanel();
+  renderTransmissionList();
+}
+
+function updateWorkspaceBackButton() {
+  if (!workspaceBackButton) return;
+  const canGoBack = Boolean(
+    archiveDocumentViewer && !archiveDocumentViewer.hidden
+    || openTransmissionId
+    || fileManagerFolder.length
+    || activeCameraFeed
+    || workspaceHistory.length
+    || activeWorkspaceTab !== "cameras",
+  );
+  workspaceBackButton.hidden = !canGoBack;
+}
 
 function relocateWorkspaceElements() {
   const panel = (name) => workspacePanels.get(name);
@@ -859,12 +941,18 @@ function relocateWorkspaceElements() {
     serverChoiceHistoryPanel,
     serverTraceMap,
   );
-  panel("control")?.append(serverTerminal, serverQuickCommands, serverStoryChoices, serverTerminalForm);
-  panel("system")?.append(serverEnding, serverPrivacyPanel);
+  panel("transmissions")?.append(
+    serverEnding,
+    serverSystemPanel,
+    transmissionTerminalPanel,
+    serverPrivacyPanel,
+  );
+  transmissionTerminalPanel?.append(serverTerminal, serverQuickCommands, serverStoryChoices, serverTerminalForm);
 }
 
 function setWorkspaceTab(name, { focus = false, resumeCamera = true } = {}) {
   if (!workspacePanels.has(name)) return;
+  if (activeWorkspaceTab === "recordings" && name !== "recordings") stopAudioRecordingPlayback();
   if (activeWorkspaceTab === "cameras" && name !== "cameras" && activeCameraFeed) {
     const playback = cctvAnimator.getState();
     cameraResumeAfterTabReturn = playback.active && !playback.paused;
@@ -892,54 +980,114 @@ function setWorkspaceTab(name, { focus = false, resumeCamera = true } = {}) {
     tab.setAttribute("aria-selected", String(selected));
     tab.tabIndex = selected ? 0 : -1;
   }
+  if (name === "anomalies") renderAnomalyRegister();
+  if (name === "tracking") renderTrackingPanel();
   if (name === "recordings") renderRecordingList();
-  if (name === "system") renderSystemReadout();
+  if (name === "signal") updateSignalConsole();
+  if (name === "transmissions") renderTransmissionList();
+  updateWorkspaceBackButton();
   if (focus) {
     workspaceTabs.find((tab) => tab.dataset.workspaceTab === name)?.focus();
   }
 }
 
-function appendAnomalyLog(cameraId, label, timestamp = "--:--:--") {
-  if (!anomalyLog) return;
-  const item = document.createElement("li");
-  item.className = "server-anomaly-log__entry";
-  item.dataset.camera = cameraId;
-  const line = document.createElement("span");
-  line.textContent = `CAM_${cameraId} // ${timestamp} // ${label}`;
-  const status = document.createElement("b");
-  status.textContent = "RECOVERED";
-  item.append(line, status);
-  anomalyLog.prepend(item);
-  while (anomalyLog.children.length > 16) anomalyLog.lastElementChild?.remove();
-  anomalyEventCount += 1;
-  if (anomalyCount) anomalyCount.textContent = `${anomalyEventCount} EVENT${anomalyEventCount === 1 ? "" : "S"} RECORDED`;
+function navigateWorkspaceTab(name, options = {}) {
+  if (name !== activeWorkspaceTab) {
+    workspaceHistory.push(activeWorkspaceTab);
+    if (workspaceHistory.length > 20) workspaceHistory.shift();
+  }
+  setWorkspaceTab(name, options);
+}
+
+function navigateBack() {
+  if (archiveDocumentViewer && !archiveDocumentViewer.hidden) {
+    closeArchiveDocument();
+    return;
+  }
+  if (openTransmissionId) {
+    closeTransmissionDetail();
+    return;
+  }
+  if (activeWorkspaceTab === "files" && fileManagerFolder.length) {
+    fileManagerFolder.pop();
+    selectedArchiveId = null;
+    renderDocumentArchive();
+    updateWorkspaceBackButton();
+    return;
+  }
+  if (activeWorkspaceTab === "files" && archiveVisible && documentArchive && !documentArchive.hidden) {
+    archiveVisible = false;
+    documentArchive.hidden = true;
+    if (currentShowPersonalPhoto) renderServerChoices(currentStoryActions, { showPersonalPhoto: true });
+  }
+  if (activeCameraFeed) {
+    const returnTab = cameraReturnTab;
+    cameraReturnTab = null;
+    closeCameraFeed();
+    if (returnTab && workspacePanels.has(returnTab)) {
+      setWorkspaceTab(returnTab);
+    }
+    return;
+  }
+  const previous = workspaceHistory.pop();
+  setWorkspaceTab(previous && workspacePanels.has(previous) ? previous : "cameras");
+}
+
+function appendAnomalyLog(cameraId, label, timestamp = "03:17:00", anomalyId = `event-${Date.now()}`) {
+  addConsoleAnomaly({
+    id: `CAM${cameraId}:${String(anomalyId).replace(/[^A-Za-z0-9_-]/g, "-")}`,
+    cameraId,
+    date: "2026-11-04",
+    timestamp,
+    label: translateStoryText(label, currentLanguage),
+    source: "camera",
+  });
 }
 
 function renderAnomalyRegister() {
-  if (!anomalySummary) return;
-  anomalySummary.replaceChildren();
-  for (const id of ["01", "02", "03"]) {
-    const visits = serverStoryState.cameraVisitCounts[id];
-    const evidence = serverStoryState.cameraEvidenceRecords.filter((record) => record.cameraId === id);
-    const card = document.createElement("article");
-    card.className = "server-anomaly-summary__card";
-    const title = document.createElement("h3");
-    title.textContent = `CAM_${id}`;
-    const stage = document.createElement("span");
-    stage.textContent = visits === 0 ? "NO VISITS" : `VISIT 0${visits} // ${visits === 1 ? "SUSPICIOUS" : "CRITICAL"}`;
-    const detail = document.createElement("p");
-    detail.textContent = evidence.length
-      ? evidence.map((record) => `${record.timestamp} // ${t(record.labelKey, currentLanguage)}`).join(" · ")
-      : "No evidence archived.";
-    card.append(title, stage, detail);
-    anomalySummary.appendChild(card);
+  if (!anomalyLog) return;
+  anomalyLog.replaceChildren();
+  const events = [...consoleState.anomalies].sort((a, b) => b.number - a.number);
+  if (anomalyCount) {
+    anomalyCount.textContent = `${events.length} DISCOVERED EVENT${events.length === 1 ? "" : "S"}`;
   }
+  if (!events.length) {
+    const empty = document.createElement("li");
+    empty.className = "server-anomaly-log__empty";
+    empty.textContent = "NO ANOMALIES ARCHIVED // REVIEW A RECORDING OR LOCK A CARRIER";
+    anomalyLog.appendChild(empty);
+    return;
+  }
+  events.forEach((event) => {
+    const item = document.createElement("li");
+    item.className = "server-anomaly-log__entry";
+    item.dataset.camera = event.cameraId;
+    const heading = document.createElement("div");
+    heading.className = "server-anomaly-log__heading";
+    const code = document.createElement("strong");
+    code.textContent = `ANOM-${String(event.number).padStart(3, "0")}`;
+    const status = document.createElement("b");
+    status.textContent = "DISCOVERED";
+    heading.append(code, status);
+    const detail = document.createElement("p");
+    detail.textContent = `${event.date} ${event.timestamp} // CAM_${event.cameraId} // ${translateStoryText(event.label, currentLanguage)}`;
+    const source = document.createElement("small");
+    source.textContent = event.source === "signal" ? "SIGNAL RECOVERY" : "CCTV RECORDING";
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "btn btn--ghost";
+    open.dataset.openCamera = event.cameraId;
+    open.textContent = `OPEN RECORDING // CAM_${event.cameraId}`;
+    item.append(heading, detail, source, open);
+    anomalyLog.appendChild(item);
+  });
 }
 
 function renderSystemReadout() {
   if (!systemReadout) return;
   const values = [
     ["STORY SAVE", storyPersistenceAvailable ? "LOCAL / AVAILABLE" : "LOCAL / UNAVAILABLE"],
+    ["CONSOLE SAVE", consoleSaveAvailable ? "LOCAL / AVAILABLE" : "LOCAL / UNAVAILABLE"],
     ["CHAPTER", `${getCurrentChapter(serverStoryState).number} / 5`],
     ["CAMERA VISITS", `${Object.values(serverStoryState.cameraVisitCounts).reduce((sum, count) => sum + count, 0)} / 6`],
     ["EVIDENCE", `${serverStoryState.cameraEvidence.length} / ${CAMERA_EVIDENCE_DEFINITIONS.length}`],
@@ -957,6 +1105,56 @@ function renderSystemReadout() {
   if (trackingProgressStatus) {
     trackingProgressStatus.textContent = storyPersistenceAvailable ? "SAVE VERIFIED LOCALLY" : "SAVE UNAVAILABLE";
   }
+}
+
+function renderTrackingPanel() {
+  renderSystemReadout();
+  if (!serverTrackingPanel) return;
+  serverTrackingPanel.replaceChildren();
+  const latestByCamera = new Map();
+  consoleState.anomalies.forEach((event) => {
+    const previous = latestByCamera.get(event.cameraId);
+    if (!previous || event.number > previous.number) latestByCamera.set(event.cameraId, event);
+  });
+  const trackers = [
+    { cameraId: "01", id: "corridor-shadow", title: "CORRIDOR MOTION", condition: serverStoryState.cameraViews.includes("01"), defaultTime: "03:51:02" },
+    { cameraId: "02", id: "rack-reflection", title: "RACK REFLECTION", condition: serverStoryState.cameraViews.includes("02"), defaultTime: "03:14:27" },
+    { cameraId: "03", id: "unknown-entity", title: "UNKNOWN ENTITY // CAM_03 ONLY", condition: serverStoryState.cameraViews.includes("03"), defaultTime: "03:22:45" },
+  ];
+  const visible = trackers.filter((entity) => entity.condition);
+  if (!visible.length) {
+    const empty = document.createElement("p");
+    empty.className = "tracking-empty";
+    empty.textContent = "NO SIGNATURES TRACKED // OPEN A CAMERA RECORDING";
+    serverTrackingPanel.appendChild(empty);
+  }
+  visible.forEach((entity) => {
+    const event = latestByCamera.get(entity.cameraId);
+    const evidence = [...serverStoryState.cameraEvidenceRecords].reverse()
+      .find((record) => record.cameraId === entity.cameraId);
+    const card = document.createElement("article");
+    card.className = `tracking-card tracking-card--cam${entity.cameraId}`;
+    card.dataset.entity = entity.id;
+    const header = document.createElement("header");
+    const title = document.createElement("h3");
+    title.textContent = entity.title;
+    const status = document.createElement("span");
+    status.textContent = entity.cameraId === "03" && serverStoryState.camera03ScarePlayed ? "CONTACT" : "TRACKED";
+    header.append(title, status);
+    const lastSeen = document.createElement("p");
+    lastSeen.textContent = `LAST SEEN // CAM_${entity.cameraId} // ${event?.date ?? "2026-11-04"} ${event?.timestamp ?? evidence?.timestamp ?? entity.defaultTime}`;
+    const lastSignal = document.createElement("p");
+    lastSignal.textContent = event
+      ? `SIGNAL // ${event.source === "signal" ? "CARRIER RECOVERED" : "ANOMALY RECORDED"}`
+      : `VISIT // ${serverStoryState.cameraVisitCounts[entity.cameraId] === 1 ? "SUSPICIOUS" : "CRITICAL"}`;
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "btn btn--ghost";
+    open.dataset.openCamera = entity.cameraId;
+    open.textContent = `VIEW CAM_${entity.cameraId}`;
+    card.append(header, lastSeen, lastSignal, open);
+    serverTrackingPanel.appendChild(card);
+  });
 }
 
 function renderRecordingList() {
@@ -981,6 +1179,9 @@ function renderRecordingList() {
     header.append(title, status);
     const place = document.createElement("p");
     place.textContent = cameraNames[id];
+    const recordingTime = document.createElement("p");
+    recordingTime.className = "server-recording-card__time";
+    recordingTime.textContent = `2026-11-04 // ${CAMERA_SCENES[id].timestamp}`;
     const meter = document.createElement("div");
     meter.className = "server-recording-card__meter";
     meter.setAttribute("aria-label", `${visits} of 2 visits`);
@@ -995,12 +1196,236 @@ function renderRecordingList() {
     button.dataset.terminalCommand = `CAMERA ${id}`;
     button.disabled = locked;
     button.textContent = locked ? "LOCKED // READ MIRROR_MAP" : visits ? "REOPEN RECORDING" : "OPEN RECORDING";
-    card.append(header, place, meter, button);
+    card.append(header, place, recordingTime, meter, button);
     recordingList.appendChild(card);
   }
   updateCameraBankStatus();
+  renderAudioRecordingList();
 }
 
+function stopAudioRecordingPlayback() {
+  if (activeRecordingPlayback?.audio) {
+    activeRecordingPlayback.audio.removeEventListener("ended", activeRecordingPlayback.onEnded);
+    activeRecordingPlayback.audio.removeEventListener("error", activeRecordingPlayback.onError);
+  }
+  soundtrack.stopRecording();
+  soundtrack.stopSfx(AUDIO_RECORDING_KEYS);
+  activeRecordingPlayback = null;
+  if (audioRecordingList) renderAudioRecordingList();
+}
+
+function openTransmissionDetail(id) {
+  const message = getTransmissionMessages(serverStoryState, consoleState).find((entry) => entry.id === id);
+  if (!message) return;
+  openTransmissionId = id;
+  consoleState = recordTransmissionRead(consoleState, id);
+  persistConsoleState();
+  renderTransmissionList();
+  updateWorkspaceBackButton();
+}
+
+function closeTransmissionDetail() {
+  openTransmissionId = null;
+  renderTransmissionList();
+  updateWorkspaceBackButton();
+}
+
+function renderTransmissionList() {
+  if (!transmissionList || !transmissionDetail) return;
+  const messages = getTransmissionMessages(serverStoryState, consoleState);
+  const unread = messages.filter((message) => !message.read).length;
+  if (transmissionUnreadCount) {
+    transmissionUnreadCount.hidden = unread === 0;
+    transmissionUnreadCount.textContent = String(unread);
+  }
+  transmissionList.replaceChildren();
+  messages.forEach((message) => {
+    const item = document.createElement("li");
+    item.className = `transmission-list__item${message.read ? " is-read" : " is-unread"}`;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.transmissionId = message.id;
+    const status = document.createElement("span");
+    status.textContent = message.read ? "READ" : "UNREAD";
+    const title = document.createElement("strong");
+    title.textContent = message.title;
+    const time = document.createElement("small");
+    time.textContent = `2026-11-04 // ${message.timestamp}`;
+    button.append(status, title, time);
+    item.appendChild(button);
+    transmissionList.appendChild(item);
+  });
+  const selected = messages.find((message) => message.id === openTransmissionId);
+  transmissionDetail.hidden = !selected;
+  transmissionList.hidden = Boolean(selected);
+  if (selected) {
+    transmissionDetail.replaceChildren();
+    const title = document.createElement("h3");
+    title.textContent = selected.title;
+    const metadata = document.createElement("p");
+    metadata.textContent = `2026-11-04 ${selected.timestamp} // SOURCE UNVERIFIED`;
+    const body = document.createElement("p");
+    body.textContent = selected.body[currentLanguage === "tr" ? 0 : 1];
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "btn btn--ghost";
+    close.dataset.closeTransmission = "true";
+    close.textContent = "CLOSE MESSAGE";
+    transmissionDetail.append(title, metadata, body, close);
+  }
+}
+
+function updateSignalConsole() {
+  if (!signalCameraSelect || !signalFrequency || !signalGain || !signalPreview) return;
+  const cameraId = signalCameraSelect.value;
+  const frequency = Number(signalFrequency.value);
+  const gain = Number(signalGain.value);
+  const locked = consoleState.signalFindings.includes(cameraId);
+  const visited = serverStoryState.cameraViews.includes(cameraId);
+  const carrierReady = visited && isSignalCarrierLocked(cameraId, frequency, gain);
+  const noise = getSignalNoise(cameraId, frequency, gain, locked);
+  signalFrequencyValue.textContent = `${frequency} kHz`;
+  signalGainValue.textContent = `${gain}%`;
+  signalPreviewReadout.textContent = `CAM_${cameraId} // ${frequency} kHz // NOISE ${noise}%`;
+  if (signalPreviewImage.dataset.camera !== cameraId) {
+    signalPreviewImage.src = SIGNAL_CAMERA_IMAGES[cameraId];
+    signalPreviewImage.dataset.camera = cameraId;
+  }
+  signalPreview.dataset.state = locked ? "locked" : carrierReady ? "carrier-ready" : visited ? "searching" : "sealed";
+  signalPreview.style.setProperty("--signal-noise", `${noise}%`);
+  signalPreview.style.setProperty("--signal-noise-opacity", String((noise / 115).toFixed(2)));
+  signalPreviewImage.style.filter = locked
+    ? "grayscale(.2) contrast(1.35) brightness(1.08)"
+    : !visited
+      ? "grayscale(1) brightness(.16)"
+      : `grayscale(.65) contrast(${(0.82 + (100 - noise) / 240).toFixed(2)}) brightness(${(0.54 + (100 - noise) / 210).toFixed(2)})`;
+  if (signalPreviewReveal) {
+    signalPreviewReveal.hidden = !locked;
+    signalPreviewReveal.textContent = locked
+      ? SIGNAL_CHANNELS[cameraId].reveal[currentLanguage === "tr" ? 0 : 1]
+      : "";
+  }
+  if (signalStatus) {
+    signalStatus.textContent = locked
+      ? `CARRIER ARCHIVED // CAM_${cameraId}`
+      : !visited
+        ? `NO CARRIER // REVIEW CAM_${cameraId} BEFORE TUNING`
+        : carrierReady
+          ? "CARRIER STABLE // LOCK TO RECOVER THE HIDDEN FRAME"
+          : "SEARCHING // ADJUST FREQUENCY AND GAIN";
+  }
+  if (signalLockButton) {
+    signalLockButton.disabled = !visited || locked;
+    signalLockButton.textContent = locked ? "FRAME RECOVERED" : "LOCK CARRIER";
+  }
+  if (serverCameraStage?.dataset.tunerCamera && serverCameraStage.dataset.tunerCamera !== cameraId) {
+    serverCameraStage.removeAttribute("data-tuner-state");
+    serverCameraStage.removeAttribute("data-tuner-camera");
+    serverCameraStage.style.removeProperty("--signal-noise");
+  }
+  if (serverCameraStage && activeCameraFeed?.id === cameraId) {
+    serverCameraStage.dataset.tunerCamera = cameraId;
+    serverCameraStage.dataset.tunerState = locked ? "locked" : carrierReady ? "ready" : "searching";
+    serverCameraStage.style.setProperty("--signal-noise", `${noise}%`);
+  }
+}
+
+function lockSignalCarrier() {
+  const cameraId = signalCameraSelect?.value;
+  const frequency = Number(signalFrequency?.value);
+  const gain = Number(signalGain?.value);
+  if (!cameraId || !serverStoryState.cameraViews.includes(cameraId)) {
+    updateSignalConsole();
+    return;
+  }
+  if (!isSignalCarrierLocked(cameraId, frequency, gain)) {
+    if (signalStatus) signalStatus.textContent = "CARRIER LOST // CHANGE FREQUENCY OR GAIN";
+    soundtrack.playSfx("cameraMalfunction", { gain: 0.42, cooldownMs: 300 });
+    signalPreview?.classList.remove("signal-console__preview--miss");
+    void signalPreview?.offsetWidth;
+    signalPreview?.classList.add("signal-console__preview--miss");
+    window.setTimeout(() => signalPreview?.classList.remove("signal-console__preview--miss"), 460);
+    return;
+  }
+  if (consoleState.signalFindings.includes(cameraId)) return;
+  const definition = SIGNAL_CHANNELS[cameraId];
+  consoleState = recordSignalFinding(consoleState, cameraId);
+  addConsoleAnomaly({
+    id: `CAM${cameraId}:${definition.anomalyId}`,
+    cameraId,
+    date: "2026-11-04",
+    timestamp: SIGNAL_TIMES[cameraId],
+    label: SIGNAL_LABELS[cameraId][currentLanguage === "tr" ? 0 : 1],
+    source: "signal",
+  });
+  analytics.trackEvent("anomaly_discovered", {
+    camera_id: cameraId,
+    anomaly_id: definition.anomalyId,
+    visit_level: serverStoryState.cameraVisitCounts[cameraId] === 1 ? "suspicious" : "critical",
+  });
+  soundtrack.playSfx("systemAlert", { gain: 0.42, cooldownMs: 200 });
+  updateSignalConsole();
+}
+
+function renderAudioRecordingList() {
+  if (!audioRecordingList) return;
+  audioRecordingList.replaceChildren();
+  AUDIO_RECORDINGS.forEach((recording) => {
+    const unlocked = recording.cameraId === "03"
+      ? serverStoryState.cameraEvidence.includes("CAM03_ENTITY_CONTACT")
+      : serverStoryState.cameraViews.includes(recording.cameraId);
+    const card = document.createElement("article");
+    card.className = "server-audio-recording";
+    card.dataset.recording = recording.id;
+    const heading = document.createElement("h4");
+    heading.textContent = recording.title;
+    const meta = document.createElement("p");
+    meta.textContent = `${recording.date} ${recording.timestamp} // SOURCE CAM_${recording.cameraId}`;
+    const status = document.createElement("span");
+    status.className = "server-audio-recording__status";
+    status.textContent = unlocked ? "RECOVERED // AUDIO AVAILABLE" : "SEALED // REVIEW SOURCE CAMERA";
+    const play = document.createElement("button");
+    play.type = "button";
+    play.className = "btn btn--ghost";
+    play.dataset.audioRecording = recording.source;
+    play.disabled = !unlocked;
+    play.textContent = activeRecordingPlayback?.source === recording.source ? "STOP PLAYBACK" : "PLAY RECORDING";
+    card.append(heading, meta, status, play);
+    audioRecordingList.appendChild(card);
+  });
+}
+
+function handleAudioRecording(source) {
+  if (activeRecordingPlayback?.source === source) {
+    stopAudioRecordingPlayback();
+    return;
+  }
+  if (!soundEnabled) setSoundEnabled(true, { feedback: false });
+  stopAudioRecordingPlayback();
+  const audio = soundtrack.playRecording(source, { gain: 0.64 });
+  if (!audio) {
+    if (signalStatus) signalStatus.textContent = "AUDIO CHANNEL UNAVAILABLE";
+    return;
+  }
+  const recording = AUDIO_RECORDINGS.find((entry) => entry.source === source);
+  const onEnded = () => {
+    if (activeRecordingPlayback?.source !== source) return;
+    activeRecordingPlayback = null;
+    renderAudioRecordingList();
+  };
+  const onError = () => {
+    if (activeRecordingPlayback?.source !== source) return;
+    soundtrack.stopRecording();
+    activeRecordingPlayback = null;
+    if (signalStatus) signalStatus.textContent = "AUDIO FILE UNAVAILABLE // CHECK ARCHIVE MEDIA";
+    renderAudioRecordingList();
+  };
+  audio.addEventListener("ended", onEnded, { once: true });
+  audio.addEventListener("error", onError, { once: true });
+  activeRecordingPlayback = { source, audio, onEnded, onError };
+  renderAudioRecordingList();
+  analytics.trackEvent("audio_recording_played", { recording_id: recording?.id ?? "unknown" });
+}
 function updateCameraBankStatus() {
   for (const id of ["01", "02", "03"]) {
     const count = serverStoryState.cameraVisitCounts[id];
@@ -1282,8 +1707,11 @@ function renderStoryProgress() {
       : "NISA / SESSION 57");
   serverTraceMap.dataset.signal = routeChoice ?? "pending";
   renderAnomalyRegister();
+  renderTrackingPanel();
   renderRecordingList();
   updateCameraBankStatus();
+  renderTransmissionList();
+  updateSignalConsole();
   serverTutorial.hidden = serverStoryState.gameStarted;
   serverGameplay.hidden = !serverStoryState.gameStarted;
   renderEnding();
@@ -1308,7 +1736,7 @@ function renderEnding() {
   setLocalizedKey(endingAfterword, presentation.afterword);
   serverEnding.hidden = false;
   if (newlyShown) serverEnding.classList.add("server-interface__ending--arriving");
-  if (activeWorkspaceTab !== "system") setWorkspaceTab("system");
+  if (activeWorkspaceTab !== "transmissions") setWorkspaceTab("transmissions");
   if (newlyShown) serverEndingTitle.focus({ preventScroll: true });
 }
 
@@ -1483,6 +1911,9 @@ function handleCameraScarePhase({ cameraId, phase, timestamp }) {
 
 function renderCameraFeed(feed) {
   if (!feed) return;
+  if (!activeCameraFeed) {
+    cameraReturnTab = activeWorkspaceTab === "cameras" ? null : activeWorkspaceTab;
+  }
   cctvAnimator.stop();
   setWorkspaceTab("cameras", { resumeCamera: false });
   clearCameraStageTransientClasses();
@@ -1567,7 +1998,7 @@ function renderCameraFeed(feed) {
             anomaly_id: anomalyId,
             visit_level: visitLevel,
           });
-          appendAnomalyLog(feed.id, label ?? anomalyId, timestamp);
+          appendAnomalyLog(feed.id, label ?? anomalyId, timestamp, anomalyId);
           setLocalizedText(serverCameraAlert, label ?? scene.stages[feed.stage - 1]);
           const anomalySfx = CAMERA_EVENT_SFX[feed.id]?.[kind] ?? CAMERA_ANOMALY_SFX[feed.id];
           if (anomalySfx) soundtrack.playSfx(anomalySfx, { gain: 0.38, cooldownMs: 420 });
@@ -1635,7 +2066,19 @@ function closeCameraFeed() {
   activeCameraFeed = null;
   serverCamera.hidden = true;
   cameraResumeAfterTabReturn = false;
+  cameraReturnTab = null;
+  serverCameraStage?.removeAttribute("data-tuner-state");
+  serverCameraStage?.removeAttribute("data-tuner-camera");
+  serverCameraStage?.style.removeProperty("--signal-noise");
   if (activeWorkspaceTab === "cameras" && serverStoryState.gameStarted) setWorkspaceTab("recordings");
+}
+
+function leaveCameraFeed() {
+  const returnTab = cameraReturnTab;
+  cameraReturnTab = null;
+  closeCameraFeed();
+  if (returnTab && workspacePanels.has(returnTab)) setWorkspaceTab(returnTab);
+  updateWorkspaceBackButton();
 }
 
 function clearSequence() {
@@ -2016,14 +2459,39 @@ function appendServerTerminalLine(text, type = "dim") {
   serverTerminal.scrollTop = serverTerminal.scrollHeight;
 }
 
-function archiveFormatLabel(format) {
-  return format === "IMAGE" ? "IMG" : format;
-}
-
 const archiveFileSizes = new Map();
 const archiveSizeRequests = new Set();
 const visibleArchiveDocumentIds = new Set(VISIBLE_ARCHIVE_DOCUMENT_IDS);
 const visibleArchiveDocuments = ARCHIVE_DOCUMENTS.filter((doc) => visibleArchiveDocumentIds.has(doc.id));
+const PERSONNEL_RECORD_TEXT = `PERSONNEL DISAPPEARANCE REVIEW // OPERATOR 57
+ACCESS: PERSONNEL-3 | CASE: INCIDENT 57 | FILE DATE: 2026-11-04
+
+Subject: Nisa, archive operator and author of NISA.MEMO.txt.
+Assigned station: Mirror Segment 7 control room. Credential: NISA / MAINT-57.
+
+TIMELINE
+03:17:08 - Power bus C reports zero load while the archive continues drawing current.
+03:17:12 - The disabled NISA maintenance account authenticates successfully.
+03:18:01 - Personnel exit counter records three departures; reconstructed stills
+            show four silhouettes. The additional silhouette appears only between dropped frames.
+03:22:45 - An unassigned buffer begins a recording without a registered camera.
+
+CAMERA REFERENCES
+CAM_01 / SERVICE CORRIDOR: the shadow is absent from the first image and relocates
+            during the second-visit anomaly window. The feed contains no CAM_03 entity image.
+CAM_02 / RACK ROW C: a reflection moves before the rack position changes.
+CAM_03 / UNASSIGNED BUFFER: no physical camera serial or lens identifier exists.
+
+FINDING
+The archive cannot confirm Nisa's physical location. The log proves that her
+disabled credential and the three-versus-four exit discrepancy share a timebase.
+It does not establish a physical disappearance or identify the additional silhouette.
+
+RECOMMENDED INVESTIGATION
+Compare the first and critical visits of CAM_01 and CAM_02. Read the review reports
+before replaying; later event windows are staged and deterministic within the game.
+
+DEAD NODE // FICTIONAL ARCHIVE DOCUMENT // NO REAL PERSONNEL DATA`;
 
 function requestArchiveFileSize(doc) {
   if (archiveFileSizes.has(doc.id) || archiveSizeRequests.has(doc.id)) return;
@@ -2041,61 +2509,101 @@ function requestArchiveFileSize(doc) {
 }
 
 function renderDocumentArchive() {
-  if (!documentArchiveList) return;
-  const category = documentArchiveCategory?.value ?? "all";
-  const folder = documentArchiveFolder?.value ?? "all";
-  const query = String(documentArchiveSearch?.value ?? "").trim().toLowerCase();
-  const filtered = visibleArchiveDocuments.filter((doc) => {
-    const status = getArchiveDocumentStatus(doc, serverStoryState);
-    return (category === "all" || doc.category === category)
-      && (folder === "all" || doc.folder === folder)
-      && (!query || `${doc.fileName} ${doc.title} ${doc.category} ${doc.folder} ${doc.access}`.toLowerCase().includes(query));
+  if (!fileManagerItems || !documentArchiveList) return;
+  const query = String(documentArchiveSearch?.value ?? "");
+  const entries = getFileManagerEntries(visibleArchiveDocuments, fileManagerFolder, query);
+  fileManagerItems.replaceChildren();
+  const root = document.createElement("button");
+  root.type = "button";
+  root.className = "file-manager__crumb";
+  root.textContent = "LOCAL DISK (C:)";
+  root.dataset.folderDepth = "0";
+  fileManagerBreadcrumbs?.replaceChildren(root);
+  fileManagerFolder.forEach((segment, index) => {
+    const separator = document.createElement("span");
+    separator.textContent = "›";
+    separator.setAttribute("aria-hidden", "true");
+    const crumb = document.createElement("button");
+    crumb.type = "button";
+    crumb.className = "file-manager__crumb";
+    crumb.textContent = segment;
+    crumb.dataset.folderDepth = String(index + 1);
+    fileManagerBreadcrumbs?.append(separator, crumb);
   });
+  if (fileManagerUp) fileManagerUp.disabled = fileManagerFolder.length === 0;
 
-  documentArchiveList.replaceChildren();
-  filtered.forEach((doc) => {
+  entries.forEach((entry) => {
+    if (entry.kind === "folder") {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "file-manager__row file-manager__row--folder";
+      row.setAttribute("role", "option");
+      row.dataset.fileFolder = entry.name;
+      const name = document.createElement("span");
+      name.className = "file-manager__name";
+      const icon = document.createElement("span");
+      icon.className = "file-manager__icon file-manager__icon--folder";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = "";
+      const label = document.createElement("span");
+      label.textContent = entry.name;
+      name.append(icon, label);
+      [name, "FILE FOLDER", "—", "—", "LOCAL"].forEach((value) => {
+        const cell = typeof value === "string" ? document.createElement("span") : value;
+        if (typeof value === "string") cell.textContent = value;
+        row.appendChild(cell);
+      });
+      fileManagerItems.appendChild(row);
+      return;
+    }
+    const doc = entry.document;
     requestArchiveFileSize(doc);
     const status = getArchiveDocumentStatus(doc, serverStoryState);
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = `document-archive__card${status.locked ? " document-archive__card--locked" : ""}`;
-    card.disabled = status.locked;
-    card.setAttribute("aria-label", `${doc.fileName} — ${status.locked ? t("archive.status.locked", currentLanguage) : status.read ? t("archive.status.read", currentLanguage) : t("archive.status.unread", currentLanguage)}${status.reason ? `. ${status.reason}` : ""}`);
-
-    const head = document.createElement("span");
-    head.className = "document-archive__card-head";
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = `file-manager__row${status.locked ? " is-locked" : ""}${selectedArchiveId === doc.id ? " is-selected" : ""}`;
+    row.setAttribute("role", "option");
+    row.setAttribute("aria-selected", String(selectedArchiveId === doc.id));
+    row.dataset.fileId = doc.id;
+    row.dataset.locked = String(status.locked);
+    row.setAttribute("aria-label", `${doc.fileName}, ${doc.format}, ${doc.date}, ${status.locked ? `locked: ${status.reason}` : status.read ? "read" : "unread"}`);
+    const name = document.createElement("span");
+    name.className = "file-manager__name";
     const icon = document.createElement("span");
-    icon.className = "document-archive__icon";
-    icon.textContent = archiveFormatLabel(doc.format);
-    const state = document.createElement("span");
-    state.className = "document-archive__status";
-    state.textContent = t(status.locked ? "archive.status.locked" : status.read ? "archive.status.read" : "archive.status.unread", currentLanguage);
-    head.append(icon, state);
-
+    icon.className = `file-manager__icon file-manager__icon--${doc.format.toLowerCase()}`;
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = doc.format === "PDF" ? "PDF" : doc.format === "LOG" ? "LOG" : doc.format === "IMAGE" ? "IMG" : "TXT";
     const filename = document.createElement("span");
-    filename.className = "document-archive__filename";
     filename.textContent = doc.fileName;
-    const title = document.createElement("span");
-    title.className = "document-archive__title";
-    title.textContent = `${doc.title} // ${doc.category}`;
-    const metadata = document.createElement("span");
-    metadata.className = "document-archive__card-meta";
+    name.append(icon, filename);
+    const type = document.createElement("span");
+    type.textContent = `${doc.format} FILE`;
+    const date = document.createElement("span");
+    date.textContent = doc.date;
     const bytes = archiveFileSizes.get(doc.id);
-    const sizeText = Number.isFinite(bytes) ? `${bytes.toLocaleString()} B` : archiveSizeRequests.has(doc.id) ? "SIZE CHECK…" : "SIZE UNAVAILABLE";
-    metadata.textContent = `${doc.date} · ${doc.access} · ${sizeText}`;
-    card.append(head, filename, title);
-    if (status.locked) {
-      const lock = document.createElement("span");
-      lock.className = "document-archive__lock";
-      lock.textContent = `LOCKED // ${status.reason}`;
-      card.appendChild(lock);
-    }
-    card.appendChild(metadata);
-    if (!status.locked) card.addEventListener("click", () => openArchiveDocument(doc));
-    documentArchiveList.appendChild(card);
+    const size = document.createElement("span");
+    size.textContent = Number.isFinite(bytes) ? `${bytes.toLocaleString()} B` : archiveSizeRequests.has(doc.id) ? "…" : "—";
+    const access = document.createElement("span");
+    access.className = status.locked ? "file-manager__access file-manager__access--locked" : "file-manager__access";
+    access.textContent = status.locked ? "LOCKED" : status.read ? "READ" : "UNREAD";
+    row.append(name, type, date, size, access);
+    fileManagerItems.appendChild(row);
   });
+  if (fileManagerStatus) {
+    fileManagerStatus.textContent = query.trim()
+      ? `${entries.length} MATCH${entries.length === 1 ? "" : "ES"}`
+      : fileManagerFolder.length
+        ? `${entries.filter((entry) => entry.kind === "file").length} FILES // ${fileManagerFolder.join(" / ")}`
+        : "DOUBLE-CLICK A FILE TO OPEN // DOUBLE-TAP ON TOUCH";
+  }
+  if (documentArchiveCount) {
+    const totalFiles = VISIBLE_ARCHIVE_DOCUMENT_IDS.length + 1;
+    documentArchiveCount.textContent = `LOCAL DISK // ${totalFiles} FILES // 3 STORY RECORDS + PRIVATE MEMORY`;
+  }
 
-  // Nisahmet🤍 is deliberately kept out of ordinary horror records and always last.
+  // Nisahmet🤍 remains the original special card and click handler, outside the ordinary file rows.
+  documentArchiveList.hidden = Boolean(fileManagerFolder.length || query.trim());
+  documentArchiveList.replaceChildren();
   const personalCard = document.createElement("button");
   personalCard.type = "button";
   personalCard.className = "document-archive__card document-archive__card--personal";
@@ -2132,18 +2640,11 @@ function renderDocumentArchive() {
   personalCard.append(personalHead, personalName, personalTitle, personalMeta);
   personalCard.addEventListener("click", openPersonalPhotoViewer);
   documentArchiveList.appendChild(personalCard);
-
-  if (documentArchiveCount) {
-    documentArchiveCount.textContent = t("archive.documentCount", currentLanguage, {
-      visible: filtered.length + 1,
-      total: VISIBLE_ARCHIVE_DOCUMENT_IDS.length + 1,
-    });
-  }
 }
 
 async function openArchiveDocument(doc) {
   const status = getArchiveDocumentStatus(doc, serverStoryState);
-  if (status.locked) return;
+  if (status.locked || !archiveDocumentViewer?.hidden) return;
   setWorkspaceTab("files");
   if (doc.storyFile) runServerCommand(`READ ${doc.storyFile}`);
   serverStoryState = recordArchiveDocumentRead(serverStoryState, doc.id);
@@ -2153,48 +2654,66 @@ async function openArchiveDocument(doc) {
   renderDocumentArchive();
   documentArchive.hidden = true;
   archiveDocumentViewer.hidden = false;
+  const loadToken = ++archiveViewerLoadToken;
   archiveViewerTitle.textContent = doc.fileName;
-  archiveViewerMeta.textContent = `${doc.format} · ${doc.category} · ${doc.date} · ACCESS ${doc.access}`;
-  archiveViewerOriginal.href = doc.path;
+  archiveViewerMeta.textContent = `${doc.date} · ACCESS ${doc.access}`;
+  archiveViewerApp.textContent = getFileViewerApplication(doc.format);
   archiveViewerContent.replaceChildren();
-
-  if (doc.format === "PDF" || doc.format === "HTML") {
-    const frame = document.createElement("iframe");
-    frame.title = doc.fileName;
-    frame.src = doc.path;
-    if (doc.format === "HTML") frame.setAttribute("sandbox", "allow-same-origin");
-    frame.addEventListener("load", () => {
-      analytics.trackEvent("file_opened", { file_format: doc.format });
-    }, { once: true });
-    archiveViewerContent.appendChild(frame);
-    return;
-  }
-
-  if (doc.format === "IMAGE") {
-    const image = document.createElement("img");
-    image.src = doc.path;
-    image.alt = doc.title;
-    image.addEventListener("load", () => {
-      analytics.trackEvent("file_opened", { file_format: doc.format });
-    }, { once: true });
-    image.addEventListener("error", () => showArchiveLoadError());
-    archiveViewerContent.appendChild(image);
-    return;
-  }
-
-  const pre = document.createElement("pre");
-  pre.textContent = t("archive.loading", currentLanguage);
-  archiveViewerContent.appendChild(pre);
   try {
     const response = await fetch(doc.path, { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    pre.textContent = renderArchiveTextContent(doc, await response.text(), serverStoryState);
-    analytics.trackEvent("file_opened", { file_format: doc.format });
+    const fileManagerBytes = await response.arrayBuffer();
+    if (loadToken !== archiveViewerLoadToken || archiveDocumentViewer.hidden) return;
     const size = response.headers.get("content-length");
-    if (size) archiveViewerMeta.textContent += ` · ${Number(size).toLocaleString()} BYTES`;
+    const sizeBytes = Number(size) || fileManagerBytes.byteLength;
+    archiveViewerMeta.textContent = `${doc.date} · ${sizeBytes.toLocaleString()} BYTES · ACCESS ${doc.access}`;
+    if (doc.format === "IMAGE") {
+      const image = document.createElement("img");
+      image.className = "computer-app__image";
+      image.src = doc.path;
+      image.alt = doc.title;
+      image.addEventListener("load", () => analytics.trackEvent("file_opened", { file_format: doc.format }), { once: true });
+      image.addEventListener("error", showArchiveLoadError, { once: true });
+      archiveViewerContent.appendChild(image);
+      updateWorkspaceBackButton();
+      return;
+    }
+    let content = doc.format === "PDF" && doc.id === "personnel-disappearance"
+      ? PERSONNEL_RECORD_TEXT
+      : new TextDecoder().decode(fileManagerBytes);
+    if (doc.id === "personnel-disappearance" && doc.format === "PDF") {
+      content = PERSONNEL_RECORD_TEXT;
+    } else {
+      content = renderArchiveTextContent(doc, content, serverStoryState);
+    }
+    if (doc.format === "HTML") {
+      const parsed = new DOMParser().parseFromString(content, "text/html");
+      content = parsed.body.textContent ?? parsed.documentElement.textContent ?? "";
+    }
+    if (doc.format === "LOG") {
+      const log = document.createElement("div");
+      log.className = "computer-app__log";
+      formatLogRows(content).forEach(({ lineNumber, content: line }) => {
+        const row = document.createElement("p");
+        const number = document.createElement("span");
+        number.textContent = lineNumber;
+        const message = document.createElement("span");
+        message.textContent = line || " ";
+        row.append(number, message);
+        log.appendChild(row);
+      });
+      archiveViewerContent.appendChild(log);
+    } else {
+      const paper = document.createElement("pre");
+      paper.className = doc.format === "PDF" ? "computer-app__report" : "computer-app__text";
+      paper.textContent = content;
+      archiveViewerContent.appendChild(paper);
+    }
+    analytics.trackEvent("file_opened", { file_format: doc.format });
   } catch {
-    showArchiveLoadError();
+    if (loadToken === archiveViewerLoadToken && !archiveDocumentViewer.hidden) showArchiveLoadError();
   }
+  updateWorkspaceBackButton();
 }
 
 function showArchiveLoadError() {
@@ -2206,54 +2725,101 @@ function showArchiveLoadError() {
 
 function closeArchiveDocument() {
   if (!archiveDocumentViewer || archiveDocumentViewer.hidden) return;
+  archiveViewerLoadToken += 1;
   archiveDocumentViewer.hidden = true;
   documentArchive.hidden = false;
   documentArchiveSearch?.focus();
+  updateWorkspaceBackButton();
 }
 
 function openDocumentArchive() {
-  setWorkspaceTab("files");
+  navigateWorkspaceTab("files");
   archiveVisible = true;
   archiveDocumentViewer.hidden = true;
   documentArchive.hidden = false;
   documentArchiveSearch.value = "";
-  if (documentArchiveCategory) documentArchiveCategory.value = "all";
-  if (documentArchiveFolder) documentArchiveFolder.value = "all";
+  fileManagerFolder = [];
+  selectedArchiveId = null;
   renderDocumentArchive();
   serverStoryChoices.hidden = true;
   documentArchive.scrollIntoView({ block: "nearest", behavior: motionReduced ? "auto" : "smooth" });
+  updateWorkspaceBackButton();
 }
 
 function closeDocumentArchive() {
+  if (archiveDocumentViewer && !archiveDocumentViewer.hidden) {
+    closeArchiveDocument();
+    return;
+  }
   archiveVisible = false;
   documentArchive.hidden = true;
-  archiveDocumentViewer.hidden = true;
-  if (currentShowPersonalPhoto) {
-    renderServerChoices(currentStoryActions, { showPersonalPhoto: true });
-  }
-  if (serverStoryState.gameStarted) setWorkspaceTab("control");
+  if (currentShowPersonalPhoto) renderServerChoices(currentStoryActions, { showPersonalPhoto: true });
+  const previous = workspaceHistory.pop();
+  setWorkspaceTab(previous && workspacePanels.has(previous) ? previous : "cameras");
 }
 
 function initializeDocumentArchiveFilters() {
-  const categories = [...new Set(visibleArchiveDocuments.map(({ category }) => category))];
-  const folders = [...new Set(visibleArchiveDocuments.map(({ folder }) => folder))];
-  categories.forEach((category) => {
-    const option = document.createElement("option");
-    option.value = category;
-    option.textContent = category;
-    documentArchiveCategory.appendChild(option);
-  });
-  folders.forEach((folderName) => {
-    const option = document.createElement("option");
-    option.value = folderName;
-    option.textContent = folderName;
-    documentArchiveFolder.appendChild(option);
-  });
   documentArchiveSearch?.addEventListener("input", renderDocumentArchive);
-  documentArchiveCategory?.addEventListener("change", renderDocumentArchive);
-  documentArchiveFolder?.addEventListener("change", renderDocumentArchive);
   documentArchiveClose?.addEventListener("click", closeDocumentArchive);
   archiveViewerClose?.addEventListener("click", closeArchiveDocument);
+  fileManagerUp?.addEventListener("click", () => {
+    fileManagerFolder.pop();
+    selectedArchiveId = null;
+    renderDocumentArchive();
+    updateWorkspaceBackButton();
+  });
+  fileManagerBreadcrumbs?.addEventListener("click", (event) => {
+    const crumb = event.target.closest("[data-folder-depth]");
+    if (!crumb) return;
+    fileManagerFolder = fileManagerFolder.slice(0, Number(crumb.dataset.folderDepth));
+    selectedArchiveId = null;
+    renderDocumentArchive();
+    updateWorkspaceBackButton();
+  });
+  fileManagerItems?.addEventListener("click", (event) => {
+    const row = event.target.closest("[data-file-folder], [data-file-id]");
+    if (!row) return;
+    if (row.dataset.fileFolder) {
+      fileManagerFolder.push(row.dataset.fileFolder);
+      selectedArchiveId = null;
+      renderDocumentArchive();
+      updateWorkspaceBackButton();
+      return;
+    }
+    const doc = visibleArchiveDocuments.find((entry) => entry.id === row.dataset.fileId);
+    if (!doc) return;
+    const now = Date.now();
+    if (selectedArchiveId === doc.id && now - selectedArchiveAt < 650) {
+      if (row.dataset.locked === "true") {
+        const status = getArchiveDocumentStatus(doc, serverStoryState);
+        if (fileManagerStatus) fileManagerStatus.textContent = `ACCESS DENIED // ${status.reason}`;
+        horrorAudio.playInteractionCue("error");
+      } else {
+        openArchiveDocument(doc);
+      }
+    } else {
+      selectedArchiveId = doc.id;
+      selectedArchiveAt = now;
+      renderDocumentArchive();
+      if (fileManagerStatus) fileManagerStatus.textContent = `SELECTED // ${doc.fileName} // DOUBLE-CLICK TO OPEN`;
+    }
+  });
+  fileManagerItems?.addEventListener("dblclick", (event) => {
+    const row = event.target.closest("[data-file-id]");
+    if (!row || row.dataset.locked === "true") return;
+    const doc = visibleArchiveDocuments.find((entry) => entry.id === row.dataset.fileId);
+    if (doc) openArchiveDocument(doc);
+  });
+  fileManagerItems?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    const row = event.target.closest("[data-file-id]");
+    if (!row || row.dataset.locked === "true") return;
+    const doc = visibleArchiveDocuments.find((entry) => entry.id === row.dataset.fileId);
+    if (doc) {
+      event.preventDefault();
+      openArchiveDocument(doc);
+    }
+  });
 }
 
 initializeDocumentArchiveFilters();
@@ -2292,10 +2858,18 @@ function renderServerChoices(actions, { showPersonalPhoto = false } = {}) {
 
 function resetServerTerminal() {
   closePersonalPhotoViewer();
+  stopAudioRecordingPlayback();
   archiveVisible = false;
   documentArchive.hidden = true;
   archiveDocumentViewer.hidden = true;
   closeCameraFeed();
+  workspaceHistory = [];
+  fileManagerFolder = [];
+  selectedArchiveId = null;
+  openTransmissionId = null;
+  cameraReturnTab = null;
+  consoleState = createConsoleState();
+  persistConsoleState();
   serverStoryState = createStoryState();
   storyPersistenceAvailable = saveStoryState(serverStoryState);
   storySaveCorrupted = false;
@@ -2335,7 +2909,7 @@ function runServerCommand(rawCommand) {
   const result = processServerCommand(serverStoryState, command);
   serverStoryState = result.state;
   if (!wasGameStarted && serverStoryState.gameStarted) {
-    setWorkspaceTab("control");
+    navigateWorkspaceTab("transmissions");
   }
   if (openingArchive && result.showPersonalPhoto) {
     result.lines = [];
@@ -2440,16 +3014,62 @@ cameraReplayBtn?.addEventListener("click", () => {
 });
 cameraCloseBtn.addEventListener("click", () => {
   horrorAudio.playInteractionCue("cameraClose");
-  closeCameraFeed();
+  leaveCameraFeed();
 });
 endingNewGameBtn.addEventListener("click", () => serverNewGameBtn.click());
+workspaceBackButton?.addEventListener("click", navigateBack);
+signalLockButton?.addEventListener("click", lockSignalCarrier);
+signalCameraSelect?.addEventListener("change", () => {
+  consoleState = updateSignalTuning(consoleState, { cameraId: signalCameraSelect.value });
+  persistConsoleState();
+  updateSignalConsole();
+});
+[signalFrequency, signalGain].forEach((control) => {
+  control?.addEventListener("input", () => updateSignalConsole());
+  control?.addEventListener("change", () => {
+    consoleState = updateSignalTuning(consoleState, {
+      cameraId: signalCameraSelect.value,
+      frequency: signalFrequency.value,
+      gain: signalGain.value,
+    });
+    persistConsoleState();
+    updateSignalConsole();
+  });
+});
+if (signalCameraSelect && signalFrequency && signalGain) {
+  signalCameraSelect.value = consoleState.signalTuning.cameraId;
+  signalFrequency.value = String(consoleState.signalTuning.frequency);
+  signalGain.value = String(consoleState.signalTuning.gain);
+}
 
 serverInterface.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-terminal-command]");
-  if (!button || !serverInterface.contains(button)) return;
-  runServerCommand(button.dataset.terminalCommand);
-  if (!serverInterface.hidden && serverStoryState.gameStarted && !window.matchMedia("(pointer: coarse)").matches) {
-    serverTerminalInput.focus();
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  const audioButton = target.closest("[data-audio-recording]");
+  if (audioButton) {
+    handleAudioRecording(audioButton.dataset.audioRecording);
+    return;
+  }
+  const openCameraButton = target.closest("[data-open-camera]");
+  if (openCameraButton) {
+    runServerCommand(`CAMERA ${openCameraButton.dataset.openCamera}`);
+    return;
+  }
+  const messageButton = target.closest("[data-transmission-id]");
+  if (messageButton) {
+    openTransmissionDetail(messageButton.dataset.transmissionId);
+    return;
+  }
+  if (target.closest("[data-close-transmission]")) {
+    closeTransmissionDetail();
+    return;
+  }
+  const button = target.closest("[data-terminal-command]");
+  if (button && serverInterface.contains(button)) {
+    runServerCommand(button.dataset.terminalCommand);
+    if (!serverInterface.hidden && serverStoryState.gameStarted && !window.matchMedia("(pointer: coarse)").matches) {
+      serverTerminalInput.focus();
+    }
   }
 });
 
@@ -2460,7 +3080,7 @@ serverWorkspaceNav?.addEventListener("click", (event) => {
     runServerCommand("FILES");
     return;
   }
-  setWorkspaceTab(tab.dataset.workspaceTab);
+  navigateWorkspaceTab(tab.dataset.workspaceTab);
 });
 
 serverWorkspaceNav?.addEventListener("keydown", (event) => {
@@ -2480,7 +3100,7 @@ serverWorkspaceNav?.addEventListener("keydown", (event) => {
   const nextIndex = (currentIndex + movement + workspaceTabs.length) % workspaceTabs.length;
   const nextTab = workspaceTabs[nextIndex];
   if (nextTab.dataset.workspaceTab === "files") runServerCommand("FILES");
-  else setWorkspaceTab(nextTab.dataset.workspaceTab, { focus: true });
+  else navigateWorkspaceTab(nextTab.dataset.workspaceTab, { focus: true });
 });
 
 serverNewGameBtn.addEventListener("click", () => {
@@ -2777,6 +3397,7 @@ function setSoundEnabled(enabled, { feedback = true } = {}) {
   saveSoundPreference();
   updateSoundUi();
   if (!soundEnabled) {
+    stopAudioRecordingPlayback();
     horrorAudio.setEnabled(false);
     soundtrack.setEnabled(false);
     return;
@@ -2819,6 +3440,7 @@ if (soundEnabled) {
 document.addEventListener("visibilitychange", () => {
   cctvAnimator.setHidden(document.hidden);
   if (document.hidden) {
+    stopAudioRecordingPlayback();
     horrorAudio.suspend();
     soundtrack.suspend();
   } else {
@@ -2831,6 +3453,7 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pagehide", (event) => {
   clearSequence();
   cctvAnimator.stop();
+  stopAudioRecordingPlayback();
   if (event.persisted) {
     horrorAudio.suspend();
     soundtrack.suspend();

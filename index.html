@@ -455,23 +455,18 @@
         <div class="panel__body server-interface__body">
           <p class="server-interface__alert" data-i18n="server.detected">BİLİNMEYEN SUNUCU ALGILANDI</p>
           <p class="server-interface__intro" data-i18n="server.intro">Davet edilmedin. Bağlantı izleniyor.</p>
-          <section id="server-tutorial" class="server-interface__tutorial" aria-labelledby="server-tutorial-title" hidden>
-            <p class="server-interface__chapter-kicker" data-i18n="server.chapter1">BÖLÜM 1 // BAĞLANTI</p>
-            <h2 id="server-tutorial-title" data-i18n="server.tutorialTitle">DÜĞÜM DİNLİYOR</h2>
-            <p data-i18n="server.tutorial">Kayıtları incele, kanıtları arşivle ve kararlarını ver. İlerleme bu tarayıcıda saklanır.</p>
-            <p class="server-interface__tutorial-warning" data-i18n="server.simulatedWarning">YALNIZCA KURMACA SİMÜLASYON // CİHAZA, KAMERAYA VEYA KİŞİSEL VERİLERE ERİŞİLMEZ.</p>
+          <section id="server-tutorial" class="server-interface__launch" aria-label="Investigation launch" hidden>
             <button id="start-investigation-btn" class="btn btn--primary" type="button" data-i18n="server.start">ARAŞTIRMAYI BAŞLAT</button>
           </section>
           <div id="server-gameplay" hidden>
             <nav id="server-workspace-nav" class="server-workspace__nav" role="tablist" aria-label="DEAD NODE security console">
               <button id="workspace-tab-cameras" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="cameras" aria-controls="workspace-cameras" aria-selected="true">CAMERAS</button>
               <button id="workspace-tab-anomalies" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="anomalies" aria-controls="workspace-anomalies" aria-selected="false">ANOMALIES</button>
-              <button id="workspace-tab-audio" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="audio" aria-controls="workspace-audio" aria-selected="false">AUDIO</button>
               <button id="workspace-tab-files" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="files" aria-controls="workspace-files" aria-selected="false">FILES</button>
               <button id="workspace-tab-tracking" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="tracking" aria-controls="workspace-tracking" aria-selected="false">TRACKING</button>
-              <button id="workspace-tab-control" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="control" aria-controls="workspace-control" aria-selected="false">CONTROL</button>
-              <button id="workspace-tab-system" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="system" aria-controls="workspace-system" aria-selected="false">SYSTEM</button>
               <button id="workspace-tab-recordings" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="recordings" aria-controls="workspace-recordings" aria-selected="false">RECORDINGS</button>
+              <button id="workspace-tab-signal" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="signal" aria-controls="workspace-signal" aria-selected="false">SIGNAL</button>
+              <button id="workspace-tab-transmissions" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="transmissions" aria-controls="workspace-transmissions" aria-selected="false">TRANSMISSIONS<span id="transmission-unread-count" class="server-workspace__badge" hidden></span></button>
             </nav>
             <div class="server-workspace__panels">
               <section id="workspace-cameras" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-cameras" data-workspace-panel="cameras">
@@ -484,57 +479,92 @@
               </section>
               <section id="workspace-anomalies" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-anomalies" data-workspace-panel="anomalies" hidden>
                 <header class="server-workspace__panel-head"><h2>ANOMALY REGISTER</h2><span id="workspace-anomaly-count">NO EVENTS RECORDED</span></header>
-                <div id="workspace-anomaly-summary" class="server-anomaly-summary"></div>
                 <ol id="workspace-anomaly-log" class="server-anomaly-log" aria-live="polite"></ol>
               </section>
-              <section id="workspace-audio" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-audio" data-workspace-panel="audio" hidden>
-                <header class="server-workspace__panel-head"><h2>AUDIO MIXER</h2><span>LOCAL OUTPUT / USER CONTROL</span></header>
-                <div id="server-audio-panel" class="server-audio-panel">
-                  <button id="server-sound-toggle" class="btn btn--ghost" type="button" aria-pressed="false" data-i18n="server.soundOff">SESİ AÇ</button>
-                  <label class="sound-volume sound-volume--server" data-i18n-aria="server.volume" aria-label="Oyun ses düzeyi">
-                    <span class="sr-only" data-i18n="sound.volume">SES DÜZEYİ</span>
-                    <input id="server-sound-volume" type="range" min="0" max="1" step="0.01" value="0.78" data-i18n-aria="server.volume" aria-label="Oyun ses düzeyi" />
-                  </label>
-                  <label class="sound-volume sound-volume--server sound-volume--channel" data-i18n-aria="server.musicVolume" aria-label="Müzik ses düzeyi">
-                    <span class="sound-volume__tag" data-i18n="sound.music">MÜZİK</span>
-                    <input id="server-music-volume" type="range" min="0" max="1" step="0.01" value="0.72" data-i18n-aria="server.musicVolume" aria-label="Müzik ses düzeyi" />
-                  </label>
-                  <label class="sound-volume sound-volume--server sound-volume--channel" data-i18n-aria="server.ambientVolume" aria-label="Ortam ses düzeyi">
-                    <span class="sound-volume__tag" data-i18n="sound.ambient">ORTAM</span>
-                    <input id="server-ambient-volume" type="range" min="0" max="1" step="0.01" value="0.65" data-i18n-aria="server.ambientVolume" aria-label="Ortam ses düzeyi" />
-                  </label>
-                  <label class="sound-volume sound-volume--server sound-volume--channel" data-i18n-aria="server.sfxVolume" aria-label="Efekt ses düzeyi">
-                    <span class="sound-volume__tag" data-i18n="sound.sfx">EFEKT</span>
-                    <input id="server-sfx-volume" type="range" min="0" max="1" step="0.01" value="0.82" data-i18n-aria="server.sfxVolume" aria-label="Efekt ses düzeyi" />
-                  </label>
-                </div>
-              </section>
               <section id="workspace-files" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-files" data-workspace-panel="files" hidden>
-                <header class="server-workspace__panel-head"><h2>FILE ARCHIVE</h2><span>3 RECORDS + PRIVATE MEMORY</span></header>
-                <div id="server-files-panel"></div>
+                <header class="server-workspace__panel-head"><h2>LOCAL DISK // EVIDENCE</h2><span>4 ITEMS // READ-ONLY MEDIA</span></header>
               </section>
               <section id="workspace-tracking" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-tracking" data-workspace-panel="tracking" hidden>
-                <header class="server-workspace__panel-head"><h2>INVESTIGATION TRACKING</h2><span id="workspace-progress-status">LOCAL SAVE</span></header>
+                <header class="server-workspace__panel-head"><h2>ENTITY TRACKING</h2><span id="workspace-progress-status">LOCAL SAVE</span></header>
+                <dl id="workspace-system-readout" class="server-system-readout"></dl>
                 <div id="server-tracking-panel"></div>
               </section>
-              <section id="workspace-control" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-control" data-workspace-panel="control" hidden>
-                <header class="server-workspace__panel-head"><h2>OPERATOR CONTROL</h2><span>TERMINAL / DECISIONS</span></header>
-                <div id="server-control-panel"></div>
+              <section id="workspace-recordings" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-recordings" data-workspace-panel="recordings" hidden>
+                <header class="server-workspace__panel-head"><h2>RECORDING INDEX</h2><span>VIDEO + AUDIO // LOCAL ARCHIVE</span></header>
+                <section class="recordings-group" aria-labelledby="video-recordings-title">
+                  <h3 id="video-recordings-title">VIDEO RECORDINGS</h3>
+                  <div id="server-recording-list" class="server-recording-list"></div>
+                </section>
+                <section class="recordings-group" aria-labelledby="audio-recordings-title">
+                  <h3 id="audio-recordings-title">AUDIO RECORDINGS</h3>
+                  <div id="server-audio-recording-list" class="server-audio-recording-list"></div>
+                </section>
+                <details class="recording-mixer">
+                  <summary>MONITOR OUTPUT // VOLUME</summary>
+                  <div id="server-audio-panel" class="server-audio-panel">
+                    <button id="server-sound-toggle" class="btn btn--ghost" type="button" aria-pressed="false" data-i18n="server.soundOff">SESİ AÇ</button>
+                    <label class="sound-volume sound-volume--server" data-i18n-aria="server.volume" aria-label="Oyun ses düzeyi">
+                      <span class="sr-only" data-i18n="sound.volume">SES DÜZEYİ</span>
+                      <input id="server-sound-volume" type="range" min="0" max="1" step="0.01" value="0.78" data-i18n-aria="server.volume" aria-label="Oyun ses düzeyi" />
+                    </label>
+                    <label class="sound-volume sound-volume--server sound-volume--channel" data-i18n-aria="server.musicVolume" aria-label="Müzik ses düzeyi">
+                      <span class="sound-volume__tag" data-i18n="sound.music">MÜZİK</span>
+                      <input id="server-music-volume" type="range" min="0" max="1" step="0.01" value="0.72" data-i18n-aria="server.musicVolume" aria-label="Müzik ses düzeyi" />
+                    </label>
+                    <label class="sound-volume sound-volume--server sound-volume--channel" data-i18n-aria="server.ambientVolume" aria-label="Ortam ses düzeyi">
+                      <span class="sound-volume__tag" data-i18n="sound.ambient">ORTAM</span>
+                      <input id="server-ambient-volume" type="range" min="0" max="1" step="0.01" value="0.65" data-i18n-aria="server.ambientVolume" aria-label="Ortam ses düzeyi" />
+                    </label>
+                    <label class="sound-volume sound-volume--server sound-volume--channel" data-i18n-aria="server.sfxVolume" aria-label="Efekt ses düzeyi">
+                      <span class="sound-volume__tag" data-i18n="sound.sfx">EFEKT</span>
+                      <input id="server-sfx-volume" type="range" min="0" max="1" step="0.01" value="0.82" data-i18n-aria="server.sfxVolume" aria-label="Efekt ses düzeyi" />
+                    </label>
+                  </div>
+                </details>
               </section>
-              <section id="workspace-system" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-system" data-workspace-panel="system" hidden>
-                <header class="server-workspace__panel-head"><h2>SYSTEM STATUS</h2><span>SESSION 57</span></header>
-                <dl id="workspace-system-readout" class="server-system-readout"></dl>
+              <section id="workspace-signal" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-signal" data-workspace-panel="signal" hidden>
+                <header class="server-workspace__panel-head"><h2>RECEIVER TUNING</h2><span>ADJUST THE CARRIER // RECOVER A FRAME</span></header>
+                <div class="signal-console">
+                  <div class="signal-console__controls">
+                    <label>CHANNEL
+                      <select id="signal-camera-select">
+                        <option value="01">CAM_01 // SERVICE CORRIDOR</option>
+                        <option value="02">CAM_02 // SERVER ROOM</option>
+                        <option value="03">CAM_03 // UNKNOWN SOURCE</option>
+                      </select>
+                    </label>
+                    <label>FREQUENCY <output id="signal-frequency-value" for="signal-frequency">480 kHz</output>
+                      <input id="signal-frequency" type="range" min="0" max="1000" step="1" value="480" />
+                    </label>
+                    <label>GAIN <output id="signal-gain-value" for="signal-gain">62%</output>
+                      <input id="signal-gain" type="range" min="0" max="100" step="1" value="62" />
+                    </label>
+                    <button id="signal-lock-button" class="btn btn--primary" type="button">LOCK CARRIER</button>
+                    <p id="signal-status" class="signal-console__status" aria-live="polite">NO CARRIER // SELECT A CHANNEL YOU HAVE REVIEWED</p>
+                  </div>
+                  <div id="signal-preview" class="signal-console__preview" data-state="searching">
+                    <img id="signal-preview-image" alt="" width="960" height="720" decoding="async" />
+                    <span class="signal-console__noise" aria-hidden="true"></span>
+                    <div id="signal-preview-reveal" class="signal-console__reveal" hidden></div>
+                    <p id="signal-preview-readout">SIGNAL SEARCH // 00.0 kHz</p>
+                  </div>
+                </div>
+              </section>
+              <section id="workspace-transmissions" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-transmissions" data-workspace-panel="transmissions" hidden>
+                <header class="server-workspace__panel-head"><h2>INCOMING TRANSMISSIONS</h2><span>UNKNOWN SOURCE // LOCAL CACHE</span></header>
+                <div class="transmission-console">
+                  <ol id="transmission-list" class="transmission-list" aria-live="polite"></ol>
+                  <article id="transmission-detail" class="transmission-detail" hidden></article>
+                </div>
                 <div id="server-system-panel">
                   <button id="server-motion-toggle" class="btn btn--ghost" type="button" aria-pressed="false" data-i18n="server.motionReduce">HAREKETİ AZALT</button>
                   <button id="server-new-game-btn" class="btn btn--ghost" type="button" data-i18n="server.newGame">YENİ OYUN / HİKÂYEYİ SIFIRLA</button>
                   <button id="server-abort-btn" class="btn btn--ghost" type="button" data-i18n="server.abort">BAĞLANTIYI KES</button>
                 </div>
-              </section>
-              <section id="workspace-recordings" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-recordings" data-workspace-panel="recordings" hidden>
-                <header class="server-workspace__panel-head"><h2>RECORDING INDEX</h2><span>2 VISITS MAX / CAMERA</span></header>
-                <div id="server-recording-list" class="server-recording-list"></div>
+                <div class="transmission-console__terminal"></div>
               </section>
             </div>
+            <button id="workspace-back" class="workspace-back" type="button" aria-label="Back to previous screen" hidden>BACK</button>
             <div class="server-interface__story-hud">
               <p id="server-chapter" class="server-interface__chapter-kicker">BÖLÜM 1 // BAĞLANTI</p>
               <p><span class="server-interface__hud-label" data-i18n="server.nextObjective">SONRAKİ HEDEF</span><span id="server-objective">Araştırmayı başlat.</span></p>
@@ -554,7 +584,6 @@
               <p class="t-dim" data-i18n="terminal.initial.session">&gt; 57. OTURUM ZATEN AÇIK.</p>
             </div>
             <div class="server-interface__quick-commands" role="group" data-i18n-aria="server.quickCommands" aria-label="Hızlı terminal komutları">
-              <button class="btn btn--ghost" type="button" data-terminal-command="HELP" data-i18n="server.help">YARDIM</button>
               <button class="btn btn--ghost" type="button" data-terminal-command="FILES" data-i18n="server.files">DOSYALAR</button>
               <button class="btn btn--ghost" type="button" data-terminal-command="STATUS" data-i18n="server.status">DURUM</button>
               <button class="btn btn--ghost" type="button" data-terminal-command="CAMERA" data-i18n="server.camera">KAMERA</button>
@@ -578,34 +607,30 @@
               <span class="server-interface__trace-link" aria-hidden="true">→</span>
               <span id="server-trace-destination" class="server-interface__trace-node">NISA / OTURUM 57</span>
             </div>
-            <section id="document-archive" class="document-archive" aria-labelledby="document-archive-title" hidden>
-              <header class="document-archive__header">
-                <div>
-                  <p class="server-interface__camera-label" data-i18n="archive.kicker">LOCAL DOCUMENT STORE // NO DEVICE ACCESS</p>
-                  <h2 id="document-archive-title" data-i18n="archive.title">EVIDENCE ARCHIVE</h2>
+            <section id="document-archive" class="document-archive file-manager" aria-labelledby="document-archive-title" hidden>
+              <header class="file-manager__titlebar">
+                <div class="file-manager__app-mark" aria-hidden="true">DN</div>
+                <div class="file-manager__title-group">
+                  <p class="server-interface__camera-label">LOCAL DISK // READ-ONLY EVIDENCE</p>
+                  <h2 id="document-archive-title">FILE EXPLORER</h2>
                 </div>
-                <button id="document-archive-close" class="btn btn--ghost" type="button" data-i18n="archive.closeArchive">CLOSE ARCHIVE</button>
+                <button id="document-archive-close" class="file-manager__window-close" type="button" aria-label="Close file manager">×</button>
               </header>
-              <div class="document-archive__filters">
-                <label class="document-archive__search">
-                  <span class="sr-only" data-i18n="archive.search">SEARCH DOCUMENTS</span>
-                  <input id="document-archive-search" type="search" data-i18n-placeholder="archive.search" placeholder="SEARCH DOCUMENTS..." autocomplete="off" />
-                </label>
-                <label>
-                  <span class="sr-only" data-i18n="archive.filterCategory">FILTER CATEGORY</span>
-                  <select id="document-archive-category" data-i18n-aria="archive.filterCategory" aria-label="Filter category">
-                    <option value="all" data-i18n="archive.allCategories">ALL CATEGORIES</option>
-                  </select>
-                </label>
-                <label>
-                  <span class="sr-only" data-i18n="archive.filterFolder">FILTER FOLDER</span>
-                  <select id="document-archive-folder" data-i18n-aria="archive.filterFolder" aria-label="Filter folder">
-                    <option value="all" data-i18n="archive.allFolders">ALL FOLDERS</option>
-                  </select>
+              <div class="file-manager__toolbar">
+                <button id="file-manager-up" class="file-manager__up" type="button" aria-label="Open parent folder" disabled>↑</button>
+                <nav id="file-manager-breadcrumbs" class="file-manager__breadcrumbs" aria-label="Current folder"></nav>
+                <label class="file-manager__search">
+                  <span class="sr-only">SEARCH THIS DISK</span>
+                  <input id="document-archive-search" type="search" placeholder="Search this disk..." autocomplete="off" />
                 </label>
               </div>
+              <div class="file-manager__columns" aria-hidden="true">
+                <span>NAME</span><span>TYPE</span><span>DATE MODIFIED</span><span>SIZE</span><span>ACCESS</span>
+              </div>
+              <div id="file-manager-items" class="file-manager__items" role="listbox" aria-label="Local evidence files"></div>
+              <p id="file-manager-status" class="file-manager__status" aria-live="polite">DOUBLE-CLICK A FILE TO OPEN</p>
               <p id="document-archive-count" class="document-archive__count" aria-live="polite"></p>
-              <div id="document-archive-list" class="document-archive__list" role="list"></div>
+              <div id="document-archive-list" class="document-archive__list" role="list" aria-label="Personal memory file"></div>
             </section>
             <div id="server-story-choices" class="server-interface__choices" role="group" data-i18n-aria="server.storyChoices" aria-label="Hikâye seçimleri" hidden></div>
           <section id="server-camera" class="server-interface__camera" data-i18n-aria="server.cameraSection" aria-label="Kurmaca CCTV kaydı" hidden>
@@ -723,7 +748,7 @@
             </section>
             <form id="server-terminal-form" class="server-interface__command-form" autocomplete="off" novalidate>
               <label class="server-interface__prompt" for="server-terminal-input" data-i18n-aria="server.terminalCommand" aria-label="Terminal komutu">NODE_57<span aria-hidden="true">@</span>UNKNOWN_SERVER:~$ <span class="server-interface__cursor" aria-hidden="true">█</span></label>
-              <input id="server-terminal-input" class="server-interface__command-input" type="text" name="command" data-i18n-placeholder="server.commandPlaceholder" data-i18n-aria="server.typeCommand" placeholder="BAŞLAMAK İÇİN YARDIM YAZ" aria-label="Bir terminal komutu yaz" spellcheck="false" autocapitalize="characters" enterkeyhint="send">
+              <input id="server-terminal-input" class="server-interface__command-input" type="text" name="command" data-i18n-placeholder="server.commandPlaceholder" data-i18n-aria="server.typeCommand" placeholder="TYPE A COMMAND" aria-label="Bir terminal komutu yaz" spellcheck="false" autocapitalize="characters" enterkeyhint="send">
               <button class="btn btn--primary" type="submit" data-i18n="server.execute">ÇALIŞTIR</button>
             </form>
           <div class="server-interface__privacy">
@@ -735,16 +760,11 @@
           </div>
         </div>
       </section>
-      <section id="archive-document-viewer" class="archive-viewer" aria-labelledby="archive-viewer-title" hidden>
-        <header class="archive-viewer__header">
-          <div>
-            <p id="archive-viewer-meta" class="archive-viewer__meta"></p>
-            <h2 id="archive-viewer-title">DOCUMENT</h2>
-          </div>
-          <div class="archive-viewer__actions">
-            <a id="archive-viewer-original" class="btn btn--ghost" href="#" target="_blank" rel="noopener noreferrer" data-i18n="archive.openOriginal">OPEN ORIGINAL</a>
-            <button id="archive-viewer-close" class="btn btn--ghost" type="button" data-i18n="archive.backToArchive">BACK TO ARCHIVE</button>
-          </div>
+      <section id="archive-document-viewer" class="archive-viewer computer-app" aria-labelledby="archive-viewer-title" hidden>
+        <header class="computer-app__titlebar">
+          <div class="computer-app__brand"><span id="archive-viewer-app">DOCUMENT VIEWER</span><span id="archive-viewer-meta" class="archive-viewer__meta"></span></div>
+          <h2 id="archive-viewer-title">DOCUMENT</h2>
+          <button id="archive-viewer-close" class="file-manager__window-close" type="button" aria-label="Close document window">×</button>
         </header>
         <div id="archive-viewer-content" class="archive-viewer__content"></div>
       </section>

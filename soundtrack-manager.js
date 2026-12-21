@@ -153,6 +153,7 @@ export function createSoundtrackManager({
   let activeCameraId = null;
   let activeCameraSrc = null;
   let lastSfxKey = null;
+  let activeRecordingKey = null;
 
   function getOrCreateTrack(src) {
     if (!src) return null;
@@ -359,6 +360,7 @@ export function createSoundtrackManager({
     if (!isEnabled() || suspended) return false;
     if (silenced && !allowWhileSilenced) return false;
     if (!SFX_TRACKS[key]) return false;
+    if (activeRecordingKey) return false;
     const now = Date.now();
     const prevTime = sfxLastPlayed.get(key) ?? 0;
     if (cooldownMs > 0 && now - prevTime < cooldownMs) return false;
@@ -377,6 +379,53 @@ export function createSoundtrackManager({
     return safePlay(audio);
   }
 
+  function playRecording(key, { gain = 0.64 } = {}) {
+    if (!isEnabled() || silenced || suspended || !SFX_TRACKS[key]) return false;
+    unlocked = true;
+    stopSfx();
+    const audio = getOrCreateSfx(key);
+    if (!audio) return false;
+    activeRecordingKey = key;
+    audio.loop = false;
+    audio.onended = () => {
+      if (activeRecordingKey === key) {
+        activeRecordingKey = null;
+        if (canPlay()) syncScene(500);
+      }
+    };
+    audio._sfxGain = clamp(gain, 0, 1);
+    audio.volume = clamp(masterVolume * sfxVolume * audio._sfxGain, 0, 1);
+    try {
+      audio.pause();
+      if ("currentTime" in audio) audio.currentTime = 0;
+    } catch {
+      /* ignore seek errors before metadata loads */
+    }
+    pauseAll(0);
+    if (!safePlay(audio)) {
+      activeRecordingKey = null;
+      if (canPlay()) syncScene(300);
+      return false;
+    }
+    return audio;
+  }
+
+  function stopRecording(key = null) {
+    if (!activeRecordingKey || (key && key !== activeRecordingKey)) return false;
+    const audio = sfxPool.get(activeRecordingKey);
+    activeRecordingKey = null;
+    if (audio) {
+      try {
+        audio.pause();
+        if ("currentTime" in audio) audio.currentTime = 0;
+      } catch {
+        /* ignore stop errors */
+      }
+    }
+    if (canPlay()) syncScene(400);
+    return true;
+  }
+
   function stopSfx(keys = null) {
     const entries = keys
       ? keys.map((k) => [k, sfxPool.get(k)]).filter(([, el]) => Boolean(el))
@@ -389,6 +438,7 @@ export function createSoundtrackManager({
         /* ignore stop errors */
       }
     }
+    if (!keys || keys.includes(activeRecordingKey)) activeRecordingKey = null;
   }
 
   function setEnabled(enabled) {
@@ -488,6 +538,8 @@ export function createSoundtrackManager({
     setAmbientVolume,
     setSfxVolume,
     playSfx,
+    playRecording,
+    stopRecording,
     stopSfx,
     setEnabled,
     unlock,

@@ -224,3 +224,40 @@ test("SFX channel enforces independent volume, anti-overlap deduplication, jumps
   mgr.dispose();
   assert.equal(env.intervals.size, 0);
 });
+
+test("audio recording playback uses real SFX assets and stops before another effect can overlap", () => {
+  const env = createFakeAudioEnv();
+  const mgr = createSoundtrackManager({
+    isEnabled: () => true,
+    createAudio: env.createAudio,
+    setIntervalFn: env.setIntervalFn,
+    clearIntervalFn: env.clearIntervalFn,
+  });
+  mgr.unlock();
+  mgr.setScene("chapter-1");
+  env.flushFades();
+  const gameplay = env.created.find((audio) => audio.src === AUDIO_TRACKS.gameplay);
+  assert.ok(gameplay && !gameplay.paused);
+  const recording = mgr.playRecording("anomalyFootsteps", { gain: 0.5 });
+  assert.ok(recording);
+  assert.equal(recording.src, SFX_TRACKS.anomalyFootsteps);
+  assert.equal(recording.loop, false);
+  assert.equal(recording.paused, false);
+  assert.equal(recording.volume, 0.78 * 0.82 * 0.5);
+  assert.equal(gameplay.paused, true, "gameplay loops are paused while the recovered recording plays");
+
+  assert.equal(mgr.playSfx("systemAlert", { gain: 0.4, cooldownMs: 0 }), false, "effects cannot stack over an archived recording");
+  assert.equal(recording.paused, false);
+  recording.onended();
+  env.flushFades();
+  assert.equal(gameplay.paused, false, "the selected game scene resumes after the clip ends");
+
+  const secondPlayback = mgr.playRecording("anomalyFootsteps", { gain: 0.5 });
+  assert.ok(secondPlayback);
+  assert.equal(mgr.stopRecording(), true);
+  assert.equal(secondPlayback.paused, true);
+
+  mgr.setSilenced(true);
+  assert.equal(mgr.playRecording("anomalyFootsteps"), false);
+  mgr.dispose();
+});

@@ -309,7 +309,7 @@ export const UI_TEXT = {
   "sound.sfx": ["EFEKT", "SFX"],
   "server.terminalCommand": ["Terminal komutu", "Terminal command"],
   "server.typeCommand": ["Bir terminal komutu yaz", "Type a terminal command"],
-  "server.commandPlaceholder": ["BAŞLAMAK İÇİN YARDIM YAZ", "TYPE HELP TO BEGIN"],
+  "server.commandPlaceholder": ["KOMUT YAZ", "TYPE A COMMAND"],
   "server.execute": ["ÇALIŞTIR", "EXECUTE"],
   "server.archiveOnly": [
     "YALNIZCA SİMÜLASYON // CİHAZA, KAMERAYA VEYA DOSYALARA ERİŞİLMEZ",
