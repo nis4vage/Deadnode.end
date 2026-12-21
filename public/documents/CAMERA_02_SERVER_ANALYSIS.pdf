@@ -13,7 +13,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
 endobj
 5 0 obj
-<< /Length 1363 >>
+<< /Length 1364 >>
 stream
 BT
 /F1 10 Tf
@@ -29,7 +29,7 @@ T*
 T*
 (SOURCE: CAMERA_02_REVIEW.txt and the critical second-visit playback.) Tj
 T*
-(REFERENCE: public/media/dead-node-cam02-stairwell-1200.webp) Tj
+(REFERENCE: public/media/dead-node-cam02-server-room-960.webp) Tj
 T*
 (SOURCE TYPE: preserved still with code-driven overlays; not recorded video.) Tj
 T*
@@ -80,5 +80,5 @@ xref
 trailer
 << /Size 6 /Root 1 0 R >>
 startxref
-1756
+1757
 %%EOF

@@ -441,6 +441,39 @@ test("final scare start, reveal, and completion persist as separate phases", () 
   assert.equal(unplayed.finalScarePlayed, false);
 });
 
+test("legacy saves retain camera progress and never replay an already completed ending scare", () => {
+  const legacyState = {
+    ...createStoryState(),
+    gameStarted: true,
+    discoveredFiles: ["BOOT.LOG", "CAM_INDEX"],
+    cameraViews: ["01", "02", "03"],
+    cameraDiscoveries: ["01", "02", "03"],
+    cameraVisitCounts: { "01": 2, "02": 1, "03": 2 },
+    cameraScaresPlayed: ["02"],
+    camera03ScarePlayed: true,
+    ending: "PUBLISH EVIDENCE",
+    finalScarePlayed: true,
+  };
+  delete legacyState.finalScareStarted;
+  delete legacyState.finalScareRevealPlayed;
+  const storage = {
+    getItem: (key) => key === STORY_STORAGE_KEY
+      ? JSON.stringify({ version: 1, state: legacyState })
+      : null,
+  };
+
+  const loaded = loadStoryState(storage);
+  assert.equal(loaded.available, true);
+  assert.equal(loaded.corrupted, false);
+  assert.deepEqual(loaded.state.cameraVisitCounts, { "01": 2, "02": 1, "03": 2 });
+  assert.deepEqual(loaded.state.discoveredFiles, ["BOOT.LOG", "CAM_INDEX"]);
+  assert.deepEqual(loaded.state.cameraScaresPlayed, ["02"]);
+  assert.equal(loaded.state.camera03ScarePlayed, true);
+  assert.equal(loaded.state.finalScareStarted, true);
+  assert.equal(loaded.state.finalScareRevealPlayed, true);
+  assert.equal(loaded.state.finalScarePlayed, true);
+});
+
 test("EXIT leaves the local game state intact and unknown commands fail explicitly", () => {
   const state = unlockEndingPath();
   assert.equal(run(state, "EXIT").exit, true);

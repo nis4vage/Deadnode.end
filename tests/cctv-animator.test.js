@@ -22,10 +22,13 @@ test("Camera 03 scare uses the supplied lower-panel crop asset at its natural as
 test("Camera 02 uses the real, camera-specific server-room image", () => {
   const source = readFileSync(new URL("../main.js", import.meta.url), "utf8");
   const image = readFileSync(new URL("../public/media/dead-node-cam02-server-room-960.webp", import.meta.url));
+  const report = readFileSync(new URL("../public/documents/CAMERA_02_SERVER_ANALYSIS.pdf", import.meta.url));
   assert.match(source, /cameraImage\("dead-node-cam02-server-room", \[960\]\)/);
   assert.match(source, /CAM_02 \/\/ SERVER ROOM/);
   assert.equal(image.toString("ascii", 0, 4), "RIFF");
   assert.equal(image.toString("ascii", 8, 12), "WEBP");
+  assert.ok(report.includes(Buffer.from("public/media/dead-node-cam02-server-room-960.webp")));
+  assert.equal(report.includes(Buffer.from("dead-node-cam02-stairwell-1200.webp")), false);
 });
 
 function createFakeTimers() {

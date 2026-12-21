@@ -179,3 +179,22 @@ test("analytics preference is validated and persisted without storing player det
   assert.equal(values.get(GA4_CONSENT_STORAGE_KEY), "denied");
   assert.deepEqual([...values.keys()], [GA4_CONSENT_STORAGE_KEY]);
 });
+
+test("denying analytics expires available GA cookies but leaves unrelated cookies alone", () => {
+  const writes = [];
+  const documentRef = {
+    get cookie() {
+      return "_ga=abc; _ga_G-ZXZMJKXF1P=def; _gid=ghi; session=keep";
+    },
+    set cookie(value) {
+      writes.push(value);
+    },
+  };
+  const controller = createGa4ConsentController({ documentRef, hostname: "game.example" });
+
+  assert.equal(controller.setConsent("denied"), true);
+  for (const name of ["_ga", "_ga_G-ZXZMJKXF1P", "_gid"]) {
+    assert.ok(writes.some((value) => value.startsWith(`${name}=; Max-Age=0; Path=/`)), `${name} is expired`);
+  }
+  assert.equal(writes.some((value) => value.startsWith("session=")), false);
+});
