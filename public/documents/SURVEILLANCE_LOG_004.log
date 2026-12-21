@@ -1,0 +1,18 @@
+SURVEILLANCE LOG 004 // CROSS-CAMERA CORRELATION
+FACILITY TIMEBASE: 2026-11-04 // ACCESS: CAM_01 + CAM_02
+CASE: INCIDENT 57 // REVIEW STATE: OPERATOR CONFIRMATION REQUIRED
+
+03:14:27.000 CAM_02 VISIT 01 opened. Rack indicators remain within the normal cycle.
+03:14:35.000 CAM_02 signal fault recorded. Reflection offset: below review threshold.
+03:51:02.000 CAM_01 VISIT 01 opened. Corridor clear; light fluctuation only.
+03:51:10.000 CAM_01 VISIT 02 anomaly window opened. Shadow crosses before cart displacement.
+03:14:32.000 CAM_02 VISIT 02 anomaly window opened. Glass reflection moves before rack shift.
+
+CORRELATION
+The camera clocks are not synchronized to wall time. Both feeds label their recordings
+with the facility's 03:17 relay offset. Their event order remains stable across replay.
+The second-visit anomalies are separate: no CAM_03 source image appears in either feed.
+
+NEXT ACTION
+Read CAMERA_01_INCIDENT_REPORT.pdf and CAMERA_02_SERVER_ANALYSIS.pdf. Do not combine
+their evidence until both critical-visit event IDs have been archived.

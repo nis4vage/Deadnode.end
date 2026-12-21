@@ -1,13 +1,18 @@
 CAM_02 // SERVER ROOM REVIEW
 ACCESS: CAMERA_02 // INVESTIGATION COPY
+CASE: INCIDENT 57-S // FILED 2026-11-04 03:30
 
 Reference frame: public/media/dead-node-cam02-stairwell-1200.webp
-Playback model: reference image with code-driven overlays; not a video recording.
+Playback model: reference image with deterministic, code-driven overlays; not a video recording.
 
-VISIT 01: Server status lights blink normally.
-VISIT 02: A rack LED pattern becomes irregular.
-VISIT 03: A reflection appears in the glass partition during a brief freeze.
-VISIT 04: A rack detail shifts; the reflection no longer matches the room.
-VISIT 05+: A silhouette appears between racks. The Camera 03 creature does not appear here.
+VISIT 01 // 03:14:27
+Rack indicators blink out of sequence. A brief electrical fault interrupts the signal;
+the emergency lights remain on.
 
-Review note: The camera's changes are independent of the corridor and warehouse feeds.
+VISIT 02 // 03:14:27
+A rack shifts between frames. Its reflection moves before the hardware does, then a
+silhouette passes between powered racks. No CAM_03 creature is present in this feed.
+
+REVIEW TASK
+Compare the glass reflection with the rack position after replay. The reflection event is
+recorded only during the critical second visit.

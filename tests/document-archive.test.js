@@ -5,11 +5,14 @@ import path from "node:path";
 import {
   ARCHIVE_DOCUMENTS,
   getArchiveDocumentStatus,
+  renderArchiveTextContent,
 } from "../document-archive.js";
 import {
   createStoryState,
   loadStoryState,
   recordArchiveDocumentRead,
+  recordCamera03ScarePlayed,
+  recordCameraEvidence,
   saveStoryState,
   STORY_STORAGE_KEY,
 } from "../server-story.js";
@@ -55,6 +58,63 @@ test("archive lock conditions follow story and camera progress and explain why f
   assert.ok(getArchiveDocumentStatus(classified, { ...fresh, traceVisited: true }).locked);
   assert.equal(getArchiveDocumentStatus(classified, { ...fresh, traceVisited: true, discoveredFiles: ["MIRROR_MAP"] }).locked, false);
 });
+
+test("new evidence reports unlock in sequence and stay bound to their own camera events", () => {
+  const fresh = createStoryState();
+  const doc = (id) => ARCHIVE_DOCUMENTS.find((entry) => entry.id === id);
+  const cam01Report = doc("cam01-incident-report");
+  const cam02Report = doc("cam02-server-analysis");
+  const crossLog = doc("surveillance-log-004");
+  const personnel = doc("personnel-disappearance");
+  const contactLog = doc("cam03-contact-log");
+  const entityReport = doc("cam03-entity-report");
+  const signalReport = doc("unknown-signal-report");
+
+  assert.ok(getArchiveDocumentStatus(personnel, fresh).locked);
+  assert.equal(getArchiveDocumentStatus(personnel, { ...fresh, discoveredFiles: ["NISA.MEMO"] }).locked, false);
+  assert.ok(getArchiveDocumentStatus(cam01Report, fresh).locked);
+  assert.ok(getArchiveDocumentStatus(cam02Report, fresh).locked);
+  assert.ok(getArchiveDocumentStatus(crossLog, fresh).locked);
+
+  let state = recordCameraEvidence(fresh, "CAM01_RELOCATED_SHADOW");
+  assert.equal(getArchiveDocumentStatus(cam01Report, state).locked, false);
+  assert.ok(getArchiveDocumentStatus(cam02Report, state).locked);
+  state = recordCameraEvidence(state, "CAM02_FALSE_REFLECTION");
+  assert.equal(getArchiveDocumentStatus(cam02Report, state).locked, false);
+  assert.equal(getArchiveDocumentStatus(crossLog, state).locked, false);
+
+  assert.ok(getArchiveDocumentStatus(contactLog, fresh).locked);
+  state = normalizeWithCriticalCamera03(fresh);
+  state = recordCamera03ScarePlayed(state, { timestamp: "03:22:54" });
+  assert.equal(getArchiveDocumentStatus(contactLog, state).locked, false);
+  assert.ok(getArchiveDocumentStatus(entityReport, state).locked);
+  state = recordArchiveDocumentRead(state, "cam03-contact-log");
+  assert.equal(getArchiveDocumentStatus(entityReport, state).locked, false);
+  assert.ok(getArchiveDocumentStatus(signalReport, state).locked);
+  state = recordArchiveDocumentRead(state, "cam03-entity-report");
+  assert.equal(getArchiveDocumentStatus(signalReport, state).locked, false);
+});
+
+test("CAM03 contact log renders the saved event time and signal state", () => {
+  const source = fs.readFileSync(path.join(process.cwd(), "public/documents/CAM03_ENTITY_CONTACT.log"), "utf8");
+  const state = recordCamera03ScarePlayed(normalizeWithCriticalCamera03(createStoryState()), {
+    timestamp: "03:22:54",
+  });
+  const contactDoc = ARCHIVE_DOCUMENTS.find((entry) => entry.id === "cam03-contact-log");
+  const rendered = renderArchiveTextContent(contactDoc, source, state);
+  assert.match(rendered, /EVENT_TIME: 03:22:54/);
+  assert.match(rendered, /SIGNAL_STATUS: SIGNAL INTERRUPTED \/\/ 0%/);
+  assert.doesNotMatch(rendered, /\{\{CAM03_/);
+});
+
+function normalizeWithCriticalCamera03(state) {
+  return {
+    ...state,
+    gameStarted: true,
+    cameraViews: ["03"],
+    cameraVisitCounts: { "01": 0, "02": 0, "03": 2 },
+  };
+}
 
 test("document read state is sanitized, idempotent, and persists without changing existing story progress", () => {
   const values = new Map();

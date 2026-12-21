@@ -1,0 +1,84 @@
+%PDF-1.4
+% DEAD NODE fictional archive
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 1363 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+14 TL
+(CAMERA_02 SERVER ANALYSIS // RACK ROW C) Tj
+T*
+(ACCESS: CAMERA_02 / EVIDENCE | EVENT: INC-57-CAM02) Tj
+T*
+(FILE DATE: 2026-11-04 03:14 | STATUS: ARCHIVED) Tj
+T*
+() Tj
+T*
+(SOURCE: CAMERA_02_REVIEW.txt and the critical second-visit playback.) Tj
+T*
+(REFERENCE: public/media/dead-node-cam02-stairwell-1200.webp) Tj
+T*
+(SOURCE TYPE: preserved still with code-driven overlays; not recorded video.) Tj
+T*
+() Tj
+T*
+(VISIT 01 // 03:14:27) Tj
+T*
+(Rack indicators blink out of sequence. A brief electrical fault interrupts the) Tj
+T*
+(signal, but the emergency lights remain powered.) Tj
+T*
+() Tj
+T*
+(VISIT 02 // EVENT WINDOW 03:14:32-03:14:34) Tj
+T*
+(A rack position changes between frames. The glass reflection moves before the rack) Tj
+T*
+(does. Movement crosses between powered racks during the next short interval.) Tj
+T*
+(Evidence code CAM02_FALSE_REFLECTION was archived once when the reflection diverged.) Tj
+T*
+(No pale CAM_03 creature layer is used in this camera feed.) Tj
+T*
+() Tj
+T*
+(ASSESSMENT) Tj
+T*
+(The reflection is inconsistent with the rack's frame-to-frame position. The signal) Tj
+T*
+(fault and reflection are separate events; the recording timeline resets on replay.) Tj
+T*
+() Tj
+T*
+(NEXT STEP: correlate this event with INC-57-CAM01 using SURVEILLANCE_LOG_004.log.) Tj
+T*
+(DEAD NODE // FICTIONAL ARCHIVE DOCUMENT) Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000039 00000 n 
+0000000088 00000 n 
+0000000145 00000 n 
+0000000215 00000 n 
+0000000341 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1756
+%%EOF

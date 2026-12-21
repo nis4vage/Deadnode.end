@@ -1,7 +1,9 @@
 import "./style.css";
 import {
   createStoryState,
+  CAMERA_EVIDENCE_DEFINITIONS,
   getCurrentChapter,
+  getInvestigationTasks,
   getNextObjective,
   loadStoryState,
   normalizeServerCommand,
@@ -12,7 +14,7 @@ import {
   recordArchiveDocumentRead,
   STORY_CLUES,
 } from "./server-story.js";
-import { ARCHIVE_DOCUMENTS, getArchiveDocumentStatus } from "./document-archive.js";
+import { ARCHIVE_DOCUMENTS, getArchiveDocumentStatus, renderArchiveTextContent } from "./document-archive.js";
 import { createHorrorAudioSystem } from "./audio-system.js";
 import { CAMERA_ANOMALY_SFX, createSoundtrackManager } from "./soundtrack-manager.js";
 import { createFinalScareSequence } from "./ending-sequence.js";
@@ -703,8 +705,12 @@ const serverGameplay = $("#server-gameplay");
 const startInvestigationBtn = $("#start-investigation-btn");
 const serverChapter = $("#server-chapter");
 const serverObjective = $("#server-objective");
+const serverTaskCount = $("#server-task-count");
+const serverTaskList = $("#server-investigation-task-list");
 const serverClueCount = $("#server-clue-count");
 const serverClueList = $("#server-clue-list");
+const serverEvidenceCount = $("#server-evidence-count");
+const serverEvidenceList = $("#server-evidence-list");
 const serverChoiceHistory = $("#server-choice-history-text");
 const serverTraceMap = $("#server-trace-map");
 const serverTraceDestination = $("#server-trace-destination");
@@ -827,6 +833,8 @@ const CAMERA_EVIDENCE_DETAILS = {
     evidenceId: "CAM03_POSITION_SHIFT",
     taskKey: "server.cameraTask.03",
     foundKey: "server.cameraEvidence.03",
+    contactEvidenceId: "CAM03_ENTITY_CONTACT",
+    contactFoundKey: "server.cameraEvidence.contact",
   },
 };
 
@@ -915,6 +923,17 @@ function renderStoryProgress() {
   updateCamera03Access();
   setLocalizedText(serverChapter, `CHAPTER ${chapter.number} // ${chapter.title}`);
   setLocalizedText(serverObjective, getNextObjective(serverStoryState));
+  const tasks = getInvestigationTasks(serverStoryState);
+  const completeTasks = tasks.filter((task) => task.status === "complete").length;
+  serverTaskCount.textContent = `${completeTasks}/${tasks.length}`;
+  serverTaskList.replaceChildren();
+  tasks.filter((task) => task.status !== "locked").forEach((task) => {
+    const item = document.createElement("li");
+    item.dataset.state = task.status;
+    const status = t(`server.taskStatus.${task.status}`, currentLanguage);
+    item.textContent = `${status} // ${t(task.titleKey, currentLanguage)}`;
+    serverTaskList.appendChild(item);
+  });
   serverClueCount.textContent = `${serverStoryState.storyClues.length}/${STORY_CLUES.length}`;
   serverClueList.replaceChildren();
   STORY_CLUES.forEach((clue) => {
@@ -923,6 +942,14 @@ function renderStoryProgress() {
     item.className = found ? "server-interface__clue--found" : "server-interface__clue--missing";
     item.textContent = `${translateStoryText(found ? "RECOVERED" : "UNRESOLVED", currentLanguage)} // ${translateStoryText(clue.label, currentLanguage)}`;
     serverClueList.appendChild(item);
+  });
+  const evidence = serverStoryState.cameraEvidenceRecords;
+  serverEvidenceCount.textContent = `${evidence.length}/${CAMERA_EVIDENCE_DEFINITIONS.length}`;
+  serverEvidenceList.replaceChildren();
+  evidence.forEach((record) => {
+    const item = document.createElement("li");
+    item.textContent = `CAMERA ${record.cameraId} // ${record.timestamp} // ${t(record.labelKey, currentLanguage)}`;
+    serverEvidenceList.appendChild(item);
   });
   const choiceLabels = {
     nisa: { label: "NISA", value: { trust: "TRUST NISA", report: "REPORT NISA" } },
@@ -1067,9 +1094,13 @@ function updateCameraEvidenceStatus(cameraId) {
     return;
   }
   serverCameraEvidence.hidden = false;
+  const contactFound = details.contactEvidenceId
+    && serverStoryState.cameraEvidence.includes(details.contactEvidenceId);
   setLocalizedKey(
     serverCameraEvidence,
-    serverStoryState.cameraEvidence.includes(details.evidenceId) ? details.foundKey : details.taskKey,
+    contactFound
+      ? details.contactFoundKey
+      : serverStoryState.cameraEvidence.includes(details.evidenceId) ? details.foundKey : details.taskKey,
   );
 }
 
@@ -1167,7 +1198,7 @@ function clearCameraAnomalyTimer() {
   }
 }
 
-function handleCameraScarePhase({ cameraId, phase }) {
+function handleCameraScarePhase({ cameraId, phase, timestamp }) {
   if (cameraId !== "03" || !activeCameraFeed || activeCameraFeed.id !== cameraId || !serverCameraStage) return;
   const scene = CAMERA_SCENES[cameraId];
   if (phase === "blackout") {
@@ -1185,7 +1216,7 @@ function handleCameraScarePhase({ cameraId, phase }) {
       return;
     }
     activeCameraFeed.scareTriggered = true;
-    serverStoryState = recordCamera03ScarePlayed(serverStoryState);
+    serverStoryState = recordCamera03ScarePlayed(serverStoryState, { timestamp });
     storyPersistenceAvailable = saveStoryState(serverStoryState);
     camera03ScareOverlay.hidden = false;
     camera03ScareOverlay.setAttribute("aria-hidden", "false");
@@ -1195,6 +1226,8 @@ function handleCameraScarePhase({ cameraId, phase }) {
     setLocalizedText(serverCameraAlert, scene.scareAlert);
     appendServerTerminalLine(scene.scareAlert, "red");
     appendServerTerminalLine(scene.clue, "red");
+    appendServerTerminalLine("EVIDENCE ARCHIVED // CAM03_ENTITY_CONTACT.log // EVENT CAM03-ENTITY-CONTACT.", "ok");
+    appendServerTerminalLine("NEW ARCHIVE RECORDS UNLOCKED // OPEN FILES TO REVIEW THE CONTACT.", "red");
     if (!storyPersistenceAvailable) {
       appendServerTerminalLine(translateStoryText("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", currentLanguage), "red");
     }
@@ -1274,7 +1307,7 @@ function renderCameraFeed(feed) {
     },
     onGlitch: applyCameraGlitch,
     onScarePhase: handleCameraScarePhase,
-    onAnomalyChange: ({ anomalyId, active, freeze, firstOccurrence, evidenceId }) => {
+    onAnomalyChange: ({ anomalyId, active, freeze, firstOccurrence, evidenceId, timestamp }) => {
       if (!serverCameraStage || !activeCameraFeed || activeCameraFeed.id !== feed.id) return;
       if (active && anomalyId) {
         serverCameraStage.dataset.anomaly = anomalyId;
@@ -1285,7 +1318,7 @@ function renderCameraFeed(feed) {
         if (firstOccurrence && evidenceId) {
           const details = CAMERA_EVIDENCE_DETAILS[feed.id];
           if (details && details.evidenceId === evidenceId && !serverStoryState.cameraEvidence.includes(evidenceId)) {
-            serverStoryState = recordCameraEvidence(serverStoryState, evidenceId);
+            serverStoryState = recordCameraEvidence(serverStoryState, evidenceId, { timestamp });
             storyPersistenceAvailable = saveStoryState(serverStoryState);
             updateCameraEvidenceStatus(feed.id);
             appendServerTerminalLine(t(details.foundKey, currentLanguage), "ok");
@@ -1835,6 +1868,7 @@ async function openArchiveDocument(doc) {
   if (doc.storyFile) runServerCommand(`READ ${doc.storyFile}`);
   serverStoryState = recordArchiveDocumentRead(serverStoryState, doc.id);
   storyPersistenceAvailable = saveStoryState(serverStoryState);
+  if (!doc.storyFile) appendServerTerminalLine(`ARCHIVE RECORD READ // ${doc.fileName}.`, "ok");
   renderStoryProgress();
   renderDocumentArchive();
   documentArchive.hidden = true;
@@ -1866,9 +1900,9 @@ async function openArchiveDocument(doc) {
   pre.textContent = t("archive.loading", currentLanguage);
   archiveViewerContent.appendChild(pre);
   try {
-    const response = await fetch(doc.path, { cache: "force-cache" });
+    const response = await fetch(doc.path, { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    pre.textContent = await response.text();
+    pre.textContent = renderArchiveTextContent(doc, await response.text(), serverStoryState);
     const size = response.headers.get("content-length");
     if (size) archiveViewerMeta.textContent += ` · ${Number(size).toLocaleString()} BYTES`;
   } catch {

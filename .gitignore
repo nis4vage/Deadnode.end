@@ -1,6 +1,8 @@
 # Logs
 logs
 *.log
+!public/documents/SURVEILLANCE_LOG_004.log
+!public/documents/CAM03_ENTITY_CONTACT.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

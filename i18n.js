@@ -140,8 +140,8 @@ export const UI_TEXT = {
   "server.chapter1": ["BÖLÜM 1 // BAĞLANTI", "CHAPTER 1 // CONNECTION"],
   "server.tutorialTitle": ["DÜĞÜM DİNLİYOR", "THE NODE IS LISTENING"],
   "server.tutorial": [
-    "Araştırmayı başlatıp YARDIM ile komutları gör. DOSYALAR açılmış ve mühürlü kayıtları, her dosyanın yanında açılma koşulunu gösterir; OKU BOOT.LOG ile başla. CAMERA 01 ve 02'deki ipuçlarını CAM_INDEX ve INCIDENT_57 ile karşılaştır. NISA.MEMO seçiminden sonra TRACE çalıştır; doğru rotayı seçerek MIRROR_MAP'i aç, ardından CAMERA 03'ü incele. Son paketi oku ve koşulları tamamlayınca üç sondan birini seç. Seçimlerin kaydedilir; dil değiştirmek ilerlemeyi silmez.",
-    "Start the investigation, then use HELP to see the commands. FILES lists open and sealed records with each unlock condition; begin with READ BOOT.LOG. Compare the clues in CAMERA 01 and 02 with CAM_INDEX and INCIDENT_57. After reading NISA.MEMO, run TRACE; choose the matching route to unlock MIRROR_MAP, then inspect CAMERA 03. Read the last packet and choose one of the three endings when its requirements are met. Choices are saved, and changing language never clears progress.",
+    "Araştırmayı başlatıp YARDIM ile komutları gör. DOSYALAR yerel arşiv belgelerini ve kilit koşullarını gösterir; BOOT.LOG ve NISA.MEMO ile başla. PERSONNEL_DISAPPEARANCE.pdf dosyasını oku, CAMERA 01 ve 02'nin ilk ziyaretlerini incele ve inceleme raporlarını oku. İki kamerayı yeniden oynatıp kritik ziyaret kanıtlarını topla; incident raporları ve SURVEILLANCE_LOG_004.log açılınca bunları oku. Ardından INCIDENT_57, TRACE ve kararına uygun MIRROR_MAP yolunu izle. CAMERA 03'ü iki kez incele; ikinci ziyaretteki temas olayı sonrası açılan üç dosyayı okuyup son pakete ilerle. Üç mevcut sondan birini seç. İlerleme ve belge okumaları kaydedilir.",
+    "Start the investigation, then use HELP to see the commands. FILES lists local archive documents and their unlock conditions; begin with BOOT.LOG and NISA.MEMO. Read PERSONNEL_DISAPPEARANCE.pdf, inspect the first visits to CAMERA 01 and 02, and read their review reports. Replay both cameras to collect critical-visit evidence; read the incident reports and SURVEILLANCE_LOG_004.log when they unlock. Then investigate INCIDENT_57, run TRACE, and follow the MIRROR_MAP route that matches your decision. Inspect CAMERA 03 twice; after the second-visit contact event, read its three newly unlocked files and continue to the last packet. Choose one of the three existing endings. Progress and document reads are saved.",
   ],
   "server.camera03Locked": [
     "CAMERA 03 mühürlü. Önce MIRROR_MAP dosyasını oku.",
@@ -161,6 +161,22 @@ export const UI_TEXT = {
   "server.camera": ["KAMERA", "CAMERA"],
   "server.trace": ["İZ SÜR", "TRACE"],
   "server.clueTracker": ["İPUCU TAKİPÇİSİ", "CLUE TRACKER"],
+  "server.investigationTasks": ["ARAŞTIRMA GÖREVLERİ", "INVESTIGATION TASKS"],
+  "server.taskStatus.active": ["AKTİF", "ACTIVE"],
+  "server.taskStatus.complete": ["TAMAMLANDI", "COMPLETE"],
+  "server.task.personnel": ["PERSONNEL_DISAPPEARANCE.pdf dosyasını oku.", "Read PERSONNEL_DISAPPEARANCE.pdf."],
+  "server.task.firstFeeds": ["CAMERA 01 ve CAMERA 02 ilk kayıtlarını incele.", "Inspect the first recordings from CAMERA 01 and CAMERA 02."],
+  "server.task.compareReports": ["İki kameranın ilk inceleme raporlarını oku.", "Read both initial camera review reports."],
+  "server.task.criticalRevisits": ["İki kamerayı yeniden oynatıp kritik kanıtları kaydet.", "Replay both cameras and record their critical evidence."],
+  "server.task.cameraRecords": ["Kamera raporlarını ve SURVEILLANCE_LOG_004.log dosyasını oku.", "Read the camera reports and SURVEILLANCE_LOG_004.log."],
+  "server.task.incidentRoute": ["INCIDENT_57 ve MIRROR_MAP kayıtlarını incele.", "Review INCIDENT_57 and MIRROR_MAP."],
+  "server.task.entityContact": ["CAMERA 03 kritik kaydındaki temas olayını yakala.", "Capture the contact event in CAMERA 03's critical recording."],
+  "server.task.entityRecords": ["Varlık raporunu ve bilinmeyen sinyal kayıtlarını oku.", "Read the entity report and unknown-signal records."],
+  "server.evidenceTracker": ["KANIT KAYDI", "EVIDENCE REGISTER"],
+  "server.evidence.label.01": ["Gölge, koridordaki arabadan önce yer değiştirdi.", "The shadow moved before the corridor cart."],
+  "server.evidence.label.02": ["Sunucu yansıması, raf hareketinden bağımsız değişti.", "The server reflection moved independently of the rack."],
+  "server.evidence.label.03": ["Varlık sinyal dönüşünden sonra başka konumda belirdi.", "The entity returned in a new position after the signal recovered."],
+  "server.evidence.label.contact": ["Varlığın yakın temas karesi kaydedildi.", "The entity contact frame was recorded."],
   "server.choiceRecord": ["SEÇİM KAYDI", "CHOICE RECORD"],
   "server.noDecisions": ["Henüz karar verilmedi.", "No decisions made."],
   "server.traceMap": [
@@ -212,6 +228,7 @@ export const UI_TEXT = {
   "server.cameraEvidence.01": ["KANIT KAYDEDİLDİ // GÖLGE, KORİDORDAKİ NESNE HAREKETİNDEN ÖNCE YER DEĞİŞTİRDİ.", "EVIDENCE LOGGED // THE SHADOW MOVED BEFORE THE CORRIDOR OBJECT DID."],
   "server.cameraEvidence.02": ["KANIT KAYDEDİLDİ // YANSIMA, SUNUCU RAFI HAREKET ETMEDEN ÖNCE DEĞİŞTİ.", "EVIDENCE LOGGED // THE REFLECTION CHANGED BEFORE THE SERVER RACK MOVED."],
   "server.cameraEvidence.03": ["KANIT KAYDEDİLDİ // VARLIK, SİNYAL DÖNDÜKTEN SONRA DAHA YAKINDA GÖRÜNDÜ.", "EVIDENCE LOGGED // THE ENTITY REAPPEARED CLOSER AFTER THE SIGNAL RETURNED."],
+  "server.cameraEvidence.contact": ["KANIT KAYDEDİLDİ // CAMERA 03 TEMAS KARESİ ARŞİVLENDİ.", "EVIDENCE LOGGED // THE CAMERA 03 CONTACT FRAME WAS ARCHIVED."],
   "server.cameraScareMissing": ["! CAM_03 JUMPSCARE GÖRSELİ YÜKLENEMEDİ // ÖZEL ANI OYNATILMADI.", "! CAM_03 JUMPSCARE IMAGE FAILED TO LOAD // THE SPECIAL EVENT WAS NOT PLAYED."],
   "server.cameraButton1": ["KAM 01", "CAM 01"],
   "server.cameraButton2": ["KAM 02", "CAM 02"],
@@ -726,6 +743,17 @@ const STORY_TR = {
   "! COMMAND NOT RECOGNIZED // TYPE HELP.": "! KOMUT TANINMADI // YARDIM YAZ.",
   "VISIT 01 // SUSPICIOUS": "VISIT 01 // ŞÜPHELİ",
   "VISIT 02 // CRITICAL": "VISIT 02 // KRİTİK",
+  "Read PERSONNEL_DISAPPEARANCE.pdf; its time references identify the first camera checks.": "PERSONNEL_DISAPPEARANCE.pdf dosyasını oku; saat kayıtları ilk kamera incelemelerini gösteriyor.",
+  "Read CAMERA_01_REVIEW.txt and CAMERA_02_REVIEW.txt before replaying either feed.": "Kayıtlardan birini yeniden oynatmadan önce CAMERA_01_REVIEW.txt ve CAMERA_02_REVIEW.txt dosyalarını oku.",
+  "Replay CAMERA 01 and capture the shadow's critical-visit position change.": "CAMERA 01'i yeniden oynat ve kritik ziyarette gölgenin konum değişikliğini kaydet.",
+  "Replay CAMERA 02 and compare the rack reflection during the signal fault.": "CAMERA 02'yi yeniden oynat ve sinyal arızası sırasındaki raf yansımasını incele.",
+  "Read CAMERA_01_INCIDENT_REPORT.pdf, CAMERA_02_SERVER_ANALYSIS.pdf, and SURVEILLANCE_LOG_004.log.": "CAMERA_01_INCIDENT_REPORT.pdf, CAMERA_02_SERVER_ANALYSIS.pdf ve SURVEILLANCE_LOG_004.log dosyalarını oku.",
+  "Replay CAMERA 03 to capture the second-visit entity contact event.": "Varlığın ikinci ziyaretteki temas olayını kaydetmek için CAMERA 03'ü yeniden oynat.",
+  "Read CAM03_ENTITY_CONTACT.log to verify the recorded contact event.": "Kaydedilen temas olayını doğrulamak için CAM03_ENTITY_CONTACT.log dosyasını oku.",
+  "Read CAMERA_03_UNKNOWN_ENTITY.pdf and compare its frame analysis.": "CAMERA_03_UNKNOWN_ENTITY.pdf dosyasını oku ve kare analizini karşılaştır.",
+  "Read UNKNOWN_SIGNAL_REPORT.pdf to resolve the source mismatch.": "Kaynak uyuşmazlığını incelemek için UNKNOWN_SIGNAL_REPORT.pdf dosyasını oku.",
+  "EVIDENCE ARCHIVED // CAM03_ENTITY_CONTACT.log // EVENT CAM03-ENTITY-CONTACT.": "KANIT ARŞİVLENDİ // CAM03_ENTITY_CONTACT.log // OLAY CAM03-ENTITY-CONTACT.",
+  "NEW ARCHIVE RECORDS UNLOCKED // OPEN FILES TO REVIEW THE CONTACT.": "YENİ ARŞİV KAYITLARI AÇILDI // TEMAS OLAYINI İNCELEMEK İÇİN FILES'I AÇ.",
   "VISIT 01: the corridor appears empty except for one unstable fluorescent tube.": "VISIT 01: Koridor, kararsız bir floresan dışında boş görünüyor.",
   "VISIT 02: a distant shadow crosses; a cart changes position; a silhouette waits beyond the door.": "VISIT 02: Uzaktaki bir gölge geçiyor; bir araba yer değiştiriyor ve siluet kapının ardında bekliyor.",
   "VISIT 01: rack indicators blink out of sequence; a brief signal fault interrupts the recording.": "VISIT 01: Raf göstergeleri sırayla yanıp sönmüyor; kısa bir sinyal arızası kaydı kesiyor.",
@@ -786,7 +814,15 @@ export function t(key, language = "en", values = {}) {
 }
 
 function translateRequirements(text, language) {
+  const known = {
+    "READ BOTH CAMERA REVIEW FILES, THEN REVISIT CAMERAS 01 AND 02": "İKİ KAMERA İNCELEME RAPORUNU OKU, ARDINDAN CAMERA 01 VE 02'Yİ YENİDEN İNCELE",
+    "READ CAMERA_01_INCIDENT_REPORT.pdf, CAMERA_02_SERVER_ANALYSIS.pdf, AND SURVEILLANCE_LOG_004.log": "CAMERA_01_INCIDENT_REPORT.pdf, CAMERA_02_SERVER_ANALYSIS.pdf VE SURVEILLANCE_LOG_004.log DOSYALARINI OKU",
+    "READ THE CAMERA INCIDENT REPORTS AND SURVEILLANCE_LOG_004.log": "KAMERA OLAY RAPORLARINI VE SURVEILLANCE_LOG_004.log DOSYASINI OKU",
+    "REPLAY CAMERA 03 AND ARCHIVE THE CAM03_ENTITY_CONTACT.log EVENT": "CAMERA 03'Ü YENİDEN OYNAT VE CAM03_ENTITY_CONTACT.log OLAYINI ARŞİVLE",
+    "READ CAM03_ENTITY_CONTACT.log, CAMERA_03_UNKNOWN_ENTITY.pdf, AND UNKNOWN_SIGNAL_REPORT.pdf": "CAM03_ENTITY_CONTACT.log, CAMERA_03_UNKNOWN_ENTITY.pdf VE UNKNOWN_SIGNAL_REPORT.pdf DOSYALARINI OKU",
+  };
   return text.split(" · ").map((item) => {
+    if (known[item]) return known[item];
     if (item === "COMPLETE") return "TAMAMLA";
     if (item === "RUN TRACE, THEN CHOOSE FOLLOW SIGNAL OR SEVER LINK") {
       return "ÖNCE TRACE KOMUTUNU ÇALIŞTIR, ARDINDAN FOLLOW SIGNAL VEYA SEVER LINK SEÇ";
@@ -853,7 +889,7 @@ export function translateStoryText(value, language = "en") {
     [/^CURRENT FOOTAGE DECISION: (.+) \/\/ PRESERVE OR PURGE\.$/, (_, value) => `MEVCUT GÖRÜNTÜ KARARI: ${translateStoryText(value, language)} // GÖRÜNTÜYÜ KORU VEYA SİL.`],
     [/^ARCHIVE CLUES: (\d+)\/6 \/\/ RECORDS OPENED: (\d+)\/6$/, (_, clues, files) => `ARŞİV İPUÇLARI: ${clues}/6 // AÇILAN KAYITLAR: ${files}/6`],
     [/^SIMULATED CCTV ARCHIVE \/\/ VIEWED (\d+)\/3 \/\/ NO DEVICE CAMERA ACCESS$/, (_, count) => `KURMACA CCTV ARŞİVİ // İZLENDİ ${count}/3 // CİHAZ KAMERASINA ERİŞİLMEZ`],
-    [/^CCTV VISITS: (.+) \/\/ CAM_03 JUMPSCARE: (PLAYED|PENDING) \/\/ NEW EVIDENCE: (\d+)\/3$/, (_, stages, scare, evidence) => `CCTV ZİYARETLERİ: ${stages.replace(/CAM_(\d+)/g, "KAM_$1")} // KAM_03 KORKU ANI: ${scare === "PLAYED" ? "OYNATILDI" : "BEKLİYOR"} // YENİ KANIT: ${evidence}/3`],
+    [/^CCTV VISITS: (.+) \/\/ CAM_03 JUMPSCARE: (PLAYED|PENDING) \/\/ NEW EVIDENCE: (\d+)\/4$/, (_, stages, scare, evidence) => `CCTV ZİYARETLERİ: ${stages.replace(/CAM_(\d+)/g, "KAM_$1")} // KAM_03 KORKU ANI: ${scare === "PLAYED" ? "OYNATILDI" : "BEKLİYOR"} // YENİ KANIT: ${evidence}/4`],
     [/^CLUE DISCOVERED: (.+)\.$/, (_, clue) => `İPUCU BULUNDU: ${translateStoryText(clue, language)}.`],
     [/^LOCAL STORY SAVE RESTORED \/\/ (\d+)\/6 FILES · (\d+)\/3 CAMERAS · (\d+)\/6 CLUES$/, (_, files, cameras, clues) => `YEREL HİKÂYE KAYDI GERİ YÜKLENDİ // ${files}/6 DOSYA · ${cameras}/3 KAMERA · ${clues}/6 İPUCU`],
     [/^ENDING RECORDED: (.+) \/\/ TYPE STATUS, FILES, OR EXIT\.$/, (_, ending) => `KAYDEDİLEN SON: ${translateStoryText(ending, language)} // DURUM, DOSYALAR VEYA ÇIKIŞ YAZ.`],
@@ -881,6 +917,7 @@ export function translateStoryText(value, language = "en") {
     [/^VIEW CAMERA (\d+) AND CAMERA (\d+)$/, (_, first, second) => `CAMERA ${first} VE CAMERA ${second} KAYITLARINI İZLE`],
     [/^VIEW CAMERA (\d+)$/, (_, id) => `CAMERA ${id} KAYDINI İZLE`],
     [/^ENDING LOCKED \/\/ (.+)\.$/, (_, requirements) => `SON KİLİTLİ // ${translateRequirements(requirements, language)}.`],
+    [/^! ENDING LOCKED \/\/ (.+)\.$/, (_, requirements) => `! SON KİLİTLİ // ${translateRequirements(requirements, language)}.`],
     [/^RESCUE NISA: (.+) \/\/ SHUT DOWN NODE: (.+) \/\/ PUBLISH EVIDENCE: (.+)$/, (_, rescue, shutdown, publish) => `NİSA'YI KURTAR: ${translateEndingAvailability(rescue, language)} // DÜĞÜMÜ KAPAT: ${translateEndingAvailability(shutdown, language)} // KANITI YAYINLA: ${translateEndingAvailability(publish, language)}`],
     [/^NISA: (.+) \/\/ CAMERA 03 FOOTAGE: (.+)$/, (_, nisa, footage) => `NİSA: ${translateStoryText(nisa, language)} // CAMERA 03 GÖRÜNTÜSÜ: ${translateStoryText(footage, language)}`],
     [/^CLUES: (\d+)\/6 \/\/ TRACE: (.+) \/\/ ENDING: (.+)$/, (_, clues, trace, ending) => `İPUÇLARI: ${clues}/6 // İZ SÜRME: ${trace === "FOLLOW" ? "SİNYALİ TAKİP ET" : trace === "SEVER" ? "BAĞLANTIYI KES" : translateStoryText(trace, language)} // SON: ${translateStoryText(ending, language)}`],

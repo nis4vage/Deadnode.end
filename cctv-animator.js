@@ -206,6 +206,7 @@ export function createCctvAnimator({
         freeze: Boolean(match.freeze) && !reducedMotion,
         firstOccurrence,
         active: true,
+        timestamp: formatTimestampSeconds(baseSeconds + sec),
       });
     } else {
       callbacks.onAnomalyChange?.({
@@ -218,6 +219,7 @@ export function createCctvAnimator({
         freeze: false,
         firstOccurrence: false,
         active: false,
+        timestamp: formatTimestampSeconds(baseSeconds + sec),
       });
     }
   }
@@ -279,20 +281,35 @@ export function createCctvAnimator({
       scareDelayTimeoutId = null;
       if (!isRunning() || !scarePending) return;
       scarePhase = "blackout";
-      callbacks.onScarePhase?.({ cameraId, phase: "blackout" });
+      callbacks.onScarePhase?.({
+        cameraId,
+        phase: "blackout",
+        timestamp: formatTimestampSeconds(baseSeconds + elapsedSeconds),
+        elapsedSeconds,
+      });
 
       scareRevealTimeoutId = setTimeoutFn(() => {
         scareRevealTimeoutId = null;
         if (!active) return;
         scarePending = false;
         scarePhase = "reveal";
-        callbacks.onScarePhase?.({ cameraId, phase: "reveal" });
+        callbacks.onScarePhase?.({
+          cameraId,
+          phase: "reveal",
+          timestamp: formatTimestampSeconds(baseSeconds + elapsedSeconds),
+          elapsedSeconds,
+        });
 
         scareFinishTimeoutId = setTimeoutFn(() => {
           scareFinishTimeoutId = null;
           if (!active) return;
           scarePhase = "done";
-          callbacks.onScarePhase?.({ cameraId, phase: "done" });
+          callbacks.onScarePhase?.({
+            cameraId,
+            phase: "done",
+            timestamp: formatTimestampSeconds(baseSeconds + elapsedSeconds),
+            elapsedSeconds,
+          });
         }, effectiveReveal);
       }, effectiveBlackout);
     }, effectiveDelay);

@@ -1,13 +1,18 @@
 CAM_01 // SERVICE CORRIDOR REVIEW
 ACCESS: CAMERA_01 // INVESTIGATION COPY
+CASE: INCIDENT 57-C // FILED 2026-11-04 03:29
 
 Reference frame: public/media/dead-node-cam01-tunnel-1376.webp
-Playback model: reference image with code-driven overlays; not a video recording.
+Playback model: reference image with deterministic, code-driven overlays; not a video recording.
 
-VISIT 01: A fluorescent fluctuation appears over the empty corridor.
-VISIT 02: A distant shadow appears against the emergency light direction.
-VISIT 03: A floor-side detail shifts during a short frame freeze.
-VISIT 04: The shadow recurs in a different corridor position.
-VISIT 05+: A tall silhouette is briefly detectable. No Camera 03 creature is present in this feed.
+VISIT 01 // 03:51:02
+The corridor stays empty. A fluorescent tube flickers, then a narrow movement crosses
+the far edge of the emergency-light pool. No object moves in the foreground.
 
-Review note: Compare the shadow's position after each REPLAY. The staged changes are deterministic for each visit tier.
+VISIT 02 // 03:51:02
+A shadow crosses first. The floor cart appears in a different position one short freeze
+later. A tall corridor silhouette holds at the far door. It is not the CAM_03 entity.
+
+REVIEW TASK
+Compare the second recording's shadow timing with the cart displacement. Evidence is
+only archived when the stage-two silhouette interval is observed.

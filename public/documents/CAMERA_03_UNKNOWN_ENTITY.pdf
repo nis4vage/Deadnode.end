@@ -1,0 +1,86 @@
+%PDF-1.4
+% DEAD NODE fictional archive
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 1514 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+14 TL
+(CAMERA_03 UNKNOWN ENTITY // FRAME ANALYSIS) Tj
+T*
+(ACCESS: CAM_03 / CRITICAL | EVENT: CAM03-ENTITY-CONTACT) Tj
+T*
+(FILE DATE: 2026-11-04 03:22 | STATUS: ARCHIVED AFTER CONTACT EVENT) Tj
+T*
+() Tj
+T*
+(SOURCE: CAM_03 unassigned archive buffer and CAM03_ENTITY_CONTACT.log.) Tj
+T*
+(The close-range image uses only the supplied lower CAM_03 panel crop. It is not) Tj
+T*
+(present in the CAM_01 corridor or CAM_02 rack layers.) Tj
+T*
+() Tj
+T*
+(VISIT 01 // 03:22:45) Tj
+T*
+(The yard is almost empty. A pale, elongated figure is briefly detectable beyond the) Tj
+T*
+(hanging chains. No sudden event is scheduled during this first visit.) Tj
+T*
+() Tj
+T*
+(VISIT 02 // CONTACT WINDOW 03:22:52-03:22:53) Tj
+T*
+(The figure is closer. Signal interruption precedes a full-frame image discontinuity.) Tj
+T*
+(The recovered image contains an elongated pale subject, hollow dark eye sockets,) Tj
+T*
+(long limbs, and a wide mouth. The crop is preserved without reshaping the source.) Tj
+T*
+(The local record CAM03_ENTITY_CONTACT is created once at reveal and saved with the) Tj
+T*
+(displayed camera timeline. Replays and refreshes do not duplicate the event.) Tj
+T*
+() Tj
+T*
+(LIMITATION) Tj
+T*
+(This is an in-game anomaly record. The scene uses a supplied still image and visual) Tj
+T*
+(effects; it is not evidence from a physical camera or a recorded video source.) Tj
+T*
+() Tj
+T*
+(NEXT STEP: compare the event record with UNKNOWN_SIGNAL_REPORT.pdf.) Tj
+T*
+(DEAD NODE // FICTIONAL ARCHIVE DOCUMENT) Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000039 00000 n 
+0000000088 00000 n 
+0000000145 00000 n 
+0000000215 00000 n 
+0000000341 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1907
+%%EOF

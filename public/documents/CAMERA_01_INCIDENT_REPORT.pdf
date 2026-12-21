@@ -1,0 +1,86 @@
+%PDF-1.4
+% DEAD NODE fictional archive
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 1479 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+14 TL
+(CAMERA_01 INCIDENT REPORT // SERVICE CORRIDOR) Tj
+T*
+(ACCESS: CAMERA_01 / EVIDENCE | EVENT: INC-57-CAM01) Tj
+T*
+(FILE DATE: 2026-11-04 03:51 | STATUS: ARCHIVED) Tj
+T*
+() Tj
+T*
+(SOURCE: CAMERA_01_REVIEW.txt and the critical second-visit playback.) Tj
+T*
+(REFERENCE: public/media/dead-node-cam01-tunnel-1376.webp) Tj
+T*
+(SOURCE TYPE: still reference with deterministic visual layers; not recorded video.) Tj
+T*
+() Tj
+T*
+(VISIT 01 // 03:51:02) Tj
+T*
+(A fluorescent tube fluctuates. A narrow movement appears at the far edge of the) Tj
+T*
+(emergency-light pool. No foreground object changes position.) Tj
+T*
+() Tj
+T*
+(VISIT 02 // EVENT WINDOW 03:51:10-03:51:12) Tj
+T*
+(A shadow crosses before the floor cart shifts. A tall silhouette holds at the far) Tj
+T*
+(door. The same frame interval does not contain the pale CAM_03 entity.) Tj
+T*
+(Evidence code CAM01_RELOCATED_SHADOW was archived when the silhouette interval was) Tj
+T*
+(observed. Replaying this critical visit does not create a duplicate evidence record.) Tj
+T*
+() Tj
+T*
+(ASSESSMENT) Tj
+T*
+(The shadow and cart displacement occur in a consistent order across replays. Their) Tj
+T*
+(positions differ from the reference frame. The evidence is limited to this simulated) Tj
+T*
+(feed and does not establish a real person in the facility.) Tj
+T*
+() Tj
+T*
+(NEXT STEP: compare INC-57-CAM01 with CAM02_FALSE_REFLECTION in SURVEILLANCE_LOG_004.log.) Tj
+T*
+(DEAD NODE // FICTIONAL ARCHIVE DOCUMENT) Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000039 00000 n 
+0000000088 00000 n 
+0000000145 00000 n 
+0000000215 00000 n 
+0000000341 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1872
+%%EOF

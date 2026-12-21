@@ -13,6 +13,9 @@ import {
   createStoryState,
   normalizeServerCommand,
   processServerCommand,
+  recordArchiveDocumentRead,
+  recordCamera03ScarePlayed,
+  recordCameraEvidence,
   saveStoryState,
   SECRET_FILES,
   STORY_CLUES,
@@ -27,6 +30,37 @@ const memoryStorage = () => {
     setItem: (key, value) => values.set(key, value),
   };
 };
+
+function makeEndingReadyStoryState({ ending } = {}) {
+  const run = (state, command) => processServerCommand(state, command).state;
+  const readDocs = (state, ...ids) => ids.reduce((current, id) => recordArchiveDocumentRead(current, id), state);
+  const route = ending === "SHUT DOWN NODE"
+    ? { nisa: "REPORT NISA", signal: "SEVER LINK" }
+    : { nisa: "TRUST NISA", signal: "FOLLOW SIGNAL" };
+  let state = createStoryState();
+  for (const command of [
+    "START INVESTIGATION", "READ BOOT.LOG", "READ NISA.MEMO", `CHOOSE ${route.nisa}`,
+    "CAMERA 01", "CAMERA 02", "READ CAM_INDEX",
+  ]) state = run(state, command);
+  state = readDocs(state, "cam01-review", "cam02-review");
+  state = run(state, "CAMERA 01");
+  state = recordCameraEvidence(state, "CAM01_RELOCATED_SHADOW");
+  state = run(state, "CAMERA 02");
+  state = recordCameraEvidence(state, "CAM02_FALSE_REFLECTION");
+  state = readDocs(state, "cam01-incident-report", "cam02-server-analysis", "surveillance-log-004");
+  state = run(state, "READ INCIDENT_57");
+  state = run(state, "TRACE");
+  state = run(state, `CHOOSE ${route.signal}`);
+  state = run(state, "READ MIRROR_MAP");
+  state = run(state, "CAMERA 03");
+  state = run(state, "CAMERA 03");
+  state = recordCameraEvidence(state, "CAM03_POSITION_SHIFT");
+  state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
+  state = readDocs(state, "cam03-contact-log", "cam03-entity-report", "unknown-signal-report");
+  state = run(state, "CHOOSE PRESERVE FOOTAGE");
+  state = run(state, "READ LAST_PACKET");
+  return ending ? processServerCommand(state, `CHOOSE ${ending}`) : state;
+}
 
 test("English is the default and language preference is saved separately", () => {
   const storage = memoryStorage();
@@ -191,18 +225,7 @@ test("all three ending titles and their narrative lines are localized", () => {
     ["SHUT DOWN NODE", "SON 02 // MÜHÜRLÜ ODA"],
     ["PUBLISH EVIDENCE", "SON 03 // AÇIK SİNYAL"],
   ]) {
-    const nisa = ending === "SHUT DOWN NODE" ? "REPORT NISA" : "TRUST NISA";
-    const signal = ending === "SHUT DOWN NODE" ? "SEVER LINK" : "FOLLOW SIGNAL";
-    let state = createStoryState();
-    for (const command of [
-      "START INVESTIGATION", "READ BOOT.LOG", "READ NISA.MEMO",
-      `CHOOSE ${nisa}`, "CAMERA 01", "CAMERA 02", "READ CAM_INDEX",
-      "READ INCIDENT_57", "TRACE", `CHOOSE ${signal}`, "READ MIRROR_MAP",
-      "CAMERA 03", "CHOOSE PRESERVE FOOTAGE", "READ LAST_PACKET",
-    ]) {
-      state = processServerCommand(state, command).state;
-    }
-    const result = processServerCommand(state, `CHOOSE ${ending}`);
+    const result = makeEndingReadyStoryState({ ending });
     assert.equal(translateStoryText(result.lines[0].text, "tr"), expectedTitle);
     for (const { text } of result.lines.slice(1)) {
       assert.notEqual(translateStoryText(text, "tr"), text, `${ending}: ${text}`);

@@ -2,12 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createStoryState,
+  getInvestigationTasks,
   loadStoryState,
   normalizeStoryState,
   processServerCommand,
   recordCameraScarePlayed,
   recordCamera03ScarePlayed,
   recordCameraEvidence,
+  recordArchiveDocumentRead,
   saveStoryState,
   SECRET_FILES,
   STORY_CLUES,
@@ -31,27 +33,64 @@ function startGame() {
   return run(createStoryState(), "START INVESTIGATION").state;
 }
 
+function readArchiveDocuments(state, ...ids) {
+  return ids.reduce((current, id) => recordArchiveDocumentRead(current, id), state);
+}
+
+function advanceToIncident(state) {
+  if (!state.discoveredFiles.includes("BOOT.LOG")) state = run(state, "READ BOOT.LOG").state;
+  if (!state.discoveredFiles.includes("NISA.MEMO")) state = run(state, "READ NISA.MEMO").state;
+  for (const id of ["01", "02"]) {
+    if (!state.cameraViews.includes(id)) state = run(state, `CAMERA ${id}`).state;
+  }
+  if (!state.discoveredFiles.includes("CAM_INDEX")) state = run(state, "READ CAM_INDEX").state;
+  state = readArchiveDocuments(state, "cam01-review", "cam02-review");
+  for (const [cameraId, evidenceId] of [
+    ["01", "CAM01_RELOCATED_SHADOW"],
+    ["02", "CAM02_FALSE_REFLECTION"],
+  ]) {
+    if (state.cameraVisitCounts[cameraId] < 2) state = run(state, `CAMERA ${cameraId}`).state;
+    state = recordCameraEvidence(state, evidenceId);
+  }
+  state = readArchiveDocuments(
+    state,
+    "cam01-incident-report",
+    "cam02-server-analysis",
+    "surveillance-log-004",
+  );
+  if (!state.discoveredFiles.includes("INCIDENT_57")) state = run(state, "READ INCIDENT_57").state;
+  return state;
+}
+
+function reachMirrorMap(state, signal = state.choices.nisa === "report" ? "SEVER LINK" : "FOLLOW SIGNAL") {
+  state = advanceToIncident(state);
+  state = run(state, "TRACE").state;
+  state = run(state, `CHOOSE ${signal}`).state;
+  return run(state, "READ MIRROR_MAP").state;
+}
+
+function stateAtCamera03FirstVisit({ nisa = "TRUST NISA", signal = nisa === "REPORT NISA" ? "SEVER LINK" : "FOLLOW SIGNAL" } = {}) {
+  let state = advance(startGame(), "READ BOOT.LOG", "READ NISA.MEMO", `CHOOSE ${nisa}`).state;
+  state = readArchiveDocuments(state, "personnel-disappearance");
+  state = advanceToIncident(state);
+  state = run(state, "TRACE").state;
+  state = run(state, `CHOOSE ${signal}`).state;
+  state = run(state, "READ MIRROR_MAP").state;
+  return run(state, "CAMERA 03").state;
+}
+
 function unlockEndingPath({
   nisa = "TRUST NISA",
   evidence = "PRESERVE FOOTAGE",
   signal = nisa === "REPORT NISA" ? "SEVER LINK" : "FOLLOW SIGNAL",
 } = {}) {
-  return advance(
-    startGame(),
-    "READ BOOT.LOG",
-    "READ NISA.MEMO",
-    `CHOOSE ${nisa}`,
-    "CAMERA 01",
-    "CAMERA 02",
-    "READ CAM_INDEX",
-    "READ INCIDENT_57",
-    "TRACE",
-    `CHOOSE ${signal}`,
-    "READ MIRROR_MAP",
-    "CAMERA 03",
-    `CHOOSE ${evidence}`,
-    "READ LAST_PACKET",
-  ).state;
+  let state = stateAtCamera03FirstVisit({ nisa, signal });
+  state = run(state, "CAMERA 03").state;
+  state = recordCameraEvidence(state, "CAM03_POSITION_SHIFT");
+  state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
+  state = readArchiveDocuments(state, "cam03-contact-log", "cam03-entity-report", "unknown-signal-report");
+  state = run(state, `CHOOSE ${evidence}`).state;
+  return run(state, "READ LAST_PACKET").state;
 }
 
 test("HELP and START explain and begin a fictional investigation", () => {
@@ -68,7 +107,7 @@ test("HELP and START explain and begin a fictional investigation", () => {
   assert.match(started.lines.map(({ text }) => text).join(" "), /SESSION 57 IS LISTENING/);
 });
 
-test("the six archive records unlock in order and always explain sealed requirements", () => {
+test("the six story records unlock through the CCTV evidence and report loop", () => {
   assert.equal(SECRET_FILES.length, 6);
   assert.equal(STORY_CLUES.length, 6);
   let state = startGame();
@@ -84,12 +123,24 @@ test("the six archive records unlock in order and always explain sealed requirem
   assert.match(run(state, "READ CAM_INDEX").lines[0].text, /VIEW CAMERA 01 AND CAMERA 02/);
   state = advance(state, "CAMERA 01", "CAMERA 02").state;
   state = run(state, "READ CAM_INDEX").state;
+  assert.match(run(state, "READ INCIDENT_57").lines[0].text, /READ BOTH CAMERA REVIEW FILES/);
+  state = readArchiveDocuments(state, "cam01-review", "cam02-review");
+  state = advance(state, "CAMERA 01", "CAMERA 02").state;
+  state = recordCameraEvidence(state, "CAM01_RELOCATED_SHADOW");
+  state = recordCameraEvidence(state, "CAM02_FALSE_REFLECTION");
+  assert.match(run(state, "READ INCIDENT_57").lines[0].text, /CAMERA_01_INCIDENT_REPORT\.pdf/);
+  state = readArchiveDocuments(state, "cam01-incident-report", "cam02-server-analysis", "surveillance-log-004");
   state = run(state, "READ INCIDENT_57").state;
   assert.match(run(state, "READ MIRROR_MAP").lines[0].text, /RUN TRACE FIRST/);
   state = advance(state, "TRACE", "CHOOSE TRUST NISA", "CHOOSE FOLLOW SIGNAL").state;
   state = run(state, "READ MIRROR_MAP").state;
   assert.match(run(state, "READ LAST_PACKET").lines[0].text, /VIEW CAMERA 03/);
   state = advance(state, "CAMERA 03", "CHOOSE PRESERVE FOOTAGE").state;
+  assert.match(run(state, "READ LAST_PACKET").lines[0].text, /REPLAY CAMERA 03/);
+  state = run(state, "CAMERA 03").state;
+  state = recordCameraEvidence(state, "CAM03_POSITION_SHIFT");
+  state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
+  state = readArchiveDocuments(state, "cam03-contact-log", "cam03-entity-report", "unknown-signal-report");
   const lastPacket = run(state, "READ LAST_PACKET");
   assert.match(lastPacket.lines.map(({ text }) => text).join(" "), /two voices speaking/);
   assert.equal(lastPacket.state.discoveredFiles.length, 6);
@@ -123,20 +174,8 @@ test("CAMERA menu and three recordings count unique views and repeat visits", ()
     assert.match(result.lines[1].text, /NO CCTV VIDEO ASSET/);
     state = result.state;
   }
-  state = advance(
-    state,
-    "READ BOOT.LOG",
-    "READ NISA.MEMO",
-    "CHOOSE TRUST NISA",
-    "READ CAM_INDEX",
-    "READ INCIDENT_57",
-    "TRACE",
-    "CHOOSE FOLLOW SIGNAL",
-    "READ MIRROR_MAP",
-  ).state;
-  const cameraThree = run(state, "CAMERA 03");
-  assert.equal(cameraThree.camera.firstView, true);
-  state = cameraThree.state;
+  state = stateAtCamera03FirstVisit();
+  assert.equal(state.cameraVisitCounts["03"], 1);
   const revisit = run(state, "CAMERA 02");
   assert.equal(revisit.camera.firstView, false);
   assert.equal(revisit.camera.visitCount, 2);
@@ -148,41 +187,56 @@ test("CAMERA menu and three recordings count unique views and repeat visits", ()
 });
 
 test("each camera caps at two visits, replay stays critical, and only CAM_03 can scare", () => {
-  let state = unlockEndingPath();
-  const clueCountBeforeRevisits = state.storyClues.length;
-  for (const id of ["01", "02", "03"]) {
-    assert.equal(state.cameraVisitCounts[id], 1, `CAMERA ${id} has an independent first visit`);
-    const secondVisit = run(state, `CAMERA ${id}`);
-    state = secondVisit.state;
+  let earlyState = advance(startGame(), "READ BOOT.LOG", "READ NISA.MEMO").state;
+  for (const id of ["01", "02"]) {
+    const firstVisit = run(earlyState, `CAMERA ${id}`);
+    assert.equal(firstVisit.camera.firstView, true);
+    earlyState = firstVisit.state;
+    const secondVisit = run(earlyState, `CAMERA ${id}`);
+    earlyState = secondVisit.state;
     assert.equal(secondVisit.camera.stage, 2);
     assert.equal(secondVisit.camera.visitCount, 2);
-    assert.equal(secondVisit.camera.scare, id === "03");
+    assert.equal(secondVisit.camera.scare, false);
     assert.ok(secondVisit.camera.anomaly);
 
-    const replay = run(state, `CAMERA ${id}`);
-    state = replay.state;
+    const replay = run(earlyState, `CAMERA ${id}`);
+    earlyState = replay.state;
     assert.equal(replay.camera.stage, 2);
     assert.equal(replay.camera.visitCount, 2, "replay after visit two does not increase the saved count");
-    assert.equal(state.cameraVisitCounts[id], 2);
-    assert.equal(replay.camera.scare, id === "03");
+    assert.equal(earlyState.cameraVisitCounts[id], 2);
+    assert.equal(replay.camera.scare, false);
   }
+
+  let state = stateAtCamera03FirstVisit();
+  const clueCountBeforeRevisits = state.storyClues.length;
+  assert.equal(state.cameraVisitCounts["03"], 1);
+  const secondVisit = run(state, "CAMERA 03");
+  state = secondVisit.state;
+  assert.equal(secondVisit.camera.stage, 2);
+  assert.equal(secondVisit.camera.visitCount, 2);
+  assert.equal(secondVisit.camera.scare, true);
+  const replay = run(state, "CAMERA 03");
+  assert.equal(replay.camera.stage, 2);
+  assert.equal(replay.camera.visitCount, 2);
+  assert.equal(replay.camera.scare, true, "playback remains eligible until the one-time event is recorded");
   state = recordCamera03ScarePlayed(state);
   assert.equal(run(state, "CAMERA 03").camera.scare, false, "the completed special scare does not replay");
   assert.equal(state.storyClues.length, clueCountBeforeRevisits, "repeat visits do not duplicate camera clues");
 });
 
 test("new camera evidence is unique, independent from ending clues, and persistent", () => {
-  let state = startGame();
-  state = recordCameraEvidence(state, "CAM01_RELOCATED_SHADOW");
-  state = recordCameraEvidence(state, "CAM01_RELOCATED_SHADOW");
-  state = recordCameraEvidence(state, "NOT_REAL_EVIDENCE");
-  state = recordCameraEvidence(state, "CAM02_FALSE_REFLECTION");
-  assert.deepEqual(state.cameraEvidence, ["CAM01_RELOCATED_SHADOW", "CAM02_FALSE_REFLECTION"]);
-  assert.deepEqual(state.storyClues, [], "optional camera evidence does not alter ending prerequisites");
+  let evidenceState = startGame();
+  evidenceState = recordCameraEvidence(evidenceState, "CAM01_RELOCATED_SHADOW");
+  evidenceState = recordCameraEvidence(evidenceState, "CAM01_RELOCATED_SHADOW");
+  evidenceState = recordCameraEvidence(evidenceState, "NOT_REAL_EVIDENCE");
+  evidenceState = recordCameraEvidence(evidenceState, "CAM02_FALSE_REFLECTION");
+  assert.deepEqual(evidenceState.cameraEvidence, ["CAM01_RELOCATED_SHADOW", "CAM02_FALSE_REFLECTION"]);
+  assert.deepEqual(evidenceState.storyClues, [], "optional camera evidence does not alter ending prerequisites");
 
   const values = new Map();
   const storage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
-  state = recordCamera03ScarePlayed(state);
+  let state = run(stateAtCamera03FirstVisit(), "CAMERA 03").state;
+  state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
   assert.equal(saveStoryState(state, storage), true);
   const loaded = loadStoryState(storage);
   assert.deepEqual(loaded.state.cameraEvidence, state.cameraEvidence);
@@ -192,6 +246,28 @@ test("new camera evidence is unique, independent from ending clues, and persiste
   });
 });
 
+test("investigation tasks derive persistent completion from visits, documents, and contact evidence", () => {
+  let state = stateAtCamera03FirstVisit();
+  const taskStatus = (current) => Object.fromEntries(
+    getInvestigationTasks(current).map((task) => [task.id, task.status]),
+  );
+  let statuses = taskStatus(state);
+  assert.equal(statuses.personnel, "complete");
+  assert.equal(statuses["first-feeds"], "complete");
+  assert.equal(statuses["critical-revisits"], "complete");
+  assert.equal(statuses["camera-records"], "complete");
+  assert.equal(statuses["entity-contact"], "active");
+  assert.equal(statuses["entity-records"], "locked");
+
+  state = run(state, "CAMERA 03").state;
+  state = recordCamera03ScarePlayed(state, { timestamp: "03:22:53" });
+  statuses = taskStatus(state);
+  assert.equal(statuses["entity-contact"], "complete");
+  assert.equal(statuses["entity-records"], "active");
+  state = readArchiveDocuments(state, "cam03-contact-log", "cam03-entity-report", "unknown-signal-report");
+  assert.equal(taskStatus(state)["entity-records"], "complete");
+});
+
 test("STATUS reports accurate saved counts, decisions, clues, and fixed integrity", () => {
   const state = unlockEndingPath({ signal: "FOLLOW SIGNAL", nisa: "TRUST NISA", evidence: "PRESERVE FOOTAGE" });
   const first = run(state, "STATUS");
@@ -199,7 +275,7 @@ test("STATUS reports accurate saved counts, decisions, clues, and fixed integrit
   const text = first.lines.map(({ text: line }) => line).join(" ");
   assert.match(text, /RECORDS OPENED: 6\/6/);
   assert.match(text, /CCTV RECORDINGS VIEWED: 3\/3/);
-  assert.match(text, /CCTV VISITS: CAM_01 VISIT 01 SUSPICIOUS \/\/ CAM_02 VISIT 01 SUSPICIOUS \/\/ CAM_03 VISIT 01 SUSPICIOUS \/\/ CAM_03 JUMPSCARE: PENDING \/\/ NEW EVIDENCE: 0\/3/);
+  assert.match(text, /CCTV VISITS: CAM_01 VISIT 02 CRITICAL \/\/ CAM_02 VISIT 02 CRITICAL \/\/ CAM_03 VISIT 02 CRITICAL \/\/ CAM_03 JUMPSCARE: PLAYED \/\/ NEW EVIDENCE: 4\/4/);
   assert.match(text, /CLUES: 6\/6/);
   assert.match(text, /TRACE: FOLLOW/);
   assert.match(text, /NISA: TRUST/);
@@ -240,12 +316,9 @@ test("choices require their source, can be changed, and do not duplicate repeate
   assert.match(repeated.lines[0].text, /ALREADY SAVED/);
   state = run(repeated.state, "CHOOSE REPORT NISA").state;
   assert.equal(state.choices.nisa, "report");
+  state = advanceToIncident(state);
   state = advance(
     state,
-    "CAMERA 01",
-    "CAMERA 02",
-    "READ CAM_INDEX",
-    "READ INCIDENT_57",
     "TRACE",
     "CHOOSE SEVER LINK",
     "READ MIRROR_MAP",
@@ -258,7 +331,9 @@ test("choices require their source, can be changed, and do not duplicate repeate
 });
 
 test("Nisa choice changes the Mirror Map unlock route without creating a dead end", () => {
-  let state = advance(startGame(), "READ BOOT.LOG", "READ NISA.MEMO", "CHOOSE TRUST NISA", "CAMERA 01", "CAMERA 02", "READ CAM_INDEX", "READ INCIDENT_57", "TRACE", "CHOOSE SEVER LINK").state;
+  let state = advance(startGame(), "READ BOOT.LOG", "READ NISA.MEMO", "CHOOSE TRUST NISA").state;
+  state = advanceToIncident(state);
+  state = advance(state, "TRACE", "CHOOSE SEVER LINK").state;
   assert.match(run(state, "READ MIRROR_MAP").lines[0].text, /TRUST NISA, THEN CHOOSE FOLLOW SIGNAL/);
   state = run(state, "CHOOSE FOLLOW SIGNAL").state;
   assert.equal(run(state, "READ MIRROR_MAP").state.discoveredFiles.includes("MIRROR_MAP"), true);
@@ -317,7 +392,7 @@ test("local storage restores every state category and sanitizes invalid values",
   assert.equal(loaded.saved, true);
   assert.deepEqual(loaded.state, normalizeStoryState(progress));
   assert.deepEqual(loaded.state.cameraDiscoveries, ["01", "02", "03"]);
-  assert.equal(loaded.state.cameraVisitCounts["03"], 1);
+  assert.equal(loaded.state.cameraVisitCounts["03"], 2);
   assert.deepEqual(loaded.state.cameraScaresPlayed, ["02"]);
   assert.equal(loaded.state.choiceHistory.length, 3);
   assert.equal(loadStoryState({ getItem: () => "not-json" }).corrupted, true);

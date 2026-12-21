@@ -1,0 +1,92 @@
+%PDF-1.4
+% DEAD NODE fictional archive
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 1781 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+14 TL
+(PERSONNEL DISAPPEARANCE REVIEW // OPERATOR 57) Tj
+T*
+(ACCESS: PERSONNEL-3 | CASE: INCIDENT 57 | FILE DATE: 2026-11-04) Tj
+T*
+() Tj
+T*
+(Subject: Nisa, archive operator and author of NISA.MEMO.txt.) Tj
+T*
+(Assigned station: Mirror Segment 7 control room. Credential: NISA / MAINT-57.) Tj
+T*
+() Tj
+T*
+(TIMELINE) Tj
+T*
+(03:17:08 - Power bus C reports zero load while the archive continues drawing current.) Tj
+T*
+(03:17:12 - The disabled NISA maintenance account authenticates successfully.) Tj
+T*
+(03:18:01 - Personnel exit counter records three departures; the reconstructed stills) Tj
+T*
+(show four silhouettes. The additional silhouette appears only between dropped frames.) Tj
+T*
+(03:22:45 - An unassigned buffer begins a recording without a registered camera.) Tj
+T*
+() Tj
+T*
+(CAMERA REFERENCES) Tj
+T*
+(CAM_01 / SERVICE CORRIDOR: the shadow is absent from the first image and relocates) Tj
+T*
+(during the second-visit anomaly window. The feed contains no CAM_03 entity image.) Tj
+T*
+(CAM_02 / RACK ROW C: a reflection moves before the rack position changes.) Tj
+T*
+(CAM_03 / UNASSIGNED BUFFER: no physical camera serial or lens identifier exists.) Tj
+T*
+() Tj
+T*
+(Finding: the archive cannot confirm Nisa's physical location. The log proves that) Tj
+T*
+(her disabled credential and the three-versus-four exit discrepancy share a timebase.) Tj
+T*
+(It does not establish a physical disappearance or identify the additional silhouette.) Tj
+T*
+() Tj
+T*
+(RECOMMENDED INVESTIGATION) Tj
+T*
+(Compare the first and critical visits of CAM_01 and CAM_02. Read the review reports) Tj
+T*
+(before replaying; later event windows are staged and deterministic within the game.) Tj
+T*
+() Tj
+T*
+(DEAD NODE // FICTIONAL ARCHIVE DOCUMENT // NO REAL PERSONNEL DATA) Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000039 00000 n 
+0000000088 00000 n 
+0000000145 00000 n 
+0000000215 00000 n 
+0000000341 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+2174
+%%EOF

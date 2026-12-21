@@ -1,0 +1,15 @@
+CAM_03 // ENTITY CONTACT EVENT
+EVENT_ID: CAM03-ENTITY-CONTACT
+CAMERA_ID: CAM_03
+EVENT_TIME: 03:22:52
+VISIT_STAGE: VISIT 02 // CRITICAL
+SIGNAL_STATUS: SIGNAL INTERRUPTED // 0%
+IMAGE_ANALYSIS: CLOSE-RANGE ANOMALOUS IMAGE DETECTED
+
+03:22:45.000 Playback opened from the unassigned archive buffer.
+03:22:52 Signal interruption preceded a full-frame image discontinuity.
+03:22:52 Frame recovery detected an elongated pale subject at close range.
+The frame does not match CAM_01 or CAM_02 reference images.
+
+ARCHIVE ACTION: CONTACT EVENT RECORDED ONCE; REPLAY DOES NOT CREATE A SECOND EVENT.
+SOURCE NOTE: The image is a supplied CAM_03 reference crop used by this simulation.

@@ -98,6 +98,46 @@ const CAMERA_FEEDS = {
   },
 };
 
+export const CAMERA_EVIDENCE_DEFINITIONS = [
+  {
+    id: "CAM01_RELOCATED_SHADOW",
+    cameraId: "01",
+    eventCode: "INC-57-CAM01",
+    timestamp: "03:51:10",
+    signalStatus: "STABLE // 53%",
+    label: "The corridor shadow moved before the cart.",
+    labelKey: "server.evidence.label.01",
+  },
+  {
+    id: "CAM02_FALSE_REFLECTION",
+    cameraId: "02",
+    eventCode: "INC-57-CAM02",
+    timestamp: "03:14:32",
+    signalStatus: "INTERFERENCE // 38%",
+    label: "The server reflection moved independently.",
+    labelKey: "server.evidence.label.02",
+  },
+  {
+    id: "CAM03_POSITION_SHIFT",
+    cameraId: "03",
+    eventCode: "INC-57-CAM03-POSITION",
+    timestamp: "03:22:55",
+    signalStatus: "SIGNAL RETURN // 6%",
+    label: "The entity returned in a new position.",
+    labelKey: "server.evidence.label.03",
+  },
+  {
+    id: "CAM03_ENTITY_CONTACT",
+    cameraId: "03",
+    eventCode: "CAM03-ENTITY-CONTACT",
+    timestamp: "03:22:52",
+    signalStatus: "SIGNAL INTERRUPTED // 0%",
+    label: "The entity contact frame was captured.",
+    labelKey: "server.evidence.label.contact",
+  },
+];
+const CAMERA_EVIDENCE_BY_ID = new Map(CAMERA_EVIDENCE_DEFINITIONS.map((entry) => [entry.id, entry]));
+
 export const STORY_CLUES = [
   { id: "BOOT_RECORD", label: "The impossible 03:17 reboot" },
   { id: "NISA_IDENTITY", label: "Nisa's dead-account login" },
@@ -110,11 +150,7 @@ export const STORY_CLUES = [
 export const STORY_STORAGE_KEY = "dead-node-story-v1";
 const FILE_IDS = new Set(SECRET_FILES.map(({ id }) => id));
 const CAMERA_IDS = new Set(Object.keys(CAMERA_FEEDS));
-const CAMERA_EVIDENCE_IDS = new Set([
-  "CAM01_RELOCATED_SHADOW",
-  "CAM02_FALSE_REFLECTION",
-  "CAM03_POSITION_SHIFT",
-]);
+const CAMERA_EVIDENCE_IDS = new Set(CAMERA_EVIDENCE_BY_ID.keys());
 const CLUE_IDS = new Set(STORY_CLUES.map(({ id }) => id));
 const ENDINGS = new Set(["RESCUE NISA", "SHUT DOWN NODE", "PUBLISH EVIDENCE"]);
 const CHOICE_VALUES = {
@@ -144,6 +180,7 @@ export function createStoryState() {
     cameraScaresPlayed: [],
     camera03ScarePlayed: false,
     cameraEvidence: [],
+    cameraEvidenceRecords: [],
     storyClues: [],
     choices: { nisa: null, evidence: null, signal: null },
     choiceHistory: [],
@@ -176,6 +213,26 @@ export function normalizeStoryState(value) {
     CAMERA_IDS,
   );
   const cameraScaresPlayed = safeUniqueList(state.cameraScaresPlayed, CAMERA_IDS);
+  const camera03ScarePlayed = Boolean(state.camera03ScarePlayed)
+    && cameraViews.includes("03")
+    && cameraVisitCounts["03"] >= 2;
+  const cameraEvidence = safeUniqueList(state.cameraEvidence, CAMERA_EVIDENCE_IDS);
+  if (camera03ScarePlayed && !cameraEvidence.includes("CAM03_ENTITY_CONTACT")) {
+    cameraEvidence.push("CAM03_ENTITY_CONTACT");
+  }
+  const savedEvidenceRecords = Array.isArray(state.cameraEvidenceRecords) ? state.cameraEvidenceRecords : [];
+  const cameraEvidenceRecords = cameraEvidence.map((id) => {
+    const definition = CAMERA_EVIDENCE_BY_ID.get(id);
+    const saved = savedEvidenceRecords.find((record) => record?.id === id);
+    return {
+      id,
+      cameraId: definition.cameraId,
+      eventCode: definition.eventCode,
+      timestamp: /^\d{2}:\d{2}:\d{2}$/.test(saved?.timestamp ?? "") ? saved.timestamp : definition.timestamp,
+      signalStatus: definition.signalStatus,
+      label: definition.label,
+    };
+  });
   const storyClues = safeUniqueList(
     [
       ...(Array.isArray(state.storyClues) ? state.storyClues : []),
@@ -205,8 +262,9 @@ export function normalizeStoryState(value) {
     cameraDiscoveries,
     cameraVisitCounts,
     cameraScaresPlayed,
-    camera03ScarePlayed: Boolean(state.camera03ScarePlayed),
-    cameraEvidence: safeUniqueList(state.cameraEvidence, CAMERA_EVIDENCE_IDS),
+    camera03ScarePlayed,
+    cameraEvidence,
+    cameraEvidenceRecords,
     storyClues,
     choices,
     choiceHistory,
@@ -234,16 +292,23 @@ export function recordCameraScarePlayed(previousState, cameraId) {
   return state;
 }
 
-export function recordCamera03ScarePlayed(previousState) {
+export function recordCamera03ScarePlayed(previousState, event = {}) {
   const state = normalizeStoryState(previousState);
-  state.camera03ScarePlayed = true;
-  return state;
+  if (!state.cameraViews.includes("03") || state.cameraVisitCounts["03"] < 2) return state;
+  const withEvidence = recordCameraEvidence(state, "CAM03_ENTITY_CONTACT", event);
+  withEvidence.camera03ScarePlayed = true;
+  return withEvidence;
 }
 
-export function recordCameraEvidence(previousState, evidenceId) {
+export function recordCameraEvidence(previousState, evidenceId, event = {}) {
   const state = normalizeStoryState(previousState);
   if (CAMERA_EVIDENCE_IDS.has(evidenceId) && !state.cameraEvidence.includes(evidenceId)) {
     state.cameraEvidence.push(evidenceId);
+    const definition = CAMERA_EVIDENCE_BY_ID.get(evidenceId);
+    state.cameraEvidenceRecords.push({
+      ...definition,
+      timestamp: /^\d{2}:\d{2}:\d{2}$/.test(event.timestamp ?? "") ? event.timestamp : definition.timestamp,
+    });
   }
   return state;
 }
@@ -266,9 +331,25 @@ export function getNextObjective(state) {
   if (state.ending) return `ENDING RECORDED: ${state.ending}. Select NEW GAME to replay.`;
   if (!state.discoveredFiles.includes("BOOT.LOG")) return "Open BOOT.LOG to learn why the server restarted.";
   if (!state.discoveredFiles.includes("NISA.MEMO")) return "Read NISA.MEMO and decide whether to trust her.";
+  if (!state.readDocumentIds.includes("personnel-disappearance")) {
+    return "Read PERSONNEL_DISAPPEARANCE.pdf; its time references identify the first camera checks.";
+  }
   if (!state.cameraViews.includes("01")) return "Review CAMERA 01 and find the moving corridor figure.";
   if (!state.cameraViews.includes("02")) return "Review CAMERA 02 and inspect the server rack monitors.";
   if (!state.discoveredFiles.includes("CAM_INDEX")) return "Read CAM_INDEX to compare the recordings with the camera map.";
+  if (!state.readDocumentIds.includes("cam01-review") || !state.readDocumentIds.includes("cam02-review")) {
+    return "Read CAMERA_01_REVIEW.txt and CAMERA_02_REVIEW.txt before replaying either feed.";
+  }
+  if (!state.cameraEvidence.includes("CAM01_RELOCATED_SHADOW")) {
+    return "Replay CAMERA 01 and capture the shadow's critical-visit position change.";
+  }
+  if (!state.cameraEvidence.includes("CAM02_FALSE_REFLECTION")) {
+    return "Replay CAMERA 02 and compare the rack reflection during the signal fault.";
+  }
+  if (!["cam01-incident-report", "cam02-server-analysis", "surveillance-log-004"]
+    .every((id) => state.readDocumentIds.includes(id))) {
+    return "Read CAMERA_01_INCIDENT_REPORT.pdf, CAMERA_02_SERVER_ANALYSIS.pdf, and SURVEILLANCE_LOG_004.log.";
+  }
   if (!state.discoveredFiles.includes("INCIDENT_57")) return "Open INCIDENT_57 now that the CCTV clues are collected.";
   if (!state.choices.signal) return "Run TRACE, then choose FOLLOW SIGNAL or SEVER LINK.";
   if (!state.discoveredFiles.includes("MIRROR_MAP")) {
@@ -277,11 +358,79 @@ export function getNextObjective(state) {
     return "Read MIRROR_MAP to examine the selected route.";
   }
   if (!state.cameraViews.includes("03")) return "Open CAMERA 03 and inspect the unassigned source.";
+  if (!state.camera03ScarePlayed) return "Replay CAMERA 03 to capture the second-visit entity contact event.";
+  if (!state.readDocumentIds.includes("cam03-contact-log")) return "Read CAM03_ENTITY_CONTACT.log to verify the recorded contact event.";
+  if (!state.readDocumentIds.includes("cam03-entity-report")) return "Read CAMERA_03_UNKNOWN_ENTITY.pdf and compare its frame analysis.";
+  if (!state.readDocumentIds.includes("unknown-signal-report")) return "Read UNKNOWN_SIGNAL_REPORT.pdf to resolve the source mismatch.";
   if (!state.choices.evidence) return "Choose PRESERVE FOOTAGE or PURGE FOOTAGE for CAMERA 03.";
   if (!state.discoveredFiles.includes("LAST_PACKET")) return "Read LAST_PACKET to reveal the final message.";
   const endings = getEndingActions(state).filter(({ disabled }) => !disabled).map(({ label }) => label);
   if (endings.length) return `Choose an ending: ${endings.join(" / ")}.`;
   return "Revisit NISA.MEMO, CAMERA 03, or TRACE to change a decision and unlock an ending.";
+}
+
+export function getInvestigationTasks(state) {
+  const hasRead = (id) => state.readDocumentIds.includes(id);
+  const hasAllReads = (ids) => ids.every(hasRead);
+  const hasBothEarlyEvidence = ["CAM01_RELOCATED_SHADOW", "CAM02_FALSE_REFLECTION"]
+    .every((id) => state.cameraEvidence.includes(id));
+  const reportFiles = ["cam01-incident-report", "cam02-server-analysis", "surveillance-log-004"];
+  const entityFiles = ["cam03-contact-log", "cam03-entity-report", "unknown-signal-report"];
+  const taskStates = [
+    {
+      id: "personnel",
+      titleKey: "server.task.personnel",
+      unlocked: state.gameStarted && state.discoveredFiles.includes("NISA.MEMO"),
+      complete: hasRead("personnel-disappearance"),
+    },
+    {
+      id: "first-feeds",
+      titleKey: "server.task.firstFeeds",
+      unlocked: state.gameStarted,
+      complete: state.cameraViews.includes("01") && state.cameraViews.includes("02"),
+    },
+    {
+      id: "compare-reports",
+      titleKey: "server.task.compareReports",
+      unlocked: state.cameraViews.includes("01") && state.cameraViews.includes("02"),
+      complete: hasRead("cam01-review") && hasRead("cam02-review"),
+    },
+    {
+      id: "critical-revisits",
+      titleKey: "server.task.criticalRevisits",
+      unlocked: hasRead("cam01-review") && hasRead("cam02-review"),
+      complete: hasBothEarlyEvidence,
+    },
+    {
+      id: "camera-records",
+      titleKey: "server.task.cameraRecords",
+      unlocked: hasBothEarlyEvidence,
+      complete: hasAllReads(reportFiles),
+    },
+    {
+      id: "incident-route",
+      titleKey: "server.task.incidentRoute",
+      unlocked: hasAllReads(reportFiles),
+      complete: state.discoveredFiles.includes("INCIDENT_57")
+        && state.discoveredFiles.includes("MIRROR_MAP"),
+    },
+    {
+      id: "entity-contact",
+      titleKey: "server.task.entityContact",
+      unlocked: state.discoveredFiles.includes("MIRROR_MAP"),
+      complete: state.camera03ScarePlayed,
+    },
+    {
+      id: "entity-records",
+      titleKey: "server.task.entityRecords",
+      unlocked: state.camera03ScarePlayed,
+      complete: hasAllReads(entityFiles),
+    },
+  ];
+  return taskStates.map((task) => ({
+    ...task,
+    status: task.complete ? "complete" : task.unlocked ? "active" : "locked",
+  }));
 }
 
 function getStorage(storage) {
@@ -420,6 +569,13 @@ function getFileLockReason(fileId, state) {
   if (fileId === "INCIDENT_57") {
     if (!state.discoveredFiles.includes("CAM_INDEX")) return "READ CAM_INDEX FIRST";
     if (state.storyClues.length < 4) return `DISCOVER ${4 - state.storyClues.length} MORE CLUE(S)`;
+    if (!["CAM01_RELOCATED_SHADOW", "CAM02_FALSE_REFLECTION"].every((id) => state.cameraEvidence.includes(id))) {
+      return "READ BOTH CAMERA REVIEW FILES, THEN REVISIT CAMERAS 01 AND 02";
+    }
+    if (!["cam01-incident-report", "cam02-server-analysis", "surveillance-log-004"]
+      .every((id) => state.readDocumentIds.includes(id))) {
+      return "READ CAMERA_01_INCIDENT_REPORT.pdf, CAMERA_02_SERVER_ANALYSIS.pdf, AND SURVEILLANCE_LOG_004.log";
+    }
   }
   if (fileId === "MIRROR_MAP") {
     if (!state.discoveredFiles.includes("INCIDENT_57")) return "READ INCIDENT_57 FIRST";
@@ -427,10 +583,21 @@ function getFileLockReason(fileId, state) {
     if (!state.choices.nisa) return "CHOOSE TRUST NISA OR REPORT NISA";
     if (state.choices.nisa === "trust" && state.choices.signal !== "follow") return "TRUST NISA, THEN CHOOSE FOLLOW SIGNAL";
     if (state.choices.nisa === "report" && state.choices.signal !== "sever") return "REPORT NISA, THEN CHOOSE SEVER LINK";
+    if (!["cam01-incident-report", "cam02-server-analysis", "surveillance-log-004"]
+      .every((id) => state.readDocumentIds.includes(id))) {
+      return "READ THE CAMERA INCIDENT REPORTS AND SURVEILLANCE_LOG_004.log";
+    }
   }
   if (fileId === "LAST_PACKET") {
     if (!state.discoveredFiles.includes("MIRROR_MAP")) return "READ MIRROR_MAP FIRST";
     if (!state.cameraViews.includes("03")) return "VIEW CAMERA 03";
+    if (!state.camera03ScarePlayed || !state.cameraEvidence.includes("CAM03_ENTITY_CONTACT")) {
+      return "REPLAY CAMERA 03 AND ARCHIVE THE CAM03_ENTITY_CONTACT.log EVENT";
+    }
+    if (!["cam03-contact-log", "cam03-entity-report", "unknown-signal-report"]
+      .every((id) => state.readDocumentIds.includes(id))) {
+      return "READ CAM03_ENTITY_CONTACT.log, CAMERA_03_UNKNOWN_ENTITY.pdf, AND UNKNOWN_SIGNAL_REPORT.pdf";
+    }
     if (!state.choices.evidence) return "PRESERVE OR PURGE CAMERA 03 FOOTAGE";
   }
   return null;
@@ -620,7 +787,7 @@ export function processServerCommand(previousState, rawCommand) {
         return `CAM_${id} ${stage}`;
       })
       .join(" // ");
-    result.lines.push(line(`CCTV VISITS: ${cameraStages} // CAM_03 JUMPSCARE: ${state.camera03ScarePlayed ? "PLAYED" : "PENDING"} // NEW EVIDENCE: ${state.cameraEvidence.length}/3`, "dim"));
+    result.lines.push(line(`CCTV VISITS: ${cameraStages} // CAM_03 JUMPSCARE: ${state.camera03ScarePlayed ? "PLAYED" : "PENDING"} // NEW EVIDENCE: ${state.cameraEvidence.length}/${CAMERA_EVIDENCE_DEFINITIONS.length}`, "dim"));
     result.lines.push(line(`NISA: ${state.choices.nisa?.toUpperCase() ?? "UNDECIDED"} // CAMERA 03 FOOTAGE: ${state.choices.evidence?.toUpperCase() ?? "UNDECIDED"}`, "dim"));
     result.lines.push(line(`CLUES: ${state.storyClues.length}/6 // TRACE: ${state.choices.signal?.toUpperCase() ?? "UNRESOLVED"} // ENDING: ${state.ending ?? "NONE"}`, "dim"));
     result.lines.push(line(`FINAL INVESTIGATION: ${readiness.ready ? "COMPLETE" : readiness.missing.join(" · ")}`, readiness.ready ? "ok" : "red"));

@@ -482,6 +482,13 @@
               <p id="server-chapter" class="server-interface__chapter-kicker">BÖLÜM 1 // BAĞLANTI</p>
               <p><span class="server-interface__hud-label" data-i18n="server.nextObjective">SONRAKİ HEDEF</span><span id="server-objective">Araştırmayı başlat.</span></p>
             </div>
+            <section class="server-interface__investigation" aria-labelledby="server-investigation-title">
+              <header class="server-interface__investigation-head">
+                <h2 id="server-investigation-title" data-i18n="server.investigationTasks">INVESTIGATION TASKS</h2>
+                <span id="server-task-count">0/8</span>
+              </header>
+              <ol id="server-investigation-task-list" class="server-interface__investigation-list"></ol>
+            </section>
             <div class="server-interface__terminal" role="log" aria-live="polite" data-i18n-aria="server.terminal" aria-label="Bilinmeyen sunucu terminali">
               <p class="t-dim" data-i18n="terminal.initial.secure">&gt; GÜVENLİ KANAL KURULDU // ŞİFRELEME BİLİNMİYOR</p>
               <p class="t-white" data-i18n="terminal.initial.identity">&gt; UZAK KİMLİK: [GİZLİ]</p>
@@ -499,6 +506,10 @@
             <details class="server-interface__clue-tracker">
               <summary><span data-i18n="server.clueTracker">İPUCU TAKİPÇİSİ</span> <span id="server-clue-count">0/6</span></summary>
               <ol id="server-clue-list"></ol>
+            </details>
+            <details class="server-interface__evidence-tracker">
+              <summary><span data-i18n="server.evidenceTracker">EVIDENCE REGISTER</span> <span id="server-evidence-count">0/4</span></summary>
+              <ol id="server-evidence-list"></ol>
             </details>
             <div id="server-choice-history" class="server-interface__choice-history">
               <span data-i18n="server.choiceRecord">SEÇİM KAYDI</span><span id="server-choice-history-text" data-i18n="server.noDecisions">Henüz karar verilmedi.</span>
