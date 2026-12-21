@@ -27,6 +27,7 @@ import {
   t,
   translateStoryText,
 } from "./i18n.js";
+import { initializeGa4 } from "./ga4-analytics.js";
 
 const cameraImage = (name, widths) => ({
   src: `/media/${name}-${widths.at(-1)}.webp`,
@@ -44,6 +45,7 @@ const cameraThreeScene = cameraImage("dead-node-cam03-warehouse", [640, 1200]);
    ------------------------------------------------------------ */
 
 const $ = (sel) => document.querySelector(sel);
+const analytics = initializeGa4();
 let currentLanguage = getSavedLanguage();
 localizeDom(document, currentLanguage);
 
@@ -765,6 +767,9 @@ const loadedStory = loadStoryState();
 let serverStoryState = loadedStory.state;
 let storyPersistenceAvailable = loadedStory.available;
 let storySaveCorrupted = loadedStory.corrupted;
+let analyticsTaskStates = new Map(
+  getInvestigationTasks(serverStoryState).map((task) => [task.id, task.status]),
+);
 let activeCameraFeed = null;
 const CAMERA_STAGE_LABELS = [
   "VISIT 01 // SUSPICIOUS",
@@ -924,6 +929,15 @@ function renderStoryProgress() {
   setLocalizedText(serverChapter, `CHAPTER ${chapter.number} // ${chapter.title}`);
   setLocalizedText(serverObjective, getNextObjective(serverStoryState));
   const tasks = getInvestigationTasks(serverStoryState);
+  const nextTaskStates = new Map();
+  tasks.forEach((task) => {
+    const previousStatus = analyticsTaskStates.get(task.id);
+    if (task.status === "complete" && previousStatus !== "complete") {
+      analytics.trackEvent("mission_completed", { mission_id: task.id });
+    }
+    nextTaskStates.set(task.id, task.status);
+  });
+  analyticsTaskStates = nextTaskStates;
   const completeTasks = tasks.filter((task) => task.status === "complete").length;
   serverTaskCount.textContent = `${completeTasks}/${tasks.length}`;
   serverTaskList.replaceChildren();
@@ -1026,6 +1040,10 @@ function startFinalScare() {
     onReveal: () => {
       endingScare.dataset.phase = "reveal";
       endingScare.classList.add("ending-scare--reveal");
+      analytics.trackEvent("jumpscare_triggered", {
+        scare_type: "ending",
+        ending_id: serverStoryState.ending.toLowerCase().replaceAll(" ", "_"),
+      });
       soundtrack.playSfx("endingJumpscare", { allowWhileSilenced: true, gain: 0.95, cooldownMs: 0 });
       horrorAudio.playFinalJumpscare({ impactDelay: 0.78 });
     },
@@ -1216,8 +1234,16 @@ function handleCameraScarePhase({ cameraId, phase, timestamp }) {
       return;
     }
     activeCameraFeed.scareTriggered = true;
+    const hadContactEvidence = serverStoryState.cameraEvidence.includes("CAM03_ENTITY_CONTACT");
     serverStoryState = recordCamera03ScarePlayed(serverStoryState, { timestamp });
     storyPersistenceAvailable = saveStoryState(serverStoryState);
+    analytics.trackEvent("jumpscare_triggered", { scare_type: "camera03", camera_id: "03" });
+    if (!hadContactEvidence && serverStoryState.cameraEvidence.includes("CAM03_ENTITY_CONTACT")) {
+      analytics.trackEvent("evidence_collected", {
+        camera_id: "03",
+        evidence_id: "CAM03_ENTITY_CONTACT",
+      });
+    }
     camera03ScareOverlay.hidden = false;
     camera03ScareOverlay.setAttribute("aria-hidden", "false");
     camera03ScareOverlay.dataset.phase = "reveal";
@@ -1250,6 +1276,12 @@ function renderCameraFeed(feed) {
   const scene = CAMERA_SCENES[feed.id];
   const imageAsset = scene.image;
   serverCamera.hidden = false;
+  const visitLevel = feed.stage === 1 ? "SUSPICIOUS" : "CRITICAL";
+  analytics.trackEvent("camera_opened", {
+    camera_id: feed.id,
+    visit_count: feed.visitCount,
+    visit_level: visitLevel,
+  });
   setLocalizedText(serverCameraTitle, scene.displayTitle);
   serverCameraImage.width = scene.width;
   serverCameraImage.height = scene.height;
@@ -1290,6 +1322,7 @@ function renderCameraFeed(feed) {
       soundtrack.playSfx(anomalySfx, { gain: 0.56, cooldownMs: 600 });
     }, 550);
   }
+  let cameraVisitCompletionSent = false;
   cctvAnimator.start({
     id: feed.id,
     stage: feed.stage,
@@ -1301,9 +1334,17 @@ function renderCameraFeed(feed) {
       && Boolean(camera03ScareImage?.complete && camera03ScareImage.naturalWidth > 0),
     reducedMotion: motionReduced || systemMotionReduced,
     hidden: document.hidden,
-    onTick: ({ timestamp, frame }) => {
+    onTick: ({ timestamp, frame, elapsedSeconds }) => {
       serverCameraTimestamp.textContent = timestamp;
       setLocalizedText(serverCameraFrame, `FRAME ${String(frame).padStart(4, "0")}`);
+      if (!cameraVisitCompletionSent && elapsedSeconds >= 12) {
+        cameraVisitCompletionSent = true;
+        analytics.trackEvent("camera_visit_completed", {
+          camera_id: feed.id,
+          visit_count: feed.visitCount,
+          visit_level: visitLevel,
+        });
+      }
     },
     onGlitch: applyCameraGlitch,
     onScarePhase: handleCameraScarePhase,
@@ -1312,6 +1353,13 @@ function renderCameraFeed(feed) {
       if (active && anomalyId) {
         serverCameraStage.dataset.anomaly = anomalyId;
         serverCameraStage.classList.toggle("cctv-stage--freeze", Boolean(freeze));
+        if (firstOccurrence) {
+          analytics.trackEvent("anomaly_discovered", {
+            camera_id: feed.id,
+            anomaly_id: anomalyId,
+            visit_level: visitLevel,
+          });
+        }
         if (firstOccurrence && anomalySfx) {
           soundtrack.playSfx(anomalySfx, { gain: 0.62, cooldownMs: 500 });
         }
@@ -1320,6 +1368,10 @@ function renderCameraFeed(feed) {
           if (details && details.evidenceId === evidenceId && !serverStoryState.cameraEvidence.includes(evidenceId)) {
             serverStoryState = recordCameraEvidence(serverStoryState, evidenceId, { timestamp });
             storyPersistenceAvailable = saveStoryState(serverStoryState);
+            analytics.trackEvent("evidence_collected", {
+              camera_id: feed.id,
+              evidence_id: evidenceId,
+            });
             updateCameraEvidenceStatus(feed.id);
             appendServerTerminalLine(t(details.foundKey, currentLanguage), "ok");
             appendServerTerminalLine(t(details.taskKey, currentLanguage), "red");
@@ -1416,6 +1468,7 @@ function showServerInterface() {
   footer.hidden = true;
   serverInterface.hidden = false;
   window.location.hash = "unknown-server";
+  analytics.trackPageView();
   renderStoryProgress();
   if (wasHidden) announceStoryProgress();
   window.setTimeout(() => {
@@ -1445,6 +1498,7 @@ function returnToArchive() {
   if (window.location.hash === "#unknown-server") {
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
   }
+  analytics.trackPageView();
 }
 
 function triggerConnectionImpact() {
@@ -1883,6 +1937,9 @@ async function openArchiveDocument(doc) {
     frame.title = doc.fileName;
     frame.src = doc.path;
     if (doc.format === "HTML") frame.setAttribute("sandbox", "allow-same-origin");
+    frame.addEventListener("load", () => {
+      analytics.trackEvent("file_opened", { file_format: doc.format });
+    }, { once: true });
     archiveViewerContent.appendChild(frame);
     return;
   }
@@ -1891,6 +1948,9 @@ async function openArchiveDocument(doc) {
     const image = document.createElement("img");
     image.src = doc.path;
     image.alt = doc.title;
+    image.addEventListener("load", () => {
+      analytics.trackEvent("file_opened", { file_format: doc.format });
+    }, { once: true });
     image.addEventListener("error", () => showArchiveLoadError());
     archiveViewerContent.appendChild(image);
     return;
@@ -1903,6 +1963,7 @@ async function openArchiveDocument(doc) {
     const response = await fetch(doc.path, { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     pre.textContent = renderArchiveTextContent(doc, await response.text(), serverStoryState);
+    analytics.trackEvent("file_opened", { file_format: doc.format });
     const size = response.headers.get("content-length");
     if (size) archiveViewerMeta.textContent += ` · ${Number(size).toLocaleString()} BYTES`;
   } catch {
@@ -2039,11 +2100,21 @@ function runServerCommand(rawCommand) {
     return;
   }
   const canonicalCommand = normalizeServerCommand(command);
+  const wasGameStarted = serverStoryState.gameStarted;
+  const previousEnding = serverStoryState.ending;
   const openingNewFile = canonicalCommand.startsWith("READ ")
     && !serverStoryState.discoveredFiles.includes(canonicalCommand.slice(5).trim());
   appendServerTerminalLine(`NODE_57@UNKNOWN_SERVER:~$ ${command}`, "white");
   const result = processServerCommand(serverStoryState, command);
   serverStoryState = result.state;
+  if (!wasGameStarted && serverStoryState.gameStarted) {
+    analytics.trackEvent("game_started");
+  }
+  if (!previousEnding && serverStoryState.ending) {
+    analytics.trackEvent("ending_reached", {
+      ending_id: serverStoryState.ending.toLowerCase().replaceAll(" ", "_"),
+    });
+  }
   storyPersistenceAvailable = saveStoryState(serverStoryState);
   storySaveCorrupted = false;
   result.lines.forEach(({ text, type }) => appendServerTerminalLine(text, type));
@@ -2647,6 +2718,7 @@ function runOpeningIntro() {
     },
     onImpact: () => {
       setIntroStage("intro-scare--impact");
+      analytics.trackEvent("jumpscare_triggered", { scare_type: "opening" });
       if (soundEnabled) {
         soundtrack.playSfx("openingJumpscare", { allowWhileSilenced: true, gain: 0.96, cooldownMs: 0 });
         if (!horrorAudio.playOpeningJumpscare()) {
