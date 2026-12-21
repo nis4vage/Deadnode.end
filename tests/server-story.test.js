@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   createStoryState,
   getInvestigationTasks,
+  getNextObjective,
   loadStoryState,
   normalizeStoryState,
   processServerCommand,
@@ -126,13 +127,12 @@ test("the six story records unlock through the CCTV evidence and report loop", (
   assert.match(run(state, "READ CAM_INDEX").lines[0].text, /VIEW CAMERA 01 AND CAMERA 02/);
   state = advance(state, "CAMERA 01", "CAMERA 02").state;
   state = run(state, "READ CAM_INDEX").state;
-  assert.match(run(state, "READ INCIDENT_57").lines[0].text, /READ BOTH CAMERA REVIEW FILES/);
-  state = readArchiveDocuments(state, "cam01-review", "cam02-review");
+  assert.match(run(state, "READ INCIDENT_57").lines[0].text, /REVISIT CAMERAS 01 AND 02/);
   state = advance(state, "CAMERA 01", "CAMERA 02").state;
   state = recordCameraEvidence(state, "CAM01_RELOCATED_SHADOW");
   state = recordCameraEvidence(state, "CAM02_FALSE_REFLECTION");
-  assert.match(run(state, "READ INCIDENT_57").lines[0].text, /CAMERA_01_INCIDENT_REPORT\.pdf/);
-  state = readArchiveDocuments(state, "cam01-incident-report", "cam02-server-analysis", "surveillance-log-004");
+  assert.match(run(state, "READ INCIDENT_57").lines[0].text, /READ SURVEILLANCE_LOG_004\.log/);
+  state = readArchiveDocuments(state, "surveillance-log-004");
   state = run(state, "READ INCIDENT_57").state;
   assert.match(run(state, "READ MIRROR_MAP").lines[0].text, /RUN TRACE FIRST/);
   state = advance(state, "TRACE", "CHOOSE TRUST NISA", "CHOOSE FOLLOW SIGNAL").state;
@@ -269,6 +269,34 @@ test("investigation tasks derive persistent completion from visits, documents, a
   assert.equal(statuses["entity-records"], "active");
   state = readArchiveDocuments(state, "cam03-contact-log", "cam03-entity-report", "unknown-signal-report");
   assert.equal(taskStatus(state)["entity-records"], "complete");
+});
+
+test("the three visible dossiers preserve the investigation flow without hidden-file dead ends", () => {
+  let state = advance(startGame(), "READ BOOT.LOG", "READ NISA.MEMO").state;
+  state = recordArchiveDocumentRead(state, "personnel-disappearance");
+  state = run(state, "CAMERA 01").state;
+  state = run(state, "CAMERA 02").state;
+  assert.match(getNextObjective(state), /Read CAM_INDEX/);
+
+  state = run(state, "READ CAM_INDEX").state;
+  assert.match(getNextObjective(state), /Replay CAMERA 01/);
+  state = recordCameraEvidence(state, "CAM01_RELOCATED_SHADOW");
+  assert.match(getNextObjective(state), /Replay CAMERA 02/);
+  state = recordCameraEvidence(state, "CAM02_FALSE_REFLECTION");
+  assert.match(getNextObjective(state), /CAMERA_01_INCIDENT_REPORT\.pdf/);
+
+  state = recordArchiveDocumentRead(state, "surveillance-log-004");
+  assert.ok(state.readDocumentIds.includes("cam01-incident-report"));
+  assert.ok(state.readDocumentIds.includes("cam02-server-analysis"));
+  assert.match(getNextObjective(state), /Open INCIDENT_57/);
+
+  let contact = stateAtCamera03FirstVisit();
+  contact = run(contact, "CAMERA 03").state;
+  contact = recordCamera03ScarePlayed(contact, { timestamp: "03:22:52" });
+  contact = recordArchiveDocumentRead(contact, "cam03-contact-log");
+  assert.ok(contact.readDocumentIds.includes("cam03-entity-report"));
+  assert.ok(contact.readDocumentIds.includes("unknown-signal-report"));
+  assert.match(getNextObjective(contact), /Choose PRESERVE FOOTAGE or PURGE FOOTAGE/);
 });
 
 test("STATUS reports accurate saved counts, decisions, clues, and fixed integrity", () => {

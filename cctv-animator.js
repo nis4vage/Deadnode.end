@@ -24,33 +24,39 @@ export const CAMERA_VISIT_ANOMALIES = {
   "01": {
     1: [
       { id: "01-v1-flicker", kind: "light", startSec: 2, endSec: 4, freeze: false, label: "CORRIDOR FLUORESCENT INSTABILITY" },
-      { id: "01-v1-motion", kind: "shadow", startSec: 7, endSec: 9, freeze: false, label: "UNRESOLVED MOTION AT FAR CORRIDOR EDGE" },
+      { id: "01-v1-motion", kind: "shadow", startSec: 6, endSec: 8, freeze: false, label: "UNRESOLVED MOTION AT FAR CORRIDOR EDGE" },
+      { id: "01-v1-door-seal", kind: "environment", startSec: 10, endSec: 12, freeze: false, label: "SERVICE DOOR SEAL SHIFTS WITHOUT OPENING" },
     ],
     2: [
-      { id: "01-v2-shadow", kind: "shadow", startSec: 2, endSec: 4, freeze: false, label: "DISTANT SHADOW CROSSES CORRIDOR" },
-      { id: "01-v2-object-shift", kind: "environment", startSec: 5, endSec: 7, freeze: true, label: "CORRIDOR OBJECT HAS CHANGED POSITION" },
-      { id: "01-v2-silhouette", kind: "silhouette", startSec: 8, endSec: 10, freeze: true, label: "THREATENING SILHOUETTE AT FAR CORRIDOR END", evidenceId: "CAM01_RELOCATED_SHADOW" },
+      { id: "01-v2-shadow", kind: "shadow", startSec: 1, endSec: 3, freeze: false, label: "DISTANT SHADOW CROSSES CORRIDOR" },
+      { id: "01-v2-object-shift", kind: "environment", startSec: 4, endSec: 6, freeze: true, label: "CORRIDOR OBJECT HAS CHANGED POSITION" },
+      { id: "01-v2-door-opening", kind: "environment", startSec: 7, endSec: 9, freeze: false, label: "SERVICE DOOR OPENS A FEW CENTIMETERS" },
+      { id: "01-v2-silhouette", kind: "silhouette", startSec: 10, endSec: 12, freeze: true, label: "THREATENING SILHOUETTE AT FAR CORRIDOR END", evidenceId: "CAM01_RELOCATED_SHADOW" },
     ],
   },
   "02": {
     1: [
       { id: "02-v1-leds", kind: "light", startSec: 2, endSec: 4, freeze: false, label: "SERVER STATUS LIGHTS DESYNCHRONIZED" },
-      { id: "02-v1-interference", kind: "signal", startSec: 7, endSec: 9, freeze: false, label: "BRIEF ELECTRICAL SIGNAL INTERFERENCE" },
+      { id: "02-v1-interference", kind: "signal", startSec: 6, endSec: 8, freeze: false, label: "BRIEF ELECTRICAL SIGNAL INTERFERENCE" },
+      { id: "02-v1-fan-stop", kind: "environment", startSec: 10, endSec: 12, freeze: false, label: "ONE RACK FAN STOPS WHILE ITS STATUS LIGHTS CONTINUE" },
     ],
     2: [
-      { id: "02-v2-rack-shift", kind: "environment", startSec: 2, endSec: 4, freeze: true, label: "SERVER RACK POSITION HAS SHIFTED" },
-      { id: "02-v2-reflection", kind: "reflection", startSec: 5, endSec: 7, freeze: false, label: "REFLECTION MOVES AGAINST SERVER LIGHTS", evidenceId: "CAM02_FALSE_REFLECTION" },
-      { id: "02-v2-silhouette", kind: "silhouette", startSec: 8, endSec: 10, freeze: true, label: "MOVEMENT BETWEEN POWERED SERVER RACKS" },
+      { id: "02-v2-rack-shift", kind: "environment", startSec: 1, endSec: 3, freeze: true, label: "SERVER RACK POSITION HAS SHIFTED" },
+      { id: "02-v2-reflection", kind: "reflection", startSec: 4, endSec: 6, freeze: false, label: "REFLECTION MOVES AGAINST SERVER LIGHTS", evidenceId: "CAM02_FALSE_REFLECTION" },
+      { id: "02-v2-electrical-arc", kind: "signal", startSec: 7, endSec: 9, freeze: false, label: "ELECTRICAL ARC BLOOMS BETWEEN TWO LIVE RACKS" },
+      { id: "02-v2-silhouette", kind: "silhouette", startSec: 10, endSec: 12, freeze: true, label: "MOVEMENT BETWEEN POWERED SERVER RACKS" },
     ],
   },
   "03": {
     1: [
-      { id: "03-v1-subtle", kind: "environment", startSec: 2, endSec: 4, freeze: false, label: "FAINT YARD LIGHT IRREGULARITY" },
-      { id: "03-v1-far-silhouette", kind: "creature", startSec: 7, endSec: 9, freeze: false, label: "ELONGATED FIGURE BARELY VISIBLE AT DISTANCE" },
+      { id: "03-v1-subtle", kind: "environment", startSec: 1, endSec: 3, freeze: false, label: "FAINT YARD LIGHT IRREGULARITY" },
+      { id: "03-v1-far-silhouette", kind: "creature", startSec: 6, endSec: 8, freeze: false, label: "ELONGATED FIGURE BARELY VISIBLE AT DISTANCE" },
+      { id: "03-v1-reflection", kind: "reflection", startSec: 10, endSec: 12, freeze: false, label: "A SECOND SHADOW REFLECTS IN THE WET GROUND" },
     ],
     2: [
-      { id: "03-v2-close-creature", kind: "creature", startSec: 3, endSec: 6, freeze: false, label: "PALE ENTITY HAS MOVED SIGNIFICANTLY CLOSER" },
-      { id: "03-v2-position-change", kind: "creature", startSec: 10, endSec: 12, freeze: true, label: "ENTITY POSITION CHANGED AFTER SIGNAL LOSS", evidenceId: "CAM03_POSITION_SHIFT" },
+      { id: "03-v2-close-creature", kind: "creature", startSec: 2, endSec: 5, freeze: false, label: "PALE ENTITY HAS MOVED SIGNIFICANTLY CLOSER" },
+      { id: "03-v2-reflection", kind: "reflection", startSec: 6, endSec: 8, freeze: false, label: "ENTITY REFLECTION REMAINS AFTER THE SIGNAL BREAK" },
+      { id: "03-v2-position-change", kind: "creature", startSec: 9, endSec: 12, freeze: true, label: "ENTITY POSITION CHANGED AFTER SIGNAL LOSS", evidenceId: "CAM03_POSITION_SHIFT" },
     ],
   },
 };
@@ -65,9 +71,9 @@ export function getCameraVisitAnomalies(cameraId, visitCount) {
 export const CAMERA_PROFILES = {
   "01": {
     id: "01",
-    name: "ACCESS TUNNEL & HUB",
-    width: 1376,
-    height: 768,
+    name: "SERVICE CORRIDOR",
+    width: 960,
+    height: 720,
     baseTimestamp: "03:51:02",
     baseSignal: 61,
     glitchInterval: { 1: [5200, 8400], 2: [2800, 5200] },
@@ -84,8 +90,8 @@ export const CAMERA_PROFILES = {
   "03": {
     id: "03",
     name: "WAREHOUSE YARD",
-    width: 1599,
-    height: 1200,
+    width: 1200,
+    height: 900,
     baseTimestamp: "03:22:45",
     baseSignal: 14,
     glitchInterval: { 1: [6000, 9200], 2: [2200, 4200] },

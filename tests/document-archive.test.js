@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   ARCHIVE_DOCUMENTS,
+  VISIBLE_ARCHIVE_DOCUMENT_IDS,
   getArchiveDocumentStatus,
   renderArchiveTextContent,
 } from "../document-archive.js";
@@ -16,6 +17,19 @@ import {
   saveStoryState,
   STORY_STORAGE_KEY,
 } from "../server-story.js";
+
+test("FILES exposes three story documents plus the separate Nisahmet personal file", () => {
+  assert.deepEqual(VISIBLE_ARCHIVE_DOCUMENT_IDS, [
+    "personnel-disappearance",
+    "surveillance-log-004",
+    "cam03-contact-log",
+  ]);
+  assert.equal(
+    ARCHIVE_DOCUMENTS.filter(({ id }) => VISIBLE_ARCHIVE_DOCUMENT_IDS.includes(id)).length,
+    3,
+  );
+  assert.ok(!VISIBLE_ARCHIVE_DOCUMENT_IDS.includes("personal-photo"));
+});
 
 test("every archive card points to a real, non-empty local document with matching format", () => {
   assert.ok(ARCHIVE_DOCUMENTS.length >= 10);
@@ -89,10 +103,8 @@ test("new evidence reports unlock in sequence and stay bound to their own camera
   assert.equal(getArchiveDocumentStatus(contactLog, state).locked, false);
   assert.ok(getArchiveDocumentStatus(entityReport, state).locked);
   state = recordArchiveDocumentRead(state, "cam03-contact-log");
-  assert.equal(getArchiveDocumentStatus(entityReport, state).locked, false);
-  assert.ok(getArchiveDocumentStatus(signalReport, state).locked);
-  state = recordArchiveDocumentRead(state, "cam03-entity-report");
-  assert.equal(getArchiveDocumentStatus(signalReport, state).locked, false);
+  assert.equal(getArchiveDocumentStatus(entityReport, state).read, true);
+  assert.equal(getArchiveDocumentStatus(signalReport, state).read, true);
 });
 
 test("CAM03 contact log renders the saved event time and signal state", () => {
@@ -141,5 +153,14 @@ test("document read state is sanitized, idempotent, and persists without changin
   };
   values.set(STORY_STORAGE_KEY, JSON.stringify({ state: corruptReadIds }));
   assert.deepEqual(loadStoryState(storage).state.readDocumentIds, ["server-log-008"]);
+});
+
+test("bundled visible reports preserve old read progress and satisfy their supporting archive records", () => {
+  const state = recordArchiveDocumentRead(createStoryState(), "surveillance-log-004");
+  assert.ok(state.readDocumentIds.includes("cam01-incident-report"));
+  assert.ok(state.readDocumentIds.includes("cam02-server-analysis"));
+  const withContact = recordArchiveDocumentRead(state, "cam03-contact-log");
+  assert.ok(withContact.readDocumentIds.includes("cam03-entity-report"));
+  assert.ok(withContact.readDocumentIds.includes("unknown-signal-report"));
 });
 

@@ -4455,3 +4455,487 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
     min-height: 44px;
   }
 }
+
+/* ============ CAMERA-FIRST OPERATOR CONSOLE ============ */
+.server-interface {
+  --console-line: rgba(128, 164, 143, 0.18);
+  --console-panel: rgba(8, 14, 12, 0.96);
+}
+
+.server-interface__header {
+  align-items: center;
+  border-bottom: 1px solid var(--console-line);
+  background: rgba(4, 8, 7, 0.96);
+}
+
+.server-interface__connection {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+#server-gameplay {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.server-workspace__nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid var(--console-line);
+  background: rgba(3, 7, 6, 0.98);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+}
+
+.server-workspace__tab {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #9ca9a0;
+  cursor: pointer;
+  font: 700 0.67rem/1.1 var(--font-mono);
+  letter-spacing: 0.09em;
+}
+
+.server-workspace__tab:hover,
+.server-workspace__tab:focus-visible {
+  border-color: rgba(165, 198, 173, 0.35);
+  color: #d1dfd5;
+}
+
+.server-workspace__tab[aria-selected="true"] {
+  border-color: rgba(165, 198, 173, 0.42);
+  background: linear-gradient(180deg, rgba(71, 106, 82, 0.24), rgba(23, 39, 29, 0.22));
+  color: #d8e8db;
+  box-shadow: inset 0 -2px #91b99c;
+}
+
+.server-workspace__panel {
+  min-width: 0;
+  padding: clamp(14px, 2vw, 22px);
+  border: 1px solid var(--console-line);
+  background:
+    linear-gradient(135deg, rgba(34, 50, 40, 0.1), transparent 55%),
+    var(--console-panel);
+}
+
+.server-workspace__panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--console-line);
+}
+
+.server-workspace__panel-head h2 {
+  margin: 0;
+  color: #dbe6de;
+  font: 700 clamp(0.82rem, 1.3vw, 1rem)/1.2 var(--font-mono);
+  letter-spacing: 0.14em;
+}
+
+.server-workspace__panel-head > span {
+  color: #7f9685;
+  font: 0.62rem/1.4 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-align: right;
+}
+
+.server-camera-bank,
+.server-recording-list,
+.server-anomaly-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.server-camera-bank__button {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  min-height: 88px;
+  padding: 13px;
+  border: 1px solid rgba(133, 162, 141, 0.25);
+  background: linear-gradient(130deg, rgba(55, 83, 63, 0.18), transparent 65%), rgba(6, 10, 9, 0.88);
+  color: #c8d5cb;
+  cursor: pointer;
+  text-align: left;
+}
+
+.server-camera-bank__button:hover:not(:disabled),
+.server-camera-bank__button:focus-visible:not(:disabled) {
+  border-color: rgba(165, 198, 173, 0.65);
+  background-color: rgba(20, 34, 25, 0.9);
+}
+
+.server-camera-bank__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.46;
+}
+
+.server-camera-bank__button > span {
+  font: 700 0.82rem/1 var(--font-mono);
+  letter-spacing: 0.12em;
+}
+
+.server-camera-bank__button small,
+.server-camera-bank__button b {
+  color: #819488;
+  font: 0.59rem/1.35 var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+.server-camera-bank__button b {
+  color: #a8c5af;
+}
+
+.server-interface__camera {
+  margin-top: 12px;
+}
+
+.server-interface__camera-screen,
+.cctv-stage {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+}
+
+.cctv-stage[data-camera="01"],
+.cctv-stage[data-camera="02"],
+.cctv-stage[data-camera="03"] {
+  max-width: min(100%, 960px);
+  margin-inline: auto;
+  aspect-ratio: 4 / 3;
+}
+
+.cctv-stage__image {
+  object-fit: cover;
+}
+
+.server-audio-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.server-audio-panel .sound-volume {
+  width: 100%;
+  min-width: 0;
+}
+
+.server-audio-panel .sound-volume__tag {
+  min-width: 80px;
+  color: #9aafa0;
+}
+
+.server-system-readout {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.4fr) minmax(0, 1fr);
+  margin: 0 0 16px;
+  border: 1px solid var(--console-line);
+}
+
+.server-system-readout dt,
+.server-system-readout dd {
+  margin: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(128, 164, 143, 0.11);
+  font: 0.68rem/1.45 var(--font-mono);
+}
+
+.server-system-readout dt {
+  color: #82988a;
+  letter-spacing: 0.09em;
+}
+
+.server-system-readout dd {
+  color: #d0ddd3;
+  overflow-wrap: anywhere;
+}
+
+#server-system-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.server-anomaly-summary__card,
+.server-recording-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--console-line);
+  background: rgba(2, 6, 5, 0.76);
+}
+
+.server-anomaly-summary__card h3,
+.server-recording-card h3 {
+  margin: 0;
+  color: #d1dfd5;
+  font: 700 0.8rem/1.2 var(--font-mono);
+  letter-spacing: 0.09em;
+}
+
+.server-anomaly-summary__card > span,
+.server-recording-card header > span {
+  display: block;
+  margin-top: 7px;
+  color: #9ab19f;
+  font: 0.6rem/1.4 var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+.server-anomaly-summary__card p,
+.server-recording-card > p {
+  margin: 9px 0 0;
+  color: #89978d;
+  font: 0.68rem/1.55 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.server-anomaly-log {
+  display: grid;
+  gap: 6px;
+  max-height: 36vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.server-anomaly-log__entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border-left: 2px solid rgba(163, 181, 126, 0.66);
+  background: rgba(25, 35, 26, 0.52);
+  color: #c8d4ca;
+  font: 0.65rem/1.5 var(--font-mono);
+}
+
+.server-anomaly-log__entry[data-camera="03"] {
+  border-left-color: rgba(184, 190, 190, 0.78);
+}
+
+.server-anomaly-log__entry b {
+  flex: none;
+  color: #879e8c;
+  font-size: 0.56rem;
+  letter-spacing: 0.08em;
+}
+
+.server-recording-card header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.server-recording-card__meter {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0;
+}
+
+.server-recording-card__meter i {
+  height: 3px;
+  flex: 1;
+  background: rgba(127, 146, 132, 0.2);
+}
+
+.server-recording-card__meter i.is-complete {
+  background: #a5c6ad;
+}
+
+.server-recording-card .btn {
+  width: 100%;
+  min-height: 40px;
+}
+
+.cctv-cam01-door-gap {
+  left: 43%;
+  top: 34%;
+  width: 8%;
+  height: 25%;
+  border-right: 2px solid rgba(208, 222, 210, 0.28);
+  background: linear-gradient(90deg, transparent 48%, rgba(2, 3, 4, 0.82) 56%, transparent 100%);
+  filter: blur(1px);
+}
+
+.cctv-stage[data-anomaly="01-v1-door-seal"] .cctv-cam01-door-gap,
+.cctv-stage[data-anomaly="01-v2-door-opening"] .cctv-cam01-door-gap {
+  opacity: 0.7;
+}
+
+.cctv-stage[data-anomaly="01-v2-door-opening"] .cctv-cam01-door-gap {
+  transform: translateX(8px) skewY(-2deg);
+  opacity: 0.9;
+}
+
+.cctv-cam02-power-fault {
+  inset: 12% 18% 20%;
+  background:
+    linear-gradient(112deg, transparent 47%, rgba(208, 244, 220, 0.72) 48%, transparent 49%),
+    linear-gradient(72deg, transparent 56%, rgba(182, 230, 199, 0.42) 57%, transparent 58%);
+  filter: drop-shadow(0 0 9px rgba(154, 255, 188, 0.5));
+}
+
+.cctv-stage[data-anomaly="02-v1-fan-stop"] .cctv-cam02-rack-leds,
+.cctv-stage[data-anomaly="02-v2-electrical-arc"] .cctv-cam02-power-fault {
+  opacity: 0.82;
+}
+
+.cctv-stage[data-anomaly="02-v2-electrical-arc"] .cctv-cam02-power-fault {
+  animation: cctv-power-arc 180ms steps(2, end) 4;
+}
+
+.cctv-cam03-osd-mask {
+  z-index: 1;
+  left: 0;
+  width: 100%;
+  background: rgba(0, 4, 2, 0.9);
+}
+
+.cctv-cam03-osd-mask--top { top: 0; height: 8.5%; }
+.cctv-cam03-osd-mask--bottom { bottom: 0; height: 8.5%; }
+
+.cctv-stage[data-anomaly="03-v1-reflection"] .cctv-cam03-reflect--yard,
+.cctv-stage[data-anomaly="03-v2-reflection"] .cctv-cam03-reflect--yard {
+  opacity: 0.9;
+  transform: scaleY(-0.82) translateY(-5px);
+}
+
+.camera03-scare-overlay {
+  position: absolute;
+  z-index: 8;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation-duration: 1120ms;
+  border: 0;
+}
+
+.camera03-scare-overlay__image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.cctv-stage--scare-blackout .camera03-scare-overlay {
+  display: none;
+}
+
+/* Keep the opening reveal inside a framed CCTV monitor, not a full-page image. */
+.intro-scare__stage {
+  display: grid;
+  place-items: center;
+  padding: clamp(12px, 4vw, 48px);
+  animation: none !important;
+}
+
+.intro-scare__monitor {
+  position: relative;
+  width: min(92vw, 1080px);
+  padding: 8px;
+  border: 1px solid rgba(139, 169, 146, 0.38);
+  background: #070b09;
+  box-shadow: 0 0 0 5px rgba(16, 23, 19, 0.86), 0 22px 90px rgba(0, 0, 0, 0.88);
+  visibility: hidden;
+}
+
+.intro-scare__monitor-bar,
+.intro-scare__monitor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 25px;
+  padding: 0 8px;
+  color: #9fb1a4;
+  font: 0.58rem/1.2 var(--font-mono);
+  letter-spacing: 0.1em;
+}
+
+.intro-scare__monitor-bar i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: #ca4850;
+  box-shadow: 0 0 8px rgba(202, 72, 80, 0.72);
+}
+
+.intro-scare__feed {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid rgba(120, 145, 128, 0.24);
+  background: #000;
+}
+
+.intro-scare__osd {
+  position: absolute;
+  z-index: 5;
+  bottom: 8px;
+  color: rgba(223, 235, 225, 0.86);
+  font: 0.59rem/1.2 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 4px #000;
+}
+
+.intro-scare__osd--time { left: 10px; }
+.intro-scare__osd--signal { right: 10px; color: #e99197; }
+
+.intro-scare--darkness .intro-scare__monitor,
+.intro-scare--exit .intro-scare__monitor {
+  visibility: hidden;
+}
+
+.intro-scare--impact .intro-scare__monitor,
+.intro-scare--fade-black .intro-scare__monitor {
+  visibility: visible;
+}
+
+.intro-scare--impact .intro-scare__stage {
+  animation: none !important;
+}
+
+.intro-scare--impact .intro-scare__feed {
+  animation: intro-impact-shake 0.44s steps(2, end) forwards;
+}
+
+@keyframes cctv-power-arc {
+  0%, 100% { opacity: 0.18; transform: translateX(0); }
+  30% { opacity: 0.92; transform: translateX(-2px); }
+  65% { opacity: 0.36; transform: translateX(2px); }
+}
+
+@media (max-width: 760px) {
+  .server-workspace__nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .server-workspace__tab { min-height: 42px; font-size: 0.6rem; }
+  .server-camera-bank,
+  .server-recording-list,
+  .server-anomaly-summary { grid-template-columns: 1fr; }
+  .server-camera-bank__button { min-height: 70px; }
+  .server-audio-panel { grid-template-columns: 1fr; }
+  .server-workspace__panel-head { align-items: flex-start; flex-direction: column; }
+  .server-workspace__panel-head > span { text-align: left; }
+  .server-interface__command-form { grid-template-columns: minmax(0, 1fr) auto; }
+  .server-interface__prompt { grid-column: 1 / -1; overflow-wrap: anywhere; white-space: normal; }
+  .intro-scare__monitor { width: min(96vw, 720px); padding: 5px; }
+  .intro-scare__monitor-bar,
+  .intro-scare__monitor-foot { min-height: 20px; font-size: 0.48rem; }
+}

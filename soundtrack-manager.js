@@ -104,9 +104,15 @@ export const SCENE_AUDIO_MAP = {
 };
 
 const CAMERA_AMBIENCE_GAINS = {
-  "01": 0.4,
-  "02": 0.48,
-  "03": 0.56,
+  "01": 0.36,
+  "02": 0.4,
+  "03": 0.28,
+};
+
+const CAMERA_AMBIENCE_TRACKS = {
+  "01": AUDIO_TRACKS.cctvAmbience,
+  "02": AUDIO_TRACKS.serverAmbience,
+  "03": AUDIO_TRACKS.connect,
 };
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -145,6 +151,7 @@ export function createSoundtrackManager({
   let activeMusicSrc = null;
   let activeAmbientSrc = null;
   let activeCameraId = null;
+  let activeCameraSrc = null;
   let lastSfxKey = null;
 
   function getOrCreateTrack(src) {
@@ -267,16 +274,23 @@ export function createSoundtrackManager({
   }
 
   function syncCameraLayer(fadeMs = 360) {
-    const cctvTrack = activeCameraId ? getOrCreateTrack(AUDIO_TRACKS.cctvAmbience) : pool.get(AUDIO_TRACKS.cctvAmbience);
-    if (!cctvTrack) return;
-    // Avoid clashing if the current scene's ambient channel itself uses cctvAmbience (e.g. ending-publish)
-    if (activeAmbientSrc === AUDIO_TRACKS.cctvAmbience) return;
-    if (!canPlay() || !activeCameraId) {
-      fadeTrack(cctvTrack, 0, fadeMs, { pauseAtZero: true });
+    const nextCameraSrc = activeCameraId ? CAMERA_AMBIENCE_TRACKS[activeCameraId] : null;
+    if (activeCameraSrc && activeCameraSrc !== nextCameraSrc && activeCameraSrc !== activeAmbientSrc) {
+      fadeTrack(pool.get(activeCameraSrc), 0, fadeMs, { pauseAtZero: true });
+    }
+    activeCameraSrc = nextCameraSrc;
+    if (!nextCameraSrc) return;
+
+    const cameraTrack = getOrCreateTrack(nextCameraSrc);
+    if (!cameraTrack) return;
+    // The scene ambient already supplies this sound; do not stack the same Audio element.
+    if (activeAmbientSrc === nextCameraSrc) return;
+    if (!canPlay()) {
+      fadeTrack(cameraTrack, 0, fadeMs, { pauseAtZero: true });
       return;
     }
-    if (cctvTrack.paused) safePlay(cctvTrack);
-    fadeTrack(cctvTrack, targetCameraGain(activeCameraId), fadeMs);
+    if (cameraTrack.paused) safePlay(cameraTrack);
+    fadeTrack(cameraTrack, targetCameraGain(activeCameraId), fadeMs);
   }
 
   function pauseAll(fadeMs = 0) {
@@ -442,6 +456,7 @@ export function createSoundtrackManager({
     activeMusicSrc = null;
     activeAmbientSrc = null;
     activeCameraId = null;
+    activeCameraSrc = null;
   }
 
   function getState() {
@@ -450,6 +465,7 @@ export function createSoundtrackManager({
       activeMusicSrc,
       activeAmbientSrc,
       activeCameraId,
+      activeCameraSrc,
       masterVolume,
       musicVolume,
       ambientVolume,

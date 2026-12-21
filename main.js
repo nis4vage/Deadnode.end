@@ -10,17 +10,18 @@ import {
   processServerCommand,
   recordCamera03ScarePlayed,
   recordCameraEvidence,
-  recordFinalScareCompleted,
-  recordFinalScareReveal,
-  recordFinalScareStarted,
   saveStoryState,
   recordArchiveDocumentRead,
   STORY_CLUES,
 } from "./server-story.js";
-import { ARCHIVE_DOCUMENTS, getArchiveDocumentStatus, renderArchiveTextContent } from "./document-archive.js";
+import {
+  ARCHIVE_DOCUMENTS,
+  VISIBLE_ARCHIVE_DOCUMENT_IDS,
+  getArchiveDocumentStatus,
+  renderArchiveTextContent,
+} from "./document-archive.js";
 import { createHorrorAudioSystem } from "./audio-system.js";
 import { CAMERA_ANOMALY_SFX, createSoundtrackManager } from "./soundtrack-manager.js";
-import { createFinalScareSequence } from "./ending-sequence.js";
 import { createOpeningSequence } from "./opening-sequence.js";
 import { CAMERA_PROFILES, createCctvAnimator, getCameraEscalation } from "./cctv-animator.js";
 import {
@@ -38,7 +39,7 @@ const cameraImage = (name, widths) => ({
   sizes: "(max-width: 640px) calc(100vw - 56px), (max-width: 1200px) calc(100vw - 96px), 960px",
 });
 
-const cameraOneScene = cameraImage("dead-node-cam01-tunnel", [688, 1376]);
+const cameraOneScene = cameraImage("dead-node-cam01-service-corridor", [960]);
 const cameraTwoScene = cameraImage("dead-node-cam02-server-room", [960]);
 const cameraThreeScene = cameraImage("dead-node-cam03-warehouse", [640, 1200]);
 
@@ -758,6 +759,40 @@ const serverEvidenceList = $("#server-evidence-list");
 const serverChoiceHistory = $("#server-choice-history-text");
 const serverTraceMap = $("#server-trace-map");
 const serverTraceDestination = $("#server-trace-destination");
+const serverWorkspaceNav = $("#server-workspace-nav");
+const workspacePanels = new Map(
+  [...document.querySelectorAll("[data-workspace-panel]")].map((panel) => [panel.dataset.workspacePanel, panel]),
+);
+const workspaceTabs = [...document.querySelectorAll("[data-workspace-tab]")];
+const recordingList = $("#server-recording-list");
+const cameraBankStatuses = {
+  "01": $("#camera-bank-status-01"),
+  "02": $("#camera-bank-status-02"),
+  "03": $("#camera-bank-status-03"),
+};
+const cameraBankSelect03 = $("#camera-bank-select-03");
+const anomalySummary = $("#workspace-anomaly-summary");
+const anomalyLog = $("#workspace-anomaly-log");
+const anomalyCount = $("#workspace-anomaly-count");
+const systemReadout = $("#workspace-system-readout");
+const trackingProgressStatus = $("#workspace-progress-status");
+const serverAudioPanel = $("#server-audio-panel");
+const serverFilesPanel = $("#server-files-panel");
+const serverTrackingPanel = $("#server-tracking-panel");
+const serverControlPanel = $("#server-control-panel");
+const serverSystemPanel = $("#server-system-panel");
+const serverQuickCommands = $(".server-interface__quick-commands");
+const serverStoryHud = $(".server-interface__story-hud");
+const serverInvestigation = $(".server-interface__investigation");
+const serverClueTracker = $(".server-interface__clue-tracker");
+const serverEvidenceTracker = $(".server-interface__evidence-tracker");
+const serverChoiceHistoryPanel = $("#server-choice-history");
+const serverPrivacyPanel = $(".server-interface__privacy");
+let activeWorkspaceTab = "cameras";
+let cameraResumeAfterTabReturn = false;
+let offCameraAlertTimer = null;
+const offCameraEventsSeen = new Set();
+let anomalyEventCount = 0;
 const serverCameraTitle = $("#server-camera-title");
 const serverCameraVisit = $("#server-camera-visit");
 const serverCameraLevel = $("#server-camera-level");
@@ -791,10 +826,7 @@ const serverEndingCopy = $("#server-ending-copy");
 const endingNewGameBtn = $("#ending-new-game-btn");
 const serverEndingArt = $("#server-ending-art");
 const endingAfterword = $("#server-ending-afterword");
-const endingScare = $("#ending-scare");
-const finalScareSequence = createFinalScareSequence();
 const cctvAnimator = createCctvAnimator();
-let endingScareActive = false;
 
 let connecting = false;
 let connected = false;
@@ -813,17 +845,215 @@ let analyticsTaskStates = new Map(
   getInvestigationTasks(serverStoryState).map((task) => [task.id, task.status]),
 );
 let activeCameraFeed = null;
+const anomalyEventIdsSeen = new Set();
+
+function relocateWorkspaceElements() {
+  const panel = (name) => workspacePanels.get(name);
+  panel("cameras")?.append(serverCamera);
+  panel("files")?.append(documentArchive, archiveDocumentViewer);
+  panel("tracking")?.append(
+    serverStoryHud,
+    serverInvestigation,
+    serverClueTracker,
+    serverEvidenceTracker,
+    serverChoiceHistoryPanel,
+    serverTraceMap,
+  );
+  panel("control")?.append(serverTerminal, serverQuickCommands, serverStoryChoices, serverTerminalForm);
+  panel("system")?.append(serverEnding, serverPrivacyPanel);
+}
+
+function setWorkspaceTab(name, { focus = false, resumeCamera = true } = {}) {
+  if (!workspacePanels.has(name)) return;
+  if (activeWorkspaceTab === "cameras" && name !== "cameras" && activeCameraFeed) {
+    const playback = cctvAnimator.getState();
+    cameraResumeAfterTabReturn = playback.active && !playback.paused;
+    if (cameraResumeAfterTabReturn) cctvAnimator.pause();
+    if (offCameraAlertTimer !== null) {
+      window.clearTimeout(offCameraAlertTimer);
+      offCameraAlertTimer = null;
+    }
+    soundtrack.setCameraAmbience(null);
+    soundtrack.stopSfx(["cameraMalfunction", "anomalyFootsteps", "anomalyMetallic", "anomalyRadioWhisper"]);
+  } else if (activeWorkspaceTab !== "cameras" && name === "cameras" && activeCameraFeed) {
+    if (resumeCamera) {
+      soundtrack.setCameraAmbience(activeCameraFeed.id);
+      if (cameraResumeAfterTabReturn) cctvAnimator.resume();
+    }
+    cameraResumeAfterTabReturn = false;
+  }
+  activeWorkspaceTab = name;
+  serverInterface.dataset.activeTab = name;
+  for (const [panelName, panel] of workspacePanels) {
+    panel.hidden = panelName !== name;
+  }
+  for (const tab of workspaceTabs) {
+    const selected = tab.dataset.workspaceTab === name;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+  }
+  if (name === "recordings") renderRecordingList();
+  if (name === "system") renderSystemReadout();
+  if (focus) {
+    workspaceTabs.find((tab) => tab.dataset.workspaceTab === name)?.focus();
+  }
+}
+
+function appendAnomalyLog(cameraId, label, timestamp = "--:--:--") {
+  if (!anomalyLog) return;
+  const item = document.createElement("li");
+  item.className = "server-anomaly-log__entry";
+  item.dataset.camera = cameraId;
+  const line = document.createElement("span");
+  line.textContent = `CAM_${cameraId} // ${timestamp} // ${label}`;
+  const status = document.createElement("b");
+  status.textContent = "RECOVERED";
+  item.append(line, status);
+  anomalyLog.prepend(item);
+  while (anomalyLog.children.length > 16) anomalyLog.lastElementChild?.remove();
+  anomalyEventCount += 1;
+  if (anomalyCount) anomalyCount.textContent = `${anomalyEventCount} EVENT${anomalyEventCount === 1 ? "" : "S"} RECORDED`;
+}
+
+function renderAnomalyRegister() {
+  if (!anomalySummary) return;
+  anomalySummary.replaceChildren();
+  for (const id of ["01", "02", "03"]) {
+    const visits = serverStoryState.cameraVisitCounts[id];
+    const evidence = serverStoryState.cameraEvidenceRecords.filter((record) => record.cameraId === id);
+    const card = document.createElement("article");
+    card.className = "server-anomaly-summary__card";
+    const title = document.createElement("h3");
+    title.textContent = `CAM_${id}`;
+    const stage = document.createElement("span");
+    stage.textContent = visits === 0 ? "NO VISITS" : `VISIT 0${visits} // ${visits === 1 ? "SUSPICIOUS" : "CRITICAL"}`;
+    const detail = document.createElement("p");
+    detail.textContent = evidence.length
+      ? evidence.map((record) => `${record.timestamp} // ${t(record.labelKey, currentLanguage)}`).join(" · ")
+      : "No evidence archived.";
+    card.append(title, stage, detail);
+    anomalySummary.appendChild(card);
+  }
+}
+
+function renderSystemReadout() {
+  if (!systemReadout) return;
+  const values = [
+    ["STORY SAVE", storyPersistenceAvailable ? "LOCAL / AVAILABLE" : "LOCAL / UNAVAILABLE"],
+    ["CHAPTER", `${getCurrentChapter(serverStoryState).number} / 5`],
+    ["CAMERA VISITS", `${Object.values(serverStoryState.cameraVisitCounts).reduce((sum, count) => sum + count, 0)} / 6`],
+    ["EVIDENCE", `${serverStoryState.cameraEvidence.length} / ${CAMERA_EVIDENCE_DEFINITIONS.length}`],
+    ["AUDIO", serverSoundToggle?.getAttribute("aria-pressed") === "true" ? "ENABLED" : "MUTED"],
+    ["ENDING", serverStoryState.ending ?? "UNRESOLVED"],
+  ];
+  systemReadout.replaceChildren();
+  values.forEach(([label, value]) => {
+    const term = document.createElement("dt");
+    term.textContent = label;
+    const description = document.createElement("dd");
+    description.textContent = value;
+    systemReadout.append(term, description);
+  });
+  if (trackingProgressStatus) {
+    trackingProgressStatus.textContent = storyPersistenceAvailable ? "SAVE VERIFIED LOCALLY" : "SAVE UNAVAILABLE";
+  }
+}
+
+function renderRecordingList() {
+  if (!recordingList) return;
+  recordingList.replaceChildren();
+  const cameraNames = {
+    "01": "SERVICE CORRIDOR",
+    "02": "SERVER ROOM",
+    "03": "UNKNOWN SOURCE",
+  };
+  for (const id of ["01", "02", "03"]) {
+    const visits = serverStoryState.cameraVisitCounts[id];
+    const locked = id === "03" && !serverStoryState.discoveredFiles.includes("MIRROR_MAP");
+    const card = document.createElement("article");
+    card.className = "server-recording-card";
+    card.dataset.camera = id;
+    const header = document.createElement("header");
+    const title = document.createElement("h3");
+    title.textContent = `CAM_${id}`;
+    const status = document.createElement("span");
+    status.textContent = locked ? "SEALED" : visits === 0 ? "UNVIEWED" : visits === 1 ? "SUSPICIOUS" : "CRITICAL";
+    header.append(title, status);
+    const place = document.createElement("p");
+    place.textContent = cameraNames[id];
+    const meter = document.createElement("div");
+    meter.className = "server-recording-card__meter";
+    meter.setAttribute("aria-label", `${visits} of 2 visits`);
+    for (let visit = 0; visit < 2; visit += 1) {
+      const segment = document.createElement("i");
+      segment.classList.toggle("is-complete", visit < visits);
+      meter.appendChild(segment);
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn--ghost";
+    button.dataset.terminalCommand = `CAMERA ${id}`;
+    button.disabled = locked;
+    button.textContent = locked ? "LOCKED // READ MIRROR_MAP" : visits ? "REOPEN RECORDING" : "OPEN RECORDING";
+    card.append(header, place, meter, button);
+    recordingList.appendChild(card);
+  }
+  updateCameraBankStatus();
+}
+
+function updateCameraBankStatus() {
+  for (const id of ["01", "02", "03"]) {
+    const count = serverStoryState.cameraVisitCounts[id];
+    const status = cameraBankStatuses[id];
+    if (status) {
+      status.textContent = id === "03" && !serverStoryState.discoveredFiles.includes("MIRROR_MAP")
+        ? "SEALED"
+        : count === 0
+          ? "NOT VISITED"
+          : `VISIT 0${count} // ${count === 1 ? "SUSPICIOUS" : "CRITICAL"}`;
+    }
+  }
+}
+
+function scheduleOffCameraAlert(activeCameraId) {
+  if (offCameraAlertTimer !== null) window.clearTimeout(offCameraAlertTimer);
+  const backgroundId = ["01", "02", "03"].find((id) =>
+    id !== activeCameraId
+    && serverStoryState.cameraVisitCounts[id] > 0
+    && !offCameraEventsSeen.has(id),
+  );
+  if (!backgroundId) return;
+  const messages = {
+    "01": "BACKGROUND MOTION // SERVICE DOOR POSITION CHANGED WHILE THE FEED WAS UNOBSERVED.",
+    "02": "BACKGROUND ALERT // SERVER RACK LIGHTS DROPPED OUT WHILE THE FEED WAS UNOBSERVED.",
+    "03": "BACKGROUND ALERT // UNKNOWN SOURCE SIGNAL LOST WHILE THE FEED WAS UNOBSERVED.",
+  };
+  const sounds = { "01": "anomalyFootsteps", "02": "cameraMalfunction", "03": "anomalyRadioWhisper" };
+  offCameraAlertTimer = window.setTimeout(() => {
+    offCameraAlertTimer = null;
+    if (!activeCameraFeed || activeCameraFeed.id !== activeCameraId || serverCamera.hidden || activeWorkspaceTab !== "cameras") return;
+    offCameraEventsSeen.add(backgroundId);
+    const message = messages[backgroundId];
+    appendAnomalyLog(backgroundId, message, serverCameraTimestamp?.textContent ?? "--:--:--");
+    appendServerTerminalLine(message, "red");
+    soundtrack.playSfx(sounds[backgroundId], { gain: 0.34, cooldownMs: 450 });
+  }, 2200);
+}
+
+relocateWorkspaceElements();
+setWorkspaceTab("cameras");
+
 const CAMERA_STAGE_LABELS = [
   "VISIT 01 // SUSPICIOUS",
   "VISIT 02 // CRITICAL",
 ];
 const CAMERA_SCENES = {
   "01": {
-    displayTitle: "CAM_01 // ACCESS TUNNEL & HUB",
+    displayTitle: "CAM_01 // SERVICE CORRIDOR",
     image: cameraOneScene,
-    width: 1376,
-    height: 768,
-    alt: "Fictional animated CCTV view of the underground access tunnel and CRT computer hub",
+    width: 960,
+    height: 720,
+    alt: "Fictional animated CCTV view down a dark industrial service corridor",
     scareAlert: "CAM_01 // A THREATENING SILHOUETTE HOLDS AT THE FAR END OF THE CORRIDOR.",
     timestamp: "03:51:02",
     signal: "61%",
@@ -884,6 +1114,27 @@ const CAMERA_EVIDENCE_DETAILS = {
     contactFoundKey: "server.cameraEvidence.contact",
   },
 };
+const CAMERA_EVENT_SFX = {
+  "01": {
+    light: "cameraMalfunction",
+    shadow: "anomalyFootsteps",
+    environment: "anomalyMetallic",
+    silhouette: "anomalyRadioWhisper",
+  },
+  "02": {
+    light: "systemAlert",
+    signal: "cameraMalfunction",
+    environment: "anomalyMetallic",
+    reflection: "anomalyRadioWhisper",
+    silhouette: "anomalyFootsteps",
+  },
+  "03": {
+    environment: "cameraMalfunction",
+    reflection: "anomalyMetallic",
+    creature: "anomalyRadioWhisper",
+    signal: "cameraMalfunction",
+  },
+};
 
 const ENDING_PRESENTATIONS = {
   "RESCUE NISA": {
@@ -923,11 +1174,14 @@ function setLocalizedKey(element, key) {
 }
 
 function updateCamera03Access() {
-  if (!cameraSelect03) return;
   const locked = !serverStoryState.discoveredFiles.includes("MIRROR_MAP");
-  cameraSelect03.disabled = locked;
-  cameraSelect03.title = t(locked ? "server.camera03Locked" : "server.cameraButton3", currentLanguage);
-  cameraSelect03.setAttribute("aria-label", cameraSelect03.title);
+  [cameraSelect03, cameraBankSelect03].forEach((button) => {
+    if (!button) return;
+    button.disabled = locked;
+    button.title = t(locked ? "server.camera03Locked" : "server.cameraButton3", currentLanguage);
+    button.setAttribute("aria-label", button.title);
+  });
+  updateCameraBankStatus();
 }
 
 function updateLocalizedDynamicText() {
@@ -1027,6 +1281,9 @@ function renderStoryProgress() {
       ? (serverStoryState.choices.nisa === "report" ? "ARCHIVE AUTHORITY" : "NISA / SESSION 57")
       : "NISA / SESSION 57");
   serverTraceMap.dataset.signal = routeChoice ?? "pending";
+  renderAnomalyRegister();
+  renderRecordingList();
+  updateCameraBankStatus();
   serverTutorial.hidden = serverStoryState.gameStarted;
   serverGameplay.hidden = !serverStoryState.gameStarted;
   renderEnding();
@@ -1043,107 +1300,16 @@ function renderEnding() {
     return;
   }
   const endingKey = ending.toLowerCase().replaceAll(" ", "-");
+  const newlyShown = serverEnding.hidden;
   serverEnding.dataset.ending = endingKey;
   if (serverEndingArt) serverEndingArt.dataset.ending = endingKey;
   setLocalizedKey(serverEndingTitle, presentation.title);
   setLocalizedKey(serverEndingCopy, presentation.copy);
   setLocalizedKey(endingAfterword, presentation.afterword);
-  if (endingScareActive) {
-    serverEnding.hidden = true;
-    return;
-  }
-  if (serverStoryState.finalScarePlayed) {
-    serverEnding.hidden = false;
-    serverEnding.classList.remove("server-interface__ending--arriving");
-    return;
-  }
-  if (serverStoryState.finalScareRevealPlayed) {
-    serverStoryState = recordFinalScareCompleted(serverStoryState);
-    storyPersistenceAvailable = saveStoryState(serverStoryState);
-    serverEnding.hidden = false;
-    serverEnding.classList.remove("server-interface__ending--arriving");
-    return;
-  }
-  if (!serverStoryState.finalScareStarted) {
-    serverStoryState = recordFinalScareStarted(serverStoryState);
-    storyPersistenceAvailable = saveStoryState(serverStoryState);
-  }
-  startFinalScare();
-}
-
-function startFinalScare() {
-  if (!endingScare) {
-    serverStoryState = recordFinalScareCompleted(serverStoryState);
-    storyPersistenceAvailable = saveStoryState(serverStoryState);
-    serverEnding.hidden = false;
-    return;
-  }
-  endingScareActive = true;
-  serverEnding.hidden = true;
-  serverInterface.inert = true;
-  endingScare.hidden = false;
-  endingScare.classList.remove("ending-scare--reveal", "ending-scare--exit");
-  endingScare.dataset.ending = serverStoryState.ending.toLowerCase().replaceAll(" ", "-");
-  endingScare.dataset.phase = "blackout";
-  document.body.classList.add("ending-scare-active");
-  horrorAudio.silenceForFinalScare();
-  soundtrack.setSilenced(true);
-
-  finalScareSequence.start({
-    reducedMotion: motionReduced || systemMotionReduced,
-    onReveal: () => {
-      endingScare.dataset.phase = "reveal";
-      endingScare.classList.add("ending-scare--reveal");
-      if (serverStoryState.finalScareRevealPlayed) return;
-      serverStoryState = recordFinalScareReveal(serverStoryState);
-      storyPersistenceAvailable = saveStoryState(serverStoryState);
-      analytics.trackEvent("jumpscare_triggered", {
-        scare_type: "ending",
-        ending_id: serverStoryState.ending.toLowerCase().replaceAll(" ", "_"),
-      });
-      soundtrack.playSfx("endingJumpscare", { allowWhileSilenced: true, gain: 0.95, cooldownMs: 0 });
-      horrorAudio.playFinalJumpscare({ impactDelay: 0.78 });
-    },
-    onEnding: () => {
-      serverEnding.hidden = false;
-      serverEnding.classList.add("server-interface__ending--arriving");
-      endingScare.dataset.phase = "exit";
-      endingScare.classList.add("ending-scare--exit");
-    },
-    onComplete: finishFinalScare,
-  });
-}
-
-function finishFinalScare() {
-  serverStoryState = recordFinalScareCompleted(serverStoryState);
-  storyPersistenceAvailable = saveStoryState(serverStoryState);
-  endingScare.hidden = true;
-  endingScare.classList.remove("ending-scare--reveal", "ending-scare--exit");
-  serverInterface.inert = false;
-  document.body.classList.remove("ending-scare-active");
-  endingScareActive = false;
-  const endingScene = ENDING_AUDIO_SCENES[serverStoryState.ending];
-  if (endingScene) {
-    horrorAudio.setScene(endingScene);
-    soundtrack.setScene(endingScene, { fadeMs: 1100 });
-  }
-  horrorAudio.resumeAfterFinalScare();
-  soundtrack.setSilenced(false, { fadeMs: 1100 });
-  serverEndingTitle.focus({ preventScroll: true });
-}
-
-function cancelFinalScare() {
-  finalScareSequence.cancel();
-  endingScare.hidden = true;
-  endingScare.classList.remove("ending-scare--reveal", "ending-scare--exit");
-  endingScare.removeAttribute("data-ending");
-  serverInterface.inert = false;
-  document.body.classList.remove("ending-scare-active");
-  if (endingScareActive) {
-    horrorAudio.resumeAfterFinalScare();
-    soundtrack.setSilenced(false, { fadeMs: 500 });
-  }
-  endingScareActive = false;
+  serverEnding.hidden = false;
+  if (newlyShown) serverEnding.classList.add("server-interface__ending--arriving");
+  if (activeWorkspaceTab !== "system") setWorkspaceTab("system");
+  if (newlyShown) serverEndingTitle.focus({ preventScroll: true });
 }
 
 function updateCameraVisitHud(feed) {
@@ -1251,7 +1417,6 @@ function hideCamera03ScareOverlay() {
   camera03ScareOverlay.hidden = true;
   camera03ScareOverlay.setAttribute("aria-hidden", "true");
   camera03ScareOverlay.dataset.phase = "idle";
-  document.body.classList.remove("camera03-scare-active");
 }
 
 function applyCameraGlitch({ active, topPercent, heightPx, intensity }) {
@@ -1264,15 +1429,6 @@ function applyCameraGlitch({ active, topPercent, heightPx, intensity }) {
   serverCameraGlitchBar.style.height = `${heightPx}px`;
   serverCameraStage.classList.add("cctv-stage--glitch");
   serverCameraStage.classList.toggle("cctv-stage--glitch-heavy", intensity === "heavy");
-}
-
-let cameraAnomalyTimer = null;
-
-function clearCameraAnomalyTimer() {
-  if (cameraAnomalyTimer !== null) {
-    window.clearTimeout(cameraAnomalyTimer);
-    cameraAnomalyTimer = null;
-  }
 }
 
 function handleCameraScarePhase({ cameraId, phase, timestamp }) {
@@ -1306,8 +1462,7 @@ function handleCameraScarePhase({ cameraId, phase, timestamp }) {
     camera03ScareOverlay.hidden = false;
     camera03ScareOverlay.setAttribute("aria-hidden", "false");
     camera03ScareOverlay.dataset.phase = "reveal";
-    document.body.classList.add("camera03-scare-active");
-    soundtrack.playSfx("camera03Jumpscare", { allowWhileSilenced: true, gain: 0.98, cooldownMs: 0 });
+    soundtrack.playSfx("camera03Jumpscare", { allowWhileSilenced: true, gain: 0.84, cooldownMs: 0 });
     setLocalizedText(serverCameraAlert, scene.scareAlert);
     appendServerTerminalLine(scene.scareAlert, "red");
     appendServerTerminalLine(scene.clue, "red");
@@ -1329,6 +1484,7 @@ function handleCameraScarePhase({ cameraId, phase, timestamp }) {
 function renderCameraFeed(feed) {
   if (!feed) return;
   cctvAnimator.stop();
+  setWorkspaceTab("cameras", { resumeCamera: false });
   clearCameraStageTransientClasses();
   hideCamera03ScareOverlay();
   activeCameraFeed = { ...feed, scareTriggered: false };
@@ -1373,14 +1529,6 @@ function renderCameraFeed(feed) {
   horrorAudio.playCameraStageCue(feed.id, feed.stage === 1 ? 1 : 2);
   soundtrack.setCameraAmbience(feed.id);
   soundtrack.playSfx("cameraSwitch", { gain: 0.62, cooldownMs: 120 });
-  clearCameraAnomalyTimer();
-  const anomalySfx = CAMERA_ANOMALY_SFX[feed.id];
-  if (anomalySfx && feed.stage >= 2) {
-    cameraAnomalyTimer = window.setTimeout(() => {
-      if (!activeCameraFeed || activeCameraFeed.id !== feed.id || serverCamera.hidden) return;
-      soundtrack.playSfx(anomalySfx, { gain: 0.56, cooldownMs: 600 });
-    }, 550);
-  }
   let cameraVisitCompletionSent = false;
   cctvAnimator.start({
     id: feed.id,
@@ -1407,20 +1555,22 @@ function renderCameraFeed(feed) {
     },
     onGlitch: applyCameraGlitch,
     onScarePhase: handleCameraScarePhase,
-    onAnomalyChange: ({ anomalyId, active, freeze, firstOccurrence, evidenceId, timestamp }) => {
+    onAnomalyChange: ({ anomalyId, kind, label, active, freeze, firstOccurrence, evidenceId, timestamp }) => {
       if (!serverCameraStage || !activeCameraFeed || activeCameraFeed.id !== feed.id) return;
       if (active && anomalyId) {
         serverCameraStage.dataset.anomaly = anomalyId;
         serverCameraStage.classList.toggle("cctv-stage--freeze", Boolean(freeze));
-        if (firstOccurrence) {
+        if (firstOccurrence && !anomalyEventIdsSeen.has(anomalyId)) {
+          anomalyEventIdsSeen.add(anomalyId);
           analytics.trackEvent("anomaly_discovered", {
             camera_id: feed.id,
             anomaly_id: anomalyId,
             visit_level: visitLevel,
           });
-        }
-        if (firstOccurrence && anomalySfx) {
-          soundtrack.playSfx(anomalySfx, { gain: 0.62, cooldownMs: 500 });
+          appendAnomalyLog(feed.id, label ?? anomalyId, timestamp);
+          setLocalizedText(serverCameraAlert, label ?? scene.stages[feed.stage - 1]);
+          const anomalySfx = CAMERA_EVENT_SFX[feed.id]?.[kind] ?? CAMERA_ANOMALY_SFX[feed.id];
+          if (anomalySfx) soundtrack.playSfx(anomalySfx, { gain: 0.38, cooldownMs: 420 });
         }
         if (firstOccurrence && evidenceId) {
           const details = CAMERA_EVIDENCE_DETAILS[feed.id];
@@ -1448,12 +1598,14 @@ function renderCameraFeed(feed) {
     onStateChange: updateCameraPlaybackControls,
   });
   updateCameraPlaybackControls();
+  scheduleOffCameraAlert(feed.id);
   serverCamera.scrollIntoView({ block: "nearest", behavior: motionReduced ? "auto" : "smooth" });
 }
 
 function playCameraPlayback() {
   if (!activeCameraFeed) return;
   cctvAnimator.resume();
+  soundtrack.setCameraAmbience(activeCameraFeed.id);
   setLocalizedText(
     serverCameraCaption,
     CAMERA_STAGE_LABELS[activeCameraFeed.stage - 1] ?? CAMERA_STAGE_LABELS[0],
@@ -1464,12 +1616,17 @@ function playCameraPlayback() {
 function pauseCameraPlayback() {
   if (!activeCameraFeed) return;
   cctvAnimator.pause();
+  soundtrack.setCameraAmbience(null);
+  soundtrack.stopSfx(["cameraMalfunction", "anomalyFootsteps", "anomalyMetallic", "anomalyRadioWhisper"]);
   setLocalizedText(serverCameraCaption, "FEED PAUSED // PRESS RESUME TO CONTINUE ANIMATED SCENE.");
   updateCameraPlaybackControls();
 }
 
 function closeCameraFeed() {
-  clearCameraAnomalyTimer();
+  if (offCameraAlertTimer !== null) {
+    window.clearTimeout(offCameraAlertTimer);
+    offCameraAlertTimer = null;
+  }
   cctvAnimator.stop();
   hideCamera03ScareOverlay();
   soundtrack.setCameraAmbience(null);
@@ -1477,6 +1634,8 @@ function closeCameraFeed() {
   clearCameraStageTransientClasses();
   activeCameraFeed = null;
   serverCamera.hidden = true;
+  cameraResumeAfterTabReturn = false;
+  if (activeWorkspaceTab === "cameras" && serverStoryState.gameStarted) setWorkspaceTab("recordings");
 }
 
 function clearSequence() {
@@ -1669,6 +1828,11 @@ function closePersonalPhotoViewer() {
   personalPhotoModal.hidden = true;
   document.body.style.overflow = "";
   horrorAudio.playInteractionCue("softClose");
+  const archiveCard = documentArchiveList?.querySelector(".document-archive__card--personal");
+  if (!documentArchive.hidden && archiveCard) {
+    archiveCard.focus();
+    return;
+  }
   const personalBtn = serverStoryChoices?.querySelector("[data-personal-photo='true']");
   if (personalBtn && !serverInterface.hidden) personalBtn.focus();
 }
@@ -1858,6 +2022,8 @@ function archiveFormatLabel(format) {
 
 const archiveFileSizes = new Map();
 const archiveSizeRequests = new Set();
+const visibleArchiveDocumentIds = new Set(VISIBLE_ARCHIVE_DOCUMENT_IDS);
+const visibleArchiveDocuments = ARCHIVE_DOCUMENTS.filter((doc) => visibleArchiveDocumentIds.has(doc.id));
 
 function requestArchiveFileSize(doc) {
   if (archiveFileSizes.has(doc.id) || archiveSizeRequests.has(doc.id)) return;
@@ -1879,7 +2045,7 @@ function renderDocumentArchive() {
   const category = documentArchiveCategory?.value ?? "all";
   const folder = documentArchiveFolder?.value ?? "all";
   const query = String(documentArchiveSearch?.value ?? "").trim().toLowerCase();
-  const filtered = ARCHIVE_DOCUMENTS.filter((doc) => {
+  const filtered = visibleArchiveDocuments.filter((doc) => {
     const status = getArchiveDocumentStatus(doc, serverStoryState);
     return (category === "all" || doc.category === category)
       && (folder === "all" || doc.folder === folder)
@@ -1970,7 +2136,7 @@ function renderDocumentArchive() {
   if (documentArchiveCount) {
     documentArchiveCount.textContent = t("archive.documentCount", currentLanguage, {
       visible: filtered.length + 1,
-      total: ARCHIVE_DOCUMENTS.length + 1,
+      total: VISIBLE_ARCHIVE_DOCUMENT_IDS.length + 1,
     });
   }
 }
@@ -1978,6 +2144,7 @@ function renderDocumentArchive() {
 async function openArchiveDocument(doc) {
   const status = getArchiveDocumentStatus(doc, serverStoryState);
   if (status.locked) return;
+  setWorkspaceTab("files");
   if (doc.storyFile) runServerCommand(`READ ${doc.storyFile}`);
   serverStoryState = recordArchiveDocumentRead(serverStoryState, doc.id);
   storyPersistenceAvailable = saveStoryState(serverStoryState);
@@ -2045,6 +2212,7 @@ function closeArchiveDocument() {
 }
 
 function openDocumentArchive() {
+  setWorkspaceTab("files");
   archiveVisible = true;
   archiveDocumentViewer.hidden = true;
   documentArchive.hidden = false;
@@ -2063,11 +2231,12 @@ function closeDocumentArchive() {
   if (currentShowPersonalPhoto) {
     renderServerChoices(currentStoryActions, { showPersonalPhoto: true });
   }
+  if (serverStoryState.gameStarted) setWorkspaceTab("control");
 }
 
 function initializeDocumentArchiveFilters() {
-  const categories = [...new Set(ARCHIVE_DOCUMENTS.map(({ category }) => category))];
-  const folders = [...new Set(ARCHIVE_DOCUMENTS.map(({ folder }) => folder))];
+  const categories = [...new Set(visibleArchiveDocuments.map(({ category }) => category))];
+  const folders = [...new Set(visibleArchiveDocuments.map(({ folder }) => folder))];
   categories.forEach((category) => {
     const option = document.createElement("option");
     option.value = category;
@@ -2126,7 +2295,6 @@ function resetServerTerminal() {
   archiveVisible = false;
   documentArchive.hidden = true;
   archiveDocumentViewer.hidden = true;
-  cancelFinalScare();
   closeCameraFeed();
   serverStoryState = createStoryState();
   storyPersistenceAvailable = saveStoryState(serverStoryState);
@@ -2147,7 +2315,6 @@ function resetServerTerminal() {
 }
 
 function runServerCommand(rawCommand) {
-  if (endingScareActive) return;
   const command = String(rawCommand ?? "").trim();
   if (!command) {
     const emptyResult = processServerCommand(serverStoryState, "");
@@ -2161,11 +2328,19 @@ function runServerCommand(rawCommand) {
   const canonicalCommand = normalizeServerCommand(command);
   const wasGameStarted = serverStoryState.gameStarted;
   const previousEnding = serverStoryState.ending;
+  const openingArchive = canonicalCommand === "FILES";
   const openingNewFile = canonicalCommand.startsWith("READ ")
     && !serverStoryState.discoveredFiles.includes(canonicalCommand.slice(5).trim());
   appendServerTerminalLine(`NODE_57@UNKNOWN_SERVER:~$ ${command}`, "white");
   const result = processServerCommand(serverStoryState, command);
   serverStoryState = result.state;
+  if (!wasGameStarted && serverStoryState.gameStarted) {
+    setWorkspaceTab("control");
+  }
+  if (openingArchive && result.showPersonalPhoto) {
+    result.lines = [];
+    result.actions = [];
+  }
   if (!wasGameStarted && serverStoryState.gameStarted) {
     analytics.trackEvent("game_started");
   }
@@ -2221,7 +2396,7 @@ function runServerCommand(rawCommand) {
   renderCameraFeed(result.camera);
   const nextScene = getStoryAudioScene();
   horrorAudio.setScene(nextScene);
-  if (!serverStoryState.ending) soundtrack.setScene(nextScene, { fadeMs: 850 });
+  soundtrack.setScene(nextScene, { fadeMs: 850 });
   renderStoryProgress();
 
   if (result.camera === null && /^CAMERA(?:\s+(?:01|02|03))?$/.test(canonicalCommand)) {
@@ -2276,6 +2451,36 @@ serverInterface.addEventListener("click", (event) => {
   if (!serverInterface.hidden && serverStoryState.gameStarted && !window.matchMedia("(pointer: coarse)").matches) {
     serverTerminalInput.focus();
   }
+});
+
+serverWorkspaceNav?.addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-workspace-tab]");
+  if (!tab) return;
+  if (tab.dataset.workspaceTab === "files") {
+    runServerCommand("FILES");
+    return;
+  }
+  setWorkspaceTab(tab.dataset.workspaceTab);
+});
+
+serverWorkspaceNav?.addEventListener("keydown", (event) => {
+  const currentIndex = workspaceTabs.indexOf(event.target.closest("[data-workspace-tab]"));
+  if (currentIndex < 0) return;
+  const movement = event.key === "ArrowRight" || event.key === "ArrowDown"
+    ? 1
+    : event.key === "ArrowLeft" || event.key === "ArrowUp"
+      ? -1
+      : event.key === "Home"
+        ? -currentIndex
+        : event.key === "End"
+          ? workspaceTabs.length - 1 - currentIndex
+          : 0;
+  if (!movement) return;
+  event.preventDefault();
+  const nextIndex = (currentIndex + movement + workspaceTabs.length) % workspaceTabs.length;
+  const nextTab = workspaceTabs[nextIndex];
+  if (nextTab.dataset.workspaceTab === "files") runServerCommand("FILES");
+  else setWorkspaceTab(nextTab.dataset.workspaceTab, { focus: true });
 });
 
 serverNewGameBtn.addEventListener("click", () => {
@@ -2475,6 +2680,7 @@ function updateSoundUi() {
     serverSfxVolume.value = String(sfxVolume);
     serverSfxVolume.setAttribute("aria-valuetext", `${Math.round(sfxVolume * 100)}%`);
   }
+  if (activeWorkspaceTab === "system") renderSystemReadout();
 }
 
 function updateAudioVolume(value, persist = false) {
@@ -2613,11 +2819,9 @@ if (soundEnabled) {
 document.addEventListener("visibilitychange", () => {
   cctvAnimator.setHidden(document.hidden);
   if (document.hidden) {
-    if (endingScareActive) finalScareSequence.pause();
     horrorAudio.suspend();
     soundtrack.suspend();
   } else {
-    if (endingScareActive) finalScareSequence.resume();
     if (soundEnabled) {
       horrorAudio.resume();
       soundtrack.resume();
@@ -2625,7 +2829,6 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 window.addEventListener("pagehide", (event) => {
-  if (endingScareActive) finalScareSequence.pause();
   clearSequence();
   cctvAnimator.stop();
   if (event.persisted) {
@@ -2638,7 +2841,6 @@ window.addEventListener("pagehide", (event) => {
 });
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) {
-    if (endingScareActive) finalScareSequence.resume();
     if (soundEnabled) {
       horrorAudio.resume();
       soundtrack.resume();

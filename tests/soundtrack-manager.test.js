@@ -101,21 +101,21 @@ test("gameplay background music stays continuous across chapters and camera swit
   const cctvAudio = env.created.find((el) => el.src === AUDIO_TRACKS.cctvAmbience);
   assert.ok(cctvAudio);
   assert.equal(cctvAudio.paused, false);
-  const cam01Vol = cctvAudio.volume;
+  assert.equal(mgr.getState().activeCameraSrc, AUDIO_TRACKS.cctvAmbience);
 
   mgr.setCameraAmbience("02");
   env.flushFades();
-  const cam02Vol = cctvAudio.volume;
+  assert.equal(mgr.getState().activeCameraSrc, AUDIO_TRACKS.serverAmbience);
 
   mgr.setCameraAmbience("03");
   env.flushFades();
-  const cam03Vol = cctvAudio.volume;
-  assert.ok(cam01Vol < cam02Vol && cam02Vol < cam03Vol, "each camera has distinct CCTV ambience level");
+  assert.equal(mgr.getState().activeCameraSrc, AUDIO_TRACKS.connect);
 
   // Close camera: CCTV ambience fades out & pauses, gameplay music keeps playing seamlessly
   mgr.setCameraAmbience(null);
   env.flushFades();
-  assert.equal(cctvAudio.paused, true);
+  const cameraThreeAudio = env.created.find((el) => el.src === AUDIO_TRACKS.connect);
+  assert.equal(cameraThreeAudio.paused, true);
   assert.equal(gameplayAudio.paused, false);
   assert.equal(gameplayAudio.playCount, 1, "gameplay music never restarted during camera switching");
 

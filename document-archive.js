@@ -22,6 +22,12 @@ export const ARCHIVE_DOCUMENTS = [
   { id: "last-packet", fileName: "LAST_PACKET.txt", title: "Unsent Final Buffer", format: "TXT", category: "UNKNOWN DATA", path: "/documents/LAST_PACKET.txt", folder: "UNKNOWN / FINAL", access: "TRACE-4", date: "2026-11-04 03:49", storyFile: "LAST_PACKET", unlock: (s) => s.discoveredFiles.includes("LAST_PACKET") ? null : "UNLOCKS THROUGH STORY PROGRESSION" },
 ];
 
+export const VISIBLE_ARCHIVE_DOCUMENT_IDS = Object.freeze([
+  "personnel-disappearance",
+  "surveillance-log-004",
+  "cam03-contact-log",
+]);
+
 export const ARCHIVE_DOCUMENT_IDS = new Set(ARCHIVE_DOCUMENTS.map(({ id }) => id));
 
 export function getArchiveDocumentStatus(document, state) {

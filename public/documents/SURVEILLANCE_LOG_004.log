@@ -8,11 +8,21 @@ CASE: INCIDENT 57 // REVIEW STATE: OPERATOR CONFIRMATION REQUIRED
 03:51:10.000 CAM_01 VISIT 02 anomaly window opened. Shadow crosses before cart displacement.
 03:14:32.000 CAM_02 VISIT 02 anomaly window opened. Glass reflection moves before rack shift.
 
+CORRIDOR REVIEW // INC-57-CAM01
+VISIT 01: a fluorescent tube fluctuates; movement stays at the edge of the emergency-light pool.
+VISIT 02: the shadow crosses before the floor cart shifts; a tall silhouette holds at the far door.
+Evidence code CAM01_RELOCATED_SHADOW was archived once during the critical silhouette interval.
+
+SERVER ROOM REVIEW // INC-57-CAM02
+VISIT 01: rack indicators desynchronize and a brief electrical fault interrupts the signal.
+VISIT 02: the rack shifts between frames; its glass reflection moves first, then movement crosses
+between powered racks. Evidence code CAM02_FALSE_REFLECTION was archived once.
+
 CORRELATION
 The camera clocks are not synchronized to wall time. Both feeds label their recordings
 with the facility's 03:17 relay offset. Their event order remains stable across replay.
 The second-visit anomalies are separate: no CAM_03 source image appears in either feed.
+The incident reports and review notes are consolidated here; replay does not duplicate evidence.
 
 NEXT ACTION
-Read CAMERA_01_INCIDENT_REPORT.pdf and CAMERA_02_SERVER_ANALYSIS.pdf. Do not combine
-their evidence until both critical-visit event IDs have been archived.
+Open INCIDENT_57 and compare the corridor and server-room event order with the operator account.

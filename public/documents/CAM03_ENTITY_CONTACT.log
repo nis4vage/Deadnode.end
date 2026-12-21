@@ -13,3 +13,19 @@ The frame does not match CAM_01 or CAM_02 reference images.
 
 ARCHIVE ACTION: CONTACT EVENT RECORDED ONCE; REPLAY DOES NOT CREATE A SECOND EVENT.
 SOURCE NOTE: The image is a supplied CAM_03 reference crop used by this simulation.
+
+FRAME REVIEW
+The recovered frame contains the same pale elongated subject first seen at a distance
+during VISIT 01. At contact range, hollow dark eye sockets, long limbs, and a wide mouth
+are visible. The supplied lower CAM_03 crop is preserved without reshaping or replacement.
+No CAM_01 corridor or CAM_02 server-room layer contains this subject.
+
+SOURCE MISMATCH
+The CAM_03 buffer has no registered lens, camera serial, or network address. Its recorded
+time is 03:22:52 at the contact reveal. The signal interruption precedes the image change;
+the first visit has no contact event. MIRROR_MAP points back to the archive operator, but
+the record cannot determine whether the source is an operator, a reflection, or an anomaly.
+
+INVESTIGATION DECISION
+Preserve the contact record to retain the evidence, or purge the local copy before reading
+the final packet. This decision does not alter the three existing ending identities.

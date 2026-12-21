@@ -130,43 +130,50 @@
     <!-- ============ OPENING JUMPSCARE (ONCE PER LAUNCH) ============ -->
     <div id="intro-scare" class="intro-scare" aria-hidden="true" hidden>
       <div class="intro-scare__stage">
-        <div class="intro-scare__creature-wrap" aria-hidden="true">
-          <img
-            id="intro-scare-image"
-            class="intro-scare__creature"
-            src="/assets/opening-jumpscare.jpg"
-            alt=""
-            width="675"
-            height="1200"
-            decoding="async"
-            fetchpriority="high"
-          />
-          <img
-            class="intro-scare__rgb intro-scare__rgb--r"
-            src="/assets/opening-jumpscare.jpg"
-            alt=""
-            width="675"
-            height="1200"
-            aria-hidden="true"
-            decoding="async"
-          />
-          <img
-            class="intro-scare__rgb intro-scare__rgb--c"
-            src="/assets/opening-jumpscare.jpg"
-            alt=""
-            width="675"
-            height="1200"
-            aria-hidden="true"
-            decoding="async"
-          />
+        <div class="intro-scare__monitor">
+          <div class="intro-scare__monitor-bar">
+            <span>CAM_00 // SIGNAL CAPTURE</span>
+            <span>REC <i aria-hidden="true"></i></span>
+          </div>
+          <div class="intro-scare__feed">
+            <div class="intro-scare__creature-wrap" aria-hidden="true">
+              <img
+                id="intro-scare-image"
+                class="intro-scare__creature"
+                src="/assets/opening-jumpscare.jpg"
+                alt=""
+                width="675"
+                height="1200"
+                decoding="async"
+                fetchpriority="high"
+              />
+              <img
+                class="intro-scare__rgb intro-scare__rgb--r"
+                src="/assets/opening-jumpscare.jpg"
+                alt=""
+                width="675"
+                height="1200"
+                aria-hidden="true"
+                decoding="async"
+              />
+              <img
+                class="intro-scare__rgb intro-scare__rgb--c"
+                src="/assets/opening-jumpscare.jpg"
+                alt=""
+                width="675"
+                height="1200"
+                aria-hidden="true"
+                decoding="async"
+              />
+            </div>
+            <div class="intro-scare__vhs" aria-hidden="true"></div>
+            <div class="intro-scare__white-flash" aria-hidden="true"></div>
+            <span class="intro-scare__osd intro-scare__osd--time">03:17:08 // BUFFER 057</span>
+            <span class="intro-scare__osd intro-scare__osd--signal">SIGNAL LOST</span>
+          </div>
+          <div class="intro-scare__monitor-foot">ARCHIVE FEED // NODE 57 // FRAME RECOVERED</div>
         </div>
-        <div class="intro-scare__vhs" aria-hidden="true"></div>
-        <div class="intro-scare__white-flash" aria-hidden="true"></div>
       </div>
-    </div>
-    <div id="ending-scare" class="ending-scare" aria-hidden="true" hidden>
-      <div class="ending-scare__face" aria-hidden="true"></div>
-      <div class="ending-scare__scanlines" aria-hidden="true"></div>
     </div>
 
     <header class="topbar">
@@ -437,34 +444,6 @@
             <button type="button" class="language-picker__button" data-language="tr" aria-pressed="true">TR</button>
             <button type="button" class="language-picker__button" data-language="en" aria-pressed="false">EN</button>
           </div>
-          <button id="server-sound-toggle" class="btn btn--ghost" type="button" aria-pressed="false" data-i18n="server.soundOff">
-            SESİ AÇ
-          </button>
-          <label class="sound-volume sound-volume--server" data-i18n-aria="server.volume" aria-label="Oyun ses düzeyi">
-            <span class="sr-only" data-i18n="sound.volume">SES DÜZEYİ</span>
-            <input id="server-sound-volume" type="range" min="0" max="1" step="0.01" value="0.78" data-i18n-aria="server.volume" aria-label="Oyun ses düzeyi" />
-          </label>
-          <label class="sound-volume sound-volume--server sound-volume--channel" data-i18n-aria="server.musicVolume" aria-label="Müzik ses düzeyi">
-            <span class="sound-volume__tag" data-i18n="sound.music">MÜZİK</span>
-            <input id="server-music-volume" type="range" min="0" max="1" step="0.01" value="0.72" data-i18n-aria="server.musicVolume" aria-label="Müzik ses düzeyi" />
-          </label>
-          <label class="sound-volume sound-volume--server sound-volume--channel" data-i18n-aria="server.ambientVolume" aria-label="Ortam ses düzeyi">
-            <span class="sound-volume__tag" data-i18n="sound.ambient">ORTAM</span>
-            <input id="server-ambient-volume" type="range" min="0" max="1" step="0.01" value="0.65" data-i18n-aria="server.ambientVolume" aria-label="Ortam ses düzeyi" />
-          </label>
-          <label class="sound-volume sound-volume--server sound-volume--channel" data-i18n-aria="server.sfxVolume" aria-label="Efekt ses düzeyi">
-            <span class="sound-volume__tag" data-i18n="sound.sfx">EFEKT</span>
-            <input id="server-sfx-volume" type="range" min="0" max="1" step="0.01" value="0.82" data-i18n-aria="server.sfxVolume" aria-label="Efekt ses düzeyi" />
-          </label>
-          <button id="server-motion-toggle" class="btn btn--ghost" type="button" aria-pressed="false" data-i18n="server.motionReduce">
-            HAREKETİ AZALT
-          </button>
-          <button id="server-new-game-btn" class="btn btn--ghost" type="button" data-i18n="server.newGame">
-            YENİ OYUN / HİKÂYEYİ SIFIRLA
-          </button>
-          <button id="server-abort-btn" class="btn btn--ghost" type="button" data-i18n="server.abort">
-            BAĞLANTIYI KES
-          </button>
         </div>
       </header>
 
@@ -479,11 +458,83 @@
           <section id="server-tutorial" class="server-interface__tutorial" aria-labelledby="server-tutorial-title" hidden>
             <p class="server-interface__chapter-kicker" data-i18n="server.chapter1">BÖLÜM 1 // BAĞLANTI</p>
             <h2 id="server-tutorial-title" data-i18n="server.tutorialTitle">DÜĞÜM DİNLİYOR</h2>
-            <p data-i18n="server.tutorial">Komut alanını veya düğmeleri kullan. DOSYALAR mühürlü kayıtları gösterir; KAMERA kurmaca CCTV görüntülerini açar; İZ SÜR rotayı ortaya çıkarır. İpuçlarını oku ve seçimini dikkatle yap.</p>
+            <p data-i18n="server.tutorial">Kayıtları incele, kanıtları arşivle ve kararlarını ver. İlerleme bu tarayıcıda saklanır.</p>
             <p class="server-interface__tutorial-warning" data-i18n="server.simulatedWarning">YALNIZCA KURMACA SİMÜLASYON // CİHAZA, KAMERAYA VEYA KİŞİSEL VERİLERE ERİŞİLMEZ.</p>
             <button id="start-investigation-btn" class="btn btn--primary" type="button" data-i18n="server.start">ARAŞTIRMAYI BAŞLAT</button>
           </section>
           <div id="server-gameplay" hidden>
+            <nav id="server-workspace-nav" class="server-workspace__nav" role="tablist" aria-label="DEAD NODE security console">
+              <button id="workspace-tab-cameras" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="cameras" aria-controls="workspace-cameras" aria-selected="true">CAMERAS</button>
+              <button id="workspace-tab-anomalies" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="anomalies" aria-controls="workspace-anomalies" aria-selected="false">ANOMALIES</button>
+              <button id="workspace-tab-audio" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="audio" aria-controls="workspace-audio" aria-selected="false">AUDIO</button>
+              <button id="workspace-tab-files" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="files" aria-controls="workspace-files" aria-selected="false">FILES</button>
+              <button id="workspace-tab-tracking" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="tracking" aria-controls="workspace-tracking" aria-selected="false">TRACKING</button>
+              <button id="workspace-tab-control" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="control" aria-controls="workspace-control" aria-selected="false">CONTROL</button>
+              <button id="workspace-tab-system" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="system" aria-controls="workspace-system" aria-selected="false">SYSTEM</button>
+              <button id="workspace-tab-recordings" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="recordings" aria-controls="workspace-recordings" aria-selected="false">RECORDINGS</button>
+            </nav>
+            <div class="server-workspace__panels">
+              <section id="workspace-cameras" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-cameras" data-workspace-panel="cameras">
+                <header class="server-workspace__panel-head"><h2>CAMERA MONITORING</h2><span>LIVE / LOCAL FEED</span></header>
+                <div id="server-camera-bank" class="server-camera-bank" role="group" aria-label="Select a CCTV camera">
+                  <button class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 01"><span>CAM 01</span><small>SERVICE CORRIDOR</small><b id="camera-bank-status-01">NOT VISITED</b></button>
+                  <button class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 02"><span>CAM 02</span><small>SERVER ROOM</small><b id="camera-bank-status-02">NOT VISITED</b></button>
+                  <button id="camera-bank-select-03" class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 03"><span>CAM 03</span><small>UNKNOWN SOURCE</small><b id="camera-bank-status-03">SEALED</b></button>
+                </div>
+              </section>
+              <section id="workspace-anomalies" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-anomalies" data-workspace-panel="anomalies" hidden>
+                <header class="server-workspace__panel-head"><h2>ANOMALY REGISTER</h2><span id="workspace-anomaly-count">NO EVENTS RECORDED</span></header>
+                <div id="workspace-anomaly-summary" class="server-anomaly-summary"></div>
+                <ol id="workspace-anomaly-log" class="server-anomaly-log" aria-live="polite"></ol>
+              </section>
+              <section id="workspace-audio" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-audio" data-workspace-panel="audio" hidden>
+                <header class="server-workspace__panel-head"><h2>AUDIO MIXER</h2><span>LOCAL OUTPUT / USER CONTROL</span></header>
+                <div id="server-audio-panel" class="server-audio-panel">
+                  <button id="server-sound-toggle" class="btn btn--ghost" type="button" aria-pressed="false" data-i18n="server.soundOff">SESİ AÇ</button>
+                  <label class="sound-volume sound-volume--server" data-i18n-aria="server.volume" aria-label="Oyun ses düzeyi">
+                    <span class="sr-only" data-i18n="sound.volume">SES DÜZEYİ</span>
+                    <input id="server-sound-volume" type="range" min="0" max="1" step="0.01" value="0.78" data-i18n-aria="server.volume" aria-label="Oyun ses düzeyi" />
+                  </label>
+                  <label class="sound-volume sound-volume--server sound-volume--channel" data-i18n-aria="server.musicVolume" aria-label="Müzik ses düzeyi">
+                    <span class="sound-volume__tag" data-i18n="sound.music">MÜZİK</span>
+                    <input id="server-music-volume" type="range" min="0" max="1" step="0.01" value="0.72" data-i18n-aria="server.musicVolume" aria-label="Müzik ses düzeyi" />
+                  </label>
+                  <label class="sound-volume sound-volume--server sound-volume--channel" data-i18n-aria="server.ambientVolume" aria-label="Ortam ses düzeyi">
+                    <span class="sound-volume__tag" data-i18n="sound.ambient">ORTAM</span>
+                    <input id="server-ambient-volume" type="range" min="0" max="1" step="0.01" value="0.65" data-i18n-aria="server.ambientVolume" aria-label="Ortam ses düzeyi" />
+                  </label>
+                  <label class="sound-volume sound-volume--server sound-volume--channel" data-i18n-aria="server.sfxVolume" aria-label="Efekt ses düzeyi">
+                    <span class="sound-volume__tag" data-i18n="sound.sfx">EFEKT</span>
+                    <input id="server-sfx-volume" type="range" min="0" max="1" step="0.01" value="0.82" data-i18n-aria="server.sfxVolume" aria-label="Efekt ses düzeyi" />
+                  </label>
+                </div>
+              </section>
+              <section id="workspace-files" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-files" data-workspace-panel="files" hidden>
+                <header class="server-workspace__panel-head"><h2>FILE ARCHIVE</h2><span>3 RECORDS + PRIVATE MEMORY</span></header>
+                <div id="server-files-panel"></div>
+              </section>
+              <section id="workspace-tracking" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-tracking" data-workspace-panel="tracking" hidden>
+                <header class="server-workspace__panel-head"><h2>INVESTIGATION TRACKING</h2><span id="workspace-progress-status">LOCAL SAVE</span></header>
+                <div id="server-tracking-panel"></div>
+              </section>
+              <section id="workspace-control" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-control" data-workspace-panel="control" hidden>
+                <header class="server-workspace__panel-head"><h2>OPERATOR CONTROL</h2><span>TERMINAL / DECISIONS</span></header>
+                <div id="server-control-panel"></div>
+              </section>
+              <section id="workspace-system" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-system" data-workspace-panel="system" hidden>
+                <header class="server-workspace__panel-head"><h2>SYSTEM STATUS</h2><span>SESSION 57</span></header>
+                <dl id="workspace-system-readout" class="server-system-readout"></dl>
+                <div id="server-system-panel">
+                  <button id="server-motion-toggle" class="btn btn--ghost" type="button" aria-pressed="false" data-i18n="server.motionReduce">HAREKETİ AZALT</button>
+                  <button id="server-new-game-btn" class="btn btn--ghost" type="button" data-i18n="server.newGame">YENİ OYUN / HİKÂYEYİ SIFIRLA</button>
+                  <button id="server-abort-btn" class="btn btn--ghost" type="button" data-i18n="server.abort">BAĞLANTIYI KES</button>
+                </div>
+              </section>
+              <section id="workspace-recordings" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-recordings" data-workspace-panel="recordings" hidden>
+                <header class="server-workspace__panel-head"><h2>RECORDING INDEX</h2><span>2 VISITS MAX / CAMERA</span></header>
+                <div id="server-recording-list" class="server-recording-list"></div>
+              </section>
+            </div>
             <div class="server-interface__story-hud">
               <p id="server-chapter" class="server-interface__chapter-kicker">BÖLÜM 1 // BAĞLANTI</p>
               <p><span class="server-interface__hud-label" data-i18n="server.nextObjective">SONRAKİ HEDEF</span><span id="server-objective">Araştırmayı başlat.</span></p>
@@ -557,7 +608,7 @@
               <div id="document-archive-list" class="document-archive__list" role="list"></div>
             </section>
             <div id="server-story-choices" class="server-interface__choices" role="group" data-i18n-aria="server.storyChoices" aria-label="Hikâye seçimleri" hidden></div>
-            <section id="server-camera" class="server-interface__camera" data-i18n-aria="server.cameraSection" aria-label="Kurmaca CCTV kaydı" hidden>
+          <section id="server-camera" class="server-interface__camera" data-i18n-aria="server.cameraSection" aria-label="Kurmaca CCTV kaydı" hidden>
               <header class="server-interface__camera-header">
                 <div>
                   <p class="server-interface__camera-label" data-i18n="server.cctvBuffer">KURMACA CCTV // KAYIT ÖNBELLEĞİ</p>
@@ -581,7 +632,7 @@
                     loading="lazy"
                     decoding="async"
                   />
-                  <!-- Camera 01: Access Tunnel & Hub -->
+                  <!-- Camera 01: Service Corridor -->
                   <div id="cctv-layers-01" class="cctv-layers cctv-layers--01" aria-hidden="true">
                     <span class="cctv-cam01-crt cctv-cam01-crt--a"></span>
                     <span class="cctv-cam01-crt cctv-cam01-crt--b"></span>
@@ -595,6 +646,7 @@
                     <span class="cctv-cam01-cage-light"></span>
                     <span class="cctv-cam01-corridor-dim"></span>
                     <span class="cctv-cam01-surge"></span>
+                    <span class="cctv-anomaly cctv-cam01-door-gap"></span>
                     <span class="cctv-anomaly cctv-cam01-distant-shadow"></span>
                     <span class="cctv-anomaly cctv-cam01-shifted-detail"></span>
                     <span class="cctv-anomaly cctv-cam01-corridor-silhouette"></span>
@@ -605,6 +657,7 @@
                     <span class="cctv-cam02-fluoro-wash"></span>
                     <span class="cctv-cam02-void-shadow"></span>
                     <span class="cctv-cam02-blackout-surge"></span>
+                    <span class="cctv-anomaly cctv-cam02-power-fault"></span>
                     <span class="cctv-anomaly cctv-cam02-rack-leds"></span>
                     <span class="cctv-anomaly cctv-cam02-glass-reflection"></span>
                     <span class="cctv-anomaly cctv-cam02-rack-shift"></span>
@@ -626,7 +679,13 @@
                     <span class="cctv-cam03-reflect cctv-cam03-reflect--yard"></span>
                     <span class="cctv-cam03-reflect cctv-cam03-reflect--flood"></span>
                     <span class="cctv-cam03-blowout"></span>
+                    <span class="cctv-cam03-osd-mask cctv-cam03-osd-mask--top"></span>
+                    <span class="cctv-cam03-osd-mask cctv-cam03-osd-mask--bottom"></span>
                     <span class="cctv-anomaly cctv-cam03-creature"></span>
+                  </div>
+                  <div id="camera03-scare-overlay" class="camera03-scare-overlay" data-phase="idle" aria-hidden="true" hidden>
+                    <img id="camera03-scare-image" class="camera03-scare-overlay__image" src="/assets/cam03-jumpscare.webp" alt="CAM 03 unknown entity close-up" width="1375" height="588" loading="eager" decoding="async">
+                    <span class="camera03-scare-overlay__white-flash" aria-hidden="true"></span>
                   </div>
                   <div class="server-interface__camera-scanlines" aria-hidden="true"></div>
                   <div class="cctv-analog-grain" aria-hidden="true"></div>
@@ -690,11 +749,6 @@
         <div id="archive-viewer-content" class="archive-viewer__content"></div>
       </section>
     </main>
-
-    <div id="camera03-scare-overlay" class="camera03-scare-overlay" data-phase="idle" aria-hidden="true" hidden>
-      <img id="camera03-scare-image" class="camera03-scare-overlay__image" src="/assets/cam03-jumpscare.webp" alt="CAM 03 unknown entity close-up" width="1375" height="588" loading="eager" decoding="async">
-      <span class="camera03-scare-overlay__white-flash" aria-hidden="true"></span>
-    </div>
 
     <aside id="analytics-consent" class="analytics-consent" aria-labelledby="analytics-consent-title" hidden>
       <div class="analytics-consent__copy">
