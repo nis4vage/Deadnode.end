@@ -173,10 +173,12 @@ test("all three endings crossfade to distinct ending tracks and volume/mute/sile
   assert.equal(env.intervals.size, 0);
 });
 
-test("all ten SFX and jumpscare MP3 assets exist on disk and opening/ending jumpscares are distinct", () => {
+test("all eleven SFX and jumpscare MP3 assets exist on disk and all three scare tracks are distinct", () => {
   const sfxEntries = Object.entries(SFX_TRACKS);
-  assert.equal(sfxEntries.length, 10);
+  assert.equal(sfxEntries.length, 11);
   assert.notEqual(SFX_TRACKS.openingJumpscare, SFX_TRACKS.endingJumpscare);
+  assert.notEqual(SFX_TRACKS.camera03Jumpscare, SFX_TRACKS.openingJumpscare);
+  assert.notEqual(SFX_TRACKS.camera03Jumpscare, SFX_TRACKS.endingJumpscare);
   assert.equal(new Set(Object.values(CAMERA_ANOMALY_SFX)).size, 3, "each camera has a distinct anomaly SFX");
 
   for (const [, webPath] of sfxEntries) {

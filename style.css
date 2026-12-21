@@ -2449,73 +2449,12 @@ main {
   filter: contrast(1.16) brightness(0.92);
 }
 
-/* ---------- DISTINCT VISIT 3 SCARE SEQUENCES ---------- */
-/* Blackout phase — distinct per camera */
-.cctv-stage--scare-blackout[data-camera="01"] .cctv-stage__image {
-  filter: brightness(0.06) contrast(1.2);
-}
-.cctv-stage--scare-blackout[data-camera="01"] .cctv-cam01-crt {
-  opacity: 0.04;
-}
-
-.cctv-stage--scare-blackout[data-camera="02"] .cctv-stage__image {
-  filter: brightness(0.09) contrast(1.3);
-}
-.cctv-stage--scare-blackout[data-camera="02"] .cctv-cam02-blackout-surge {
-  opacity: 0.96;
-}
-.cctv-stage--scare-blackout[data-camera="02"] .cctv-cam02-exit-glow {
-  opacity: 1;
-}
-
+/* Only Camera 03's second visit has a brief signal blackout before its unique scare. */
 .cctv-stage--scare-blackout[data-camera="03"] .cctv-stage__image {
   filter: brightness(0.07) contrast(1.25);
 }
 .cctv-stage--scare-blackout[data-camera="03"] .cctv-cam03-light {
   opacity: 0;
-}
-
-/* Reveal phase — distinct per camera */
-.cctv-stage--scare-reveal[data-camera="01"] .cctv-stage__image {
-  filter: contrast(1.36) brightness(1.08) saturate(1.15);
-}
-.cctv-stage--scare-reveal[data-camera="01"] .cctv-cam01-surge {
-  opacity: 0.92;
-  animation: cctv-scare-flash-01 0.32s steps(2, end) infinite;
-}
-.cctv-stage--scare-reveal[data-camera="01"]::after {
-  border-color: rgba(224, 27, 47, 0.56);
-  box-shadow: inset 0 0 42px rgba(176, 14, 28, 0.44);
-}
-
-.cctv-stage--scare-reveal[data-camera="02"] .cctv-stage__image {
-  filter: contrast(1.42) brightness(0.84);
-}
-.cctv-stage--scare-reveal[data-camera="02"] .cctv-cam02-stair-shadow {
-  opacity: 0.86;
-  transform: translate3d(-4%, -3%, 0);
-}
-.cctv-stage--scare-reveal[data-camera="02"] .cctv-cam02-fluoro-tube {
-  animation: cctv-scare-strobe-02 0.18s steps(2, end) infinite;
-}
-.cctv-stage--scare-reveal[data-camera="02"]::after {
-  border-color: rgba(96, 255, 158, 0.56);
-  box-shadow: inset 0 0 44px rgba(0, 0, 0, 0.72);
-}
-
-.cctv-stage--scare-reveal[data-camera="03"] .cctv-stage__image {
-  filter: contrast(1.46) brightness(1.14) saturate(1.18);
-}
-.cctv-stage--scare-reveal[data-camera="03"] .cctv-cam03-blowout {
-  opacity: 0.76;
-  animation: cctv-scare-flash-03 0.24s steps(2, end) infinite;
-}
-.cctv-stage--scare-reveal[data-camera="03"] .cctv-cam03-chain {
-  animation-duration: 0.9s;
-}
-.cctv-stage--scare-reveal[data-camera="03"]::after {
-  border-color: rgba(224, 27, 47, 0.52);
-  box-shadow: inset 0 0 46px rgba(18, 92, 42, 0.48);
 }
 
 /* Pause state when user pauses or camera is hidden */
@@ -3137,13 +3076,7 @@ body.server-motion-reduced .personal-viewer__panel {
   color: #ead087;
 }
 
-.server-interface__camera-level[data-level="3"] {
-  border-color: rgba(235, 134, 66, 0.44);
-  color: #f3a46e;
-}
-
-.server-interface__camera-level[data-level="4"],
-.server-interface__camera-level[data-level="5"] {
+.server-interface__camera-level[data-level="2"] {
   border-color: rgba(224, 27, 47, 0.56);
   background: rgba(62, 8, 14, 0.52);
   color: #ff8e99;
@@ -3176,12 +3109,12 @@ body.server-motion-reduced .personal-viewer__panel {
   opacity: 0.72;
 }
 
-.cctv-stage[data-anomaly="01-v4-relocated-shadow"] .cctv-cam01-distant-shadow {
-  left: 33%;
-  bottom: 18%;
-  width: 10%;
-  height: 36%;
-  opacity: 0.86;
+.cctv-stage[data-anomaly="01-v1-motion"] .cctv-cam01-distant-shadow {
+  left: 74%;
+  bottom: 28%;
+  width: 4%;
+  height: 20%;
+  opacity: 0.3;
 }
 
 .cctv-cam01-shifted-detail {
@@ -3193,7 +3126,7 @@ body.server-motion-reduced .personal-viewer__panel {
   border-left: 2px solid rgba(190, 210, 200, 0.16);
 }
 
-.cctv-stage[data-anomaly="01-v3-shift"] .cctv-cam01-shifted-detail {
+.cctv-stage[data-anomaly="01-v2-object-shift"] .cctv-cam01-shifted-detail {
   opacity: 0.78;
   transform: translateX(-10px) skewX(-3deg);
 }
@@ -3209,7 +3142,7 @@ body.server-motion-reduced .personal-viewer__panel {
   filter: blur(1.4px);
 }
 
-.cctv-stage[data-anomaly="01-v5-silhouette"] .cctv-cam01-corridor-silhouette {
+.cctv-stage[data-anomaly="01-v2-silhouette"] .cctv-cam01-corridor-silhouette {
   opacity: 0.9;
   transform: scale(1.04);
 }
@@ -3227,7 +3160,12 @@ body.server-motion-reduced .personal-viewer__panel {
   opacity: 0.55;
 }
 
-.cctv-stage[data-anomaly="02-v2-irregular-leds"] .cctv-cam02-rack-leds {
+.cctv-stage[data-anomaly="02-v1-interference"] .cctv-cam02-rack-leds {
+  opacity: 0.84;
+  filter: hue-rotate(25deg) drop-shadow(0 0 5px rgba(255, 42, 62, 0.45));
+}
+
+.cctv-stage[data-anomaly="02-v1-interference"] .cctv-cam02-rack-leds {
   opacity: 0.92;
   filter: drop-shadow(0 0 8px rgba(255, 42, 62, 0.55));
 }
@@ -3244,7 +3182,7 @@ body.server-motion-reduced .personal-viewer__panel {
   filter: blur(1.6px);
 }
 
-.cctv-stage[data-anomaly="02-v3-reflection"] .cctv-cam02-glass-reflection {
+.cctv-stage[data-anomaly="02-v2-reflection"] .cctv-cam02-glass-reflection {
   opacity: 0.86;
 }
 
@@ -3256,7 +3194,7 @@ body.server-motion-reduced .personal-viewer__panel {
   background: linear-gradient(90deg, rgba(6, 9, 12, 0.72), rgba(224, 27, 47, 0.14) 52%, transparent);
 }
 
-.cctv-stage[data-anomaly="02-v4-rack-shift"] .cctv-cam02-rack-shift {
+.cctv-stage[data-anomaly="02-v2-rack-shift"] .cctv-cam02-rack-shift {
   opacity: 0.84;
   transform: translateX(6px);
 }
@@ -3272,7 +3210,7 @@ body.server-motion-reduced .personal-viewer__panel {
   filter: blur(1.3px);
 }
 
-.cctv-stage[data-anomaly="02-v5-silhouette"] .cctv-cam02-rack-silhouette {
+.cctv-stage[data-anomaly="02-v2-silhouette"] .cctv-cam02-rack-silhouette {
   opacity: 0.92;
   transform: translateX(-8px);
 }
@@ -3299,7 +3237,7 @@ body.server-motion-reduced .personal-viewer__panel {
   filter: blur(1.1px) drop-shadow(0 0 12px rgba(218, 230, 220, 0.18));
 }
 
-.cctv-stage[data-anomaly="03-v2-far-silhouette"] .cctv-cam03-creature {
+.cctv-stage[data-anomaly="03-v1-far-silhouette"] .cctv-cam03-creature {
   left: 69%;
   bottom: 30%;
   width: 5.5%;
@@ -3308,37 +3246,155 @@ body.server-motion-reduced .personal-viewer__panel {
   filter: blur(2.2px);
 }
 
-.cctv-stage[data-anomaly="03-v3-shifted-creature"] .cctv-cam03-creature {
-  left: 34%;
-  bottom: 26%;
-  width: 7.5%;
-  height: 36%;
-  opacity: 0.56;
-  filter: blur(1.6px);
+.cctv-stage[data-anomaly="03-v1-subtle"] .cctv-cam03-light--flood {
+  opacity: 0.42;
+  animation-duration: 4.4s;
 }
 
-.cctv-stage[data-anomaly="03-v4-anatomy"] .cctv-cam03-creature {
-  left: 48%;
-  bottom: 19%;
-  width: 10.5%;
-  height: 48%;
-  opacity: 0.78;
-  filter: blur(0.9px) drop-shadow(0 0 14px rgba(224, 234, 226, 0.24));
+.cctv-stage[data-anomaly="03-v2-close-creature"] .cctv-cam03-creature {
+  left: 45%;
+  bottom: 13%;
+  width: 14%;
+  height: 64%;
+  opacity: 0.9;
+  filter: blur(0.55px) drop-shadow(0 0 17px rgba(232, 240, 232, 0.3));
+  transform: scale(1.04);
 }
 
-.cctv-stage[data-anomaly="03-v5-close-creature"] .cctv-cam03-creature {
-  left: 44%;
-  bottom: 8%;
-  width: 15%;
-  height: 68%;
-  opacity: 0.94;
-  filter: blur(0.5px) drop-shadow(0 0 18px rgba(232, 240, 232, 0.34));
-  transform: scale(1.06);
+.cctv-stage[data-anomaly="03-v2-position-change"] .cctv-cam03-creature {
+  left: 27%;
+  bottom: 10%;
+  width: 17%;
+  height: 70%;
+  opacity: 0.96;
+  filter: blur(0.35px) drop-shadow(0 0 20px rgba(232, 240, 232, 0.36));
+  transform: scale(1.08) rotate(-1deg);
 }
 
-.cctv-stage[data-escalation-level="4"] .cctv-analog-grain,
-.cctv-stage[data-escalation-level="5"] .cctv-analog-grain {
+.cctv-stage[data-escalation-level="2"] .cctv-analog-grain {
   opacity: 0.28;
+}
+
+.server-interface__camera-evidence {
+  margin: 8px 0 0;
+  padding: 9px 11px;
+  border-left: 2px solid rgba(255, 56, 72, 0.54);
+  background: rgba(7, 12, 10, 0.72);
+  color: rgba(213, 226, 216, 0.82);
+  font: 0.68rem/1.55 var(--font-mono);
+}
+
+.server-interface__camera-evidence[hidden] {
+  display: none;
+}
+
+.camera03-scare-overlay {
+  position: fixed;
+  z-index: 12000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #000;
+  pointer-events: none;
+  animation: camera03-scare-screen-hit 1120ms steps(2, end) both;
+}
+
+.camera03-scare-overlay[hidden] {
+  display: none;
+}
+
+.camera03-scare-overlay__image {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: min(100vw, 228vh);
+  height: min(100dvh, 43.2vw);
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  image-rendering: auto;
+  animation: camera03-scare-hit 1120ms steps(2, end) both;
+}
+
+.camera03-scare-overlay::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 3px, rgba(220, 255, 230, 0.18) 4px, transparent 5px),
+    linear-gradient(90deg, rgba(255, 0, 42, 0.12), transparent 18% 82%, rgba(0, 220, 255, 0.12));
+  opacity: 0.28;
+  mix-blend-mode: screen;
+  animation: camera03-scare-vhs 1120ms steps(3, end) both;
+}
+
+.camera03-scare-overlay__white-flash {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  background: #f4fff7;
+  opacity: 0;
+  animation: camera03-scare-flash 180ms ease-out both;
+}
+
+.camera03-scare-overlay[data-phase="reveal"] .camera03-scare-overlay__image {
+  filter: drop-shadow(-9px 0 rgba(255, 0, 45, 0.44)) drop-shadow(9px 0 rgba(0, 220, 255, 0.4));
+}
+
+.camera03-scare-overlay[data-phase="done"] {
+  display: none;
+}
+
+@keyframes camera03-scare-hit {
+  0% { transform: translate(0, 0); filter: brightness(0.2) contrast(1.8) drop-shadow(-7px 0 rgba(255, 0, 45, 0.48)) drop-shadow(7px 0 rgba(0, 220, 255, 0.4)); }
+  7% { transform: translate(5px, -2px); filter: brightness(2.5) contrast(1.35) drop-shadow(-9px 0 rgba(255, 0, 45, 0.56)) drop-shadow(9px 0 rgba(0, 220, 255, 0.48)); }
+  14% { transform: translate(-4px, 3px); filter: brightness(0.75) contrast(2.1) drop-shadow(-7px 0 rgba(255, 0, 45, 0.46)) drop-shadow(7px 0 rgba(0, 220, 255, 0.4)); }
+  30% { transform: translate(3px, -2px); filter: brightness(1.2) contrast(1.7) drop-shadow(-6px 0 rgba(255, 0, 45, 0.38)) drop-shadow(6px 0 rgba(0, 220, 255, 0.35)); }
+  56% { transform: translate(-2px, 1px); filter: brightness(0.98) contrast(1.55) drop-shadow(-4px 0 rgba(255, 0, 45, 0.28)) drop-shadow(4px 0 rgba(0, 220, 255, 0.28)); }
+  100% { transform: translate(0, 0); filter: brightness(1) contrast(1.25) drop-shadow(-3px 0 rgba(255, 0, 45, 0.2)) drop-shadow(3px 0 rgba(0, 220, 255, 0.2)); }
+}
+
+@keyframes camera03-scare-screen-hit {
+  0%, 100% { transform: translate(0, 0); }
+  8% { transform: translate(6px, -2px); }
+  16% { transform: translate(-6px, 3px); }
+  28% { transform: translate(4px, 0); }
+  40% { transform: translate(-3px, -1px); }
+  54% { transform: translate(2px, 1px); }
+}
+
+@keyframes camera03-scare-vhs {
+  0%, 100% { opacity: 0.18; transform: translateX(0); }
+  12% { opacity: 0.6; transform: translateX(-4px); }
+  24% { opacity: 0.3; transform: translateX(5px); }
+  38% { opacity: 0.52; transform: translateX(-2px); }
+  62% { opacity: 0.24; transform: translateX(3px); }
+}
+
+@keyframes camera03-scare-flash {
+  0%, 18% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .camera03-scare-overlay__image {
+    animation-duration: 720ms;
+    animation-timing-function: linear;
+  }
+  .camera03-scare-overlay {
+    animation-duration: 720ms;
+    animation-timing-function: linear;
+  }
+  .camera03-scare-overlay::before {
+    animation-duration: 720ms;
+    animation-timing-function: linear;
+  }
+  .camera03-scare-overlay__white-flash {
+    animation-duration: 120ms;
+  }
 }
 
 .server-interface__ending[data-ending="rescue-nisa"] {

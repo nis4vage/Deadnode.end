@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   CAMERA_PROFILES,
   CAMERA_VISIT_ANOMALIES,
@@ -10,6 +11,13 @@ import {
   parseTimestampSeconds,
 } from "../cctv-animator.js";
 import { t, translateStoryText } from "../i18n.js";
+
+test("Camera 03 scare uses the supplied lower-panel crop asset at its natural aspect ratio", () => {
+  const image = readFileSync(new URL("../public/assets/cam03-jumpscare.png", import.meta.url));
+  assert.deepEqual([...image.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(image.readUInt32BE(16), 1375);
+  assert.equal(image.readUInt32BE(20), 588);
+});
 
 function createFakeTimers() {
   let nextId = 1;
@@ -109,7 +117,7 @@ test("animator ticks timestamp while running and stops all timers on pause, hide
   assert.equal(timers.timeouts.size, 0);
 });
 
-test("Visit 3 scare sequence progresses through blackout, reveal, and done and cancels cleanly", () => {
+test("only Camera 03 visit 02 runs the one-time scare sequence", () => {
   const timers = createFakeTimers();
   const phases = [];
   const animator = createCctvAnimator({
@@ -117,24 +125,44 @@ test("Visit 3 scare sequence progresses through blackout, reveal, and done and c
     randomFn: () => 0.5,
   });
 
-  for (const id of ["01", "02", "03"]) {
-    phases.length = 0;
+  for (const [id, stage] of [["01", 2], ["02", 2], ["03", 1]]) {
     animator.start({
       id,
-      stage: 3,
+      stage,
       scare: true,
-      reducedMotion: true, // suppress random glitches so only scare timers run
+      reducedMotion: true,
       onScarePhase: (evt) => phases.push(evt.phase),
     });
-    assert.equal(timers.timeouts.size, 1);
-    timers.flushNextTimeout();
-    assert.deepEqual(phases, ["blackout"]);
-    timers.flushNextTimeout();
-    assert.deepEqual(phases, ["blackout", "reveal"]);
-    timers.flushNextTimeout();
-    assert.deepEqual(phases, ["blackout", "reveal", "done"]);
+    assert.deepEqual(phases, [], `${id} stage ${stage} does not scare`);
+    assert.equal(animator.getState().scarePending, false);
     animator.stop();
   }
+
+  phases.length = 0;
+  animator.start({
+    id: "03",
+    stage: 2,
+    visitCount: 2,
+    scare: true,
+    reducedMotion: true,
+    onScarePhase: (evt) => phases.push(evt.phase),
+  });
+  assert.equal(animator.getState().scarePending, true);
+  assert.equal(timers.timeouts.size, 1);
+  animator.pause();
+  assert.equal(timers.timeouts.size, 0, "pausing before the event clears its pending timer");
+  animator.resume();
+  assert.equal(timers.timeouts.size, 1, "resume schedules the pending event once");
+  timers.flushNextTimeout();
+  assert.deepEqual(phases, ["blackout"]);
+  timers.flushNextTimeout();
+  assert.deepEqual(phases, ["blackout", "reveal"]);
+  timers.flushNextTimeout();
+  assert.deepEqual(phases, ["blackout", "reveal", "done"]);
+  animator.pause();
+  animator.resume();
+  assert.deepEqual(phases, ["blackout", "reveal", "done"], "pause/resume after the scare does not retrigger it");
+  animator.stop();
 });
 
 test("new animated CCTV strings have complete Turkish and English translations", () => {
@@ -142,6 +170,14 @@ test("new animated CCTV strings have complete Turkish and English translations",
     "server.mediaAnimatedStatus",
     "server.mediaPausedStatus",
     "server.animatedSceneNotice",
+    "server.level.1",
+    "server.level.2",
+    "server.cameraTask.01",
+    "server.cameraTask.02",
+    "server.cameraTask.03",
+    "server.cameraEvidence.01",
+    "server.cameraEvidence.02",
+    "server.cameraEvidence.03",
   ]) {
     assert.notEqual(t(key, "tr"), key);
     assert.notEqual(t(key, "en"), key);
@@ -155,9 +191,11 @@ test("new animated CCTV strings have complete Turkish and English translations",
     "Fictional animated CCTV view of the underground access tunnel and CRT computer hub",
     "Fictional animated CCTV view of the abandoned B1 stairwell with fluorescent lighting and EXIT sign",
     "Fictional animated CCTV view of the green night-vision industrial warehouse yard with hanging chains",
-    "POWER SURGE // ALL FOUR CRT MONITORS OVERLOAD IN THE HUB.",
-    "FLUORESCENT FAILURE // STAIRWELL DROPS TO EMERGENCY EXIT LIGHT.",
-    "FLOODLIGHT BLOWOUT // NIGHT-VISION SIGNAL SEIZES ACROSS THE YARD.",
+    "VISIT 01 // SUSPICIOUS",
+    "VISIT 02 // CRITICAL",
+    "CAM_01 // A THREATENING SILHOUETTE HOLDS AT THE FAR END OF THE CORRIDOR.",
+    "CAM_02 // ELECTRICAL ARC DETECTED BETWEEN THE SERVER RACKS.",
+    "CAM_03 // UNKNOWN ENTITY BREACH // PLAYBACK RECOVERED.",
     "FEED PAUSED // PRESS RESUME TO CONTINUE ANIMATED SCENE.",
   ]) {
     assert.notEqual(translateStoryText(source, "tr"), source, source);
@@ -165,17 +203,19 @@ test("new animated CCTV strings have complete Turkish and English translations",
   }
 });
 
-test("all three cameras escalate through 5 distinct horror levels with strict Camera 03 creature isolation", () => {
-  const expectedCodes = ["NORMAL", "SUSPICIOUS", "DISTURBING", "DANGEROUS", "CRITICAL"];
-  for (let visit = 1; visit <= 6; visit += 1) {
+test("all cameras have only two visit levels and strict Camera 03 creature isolation", () => {
+  const expectedCodes = ["SUSPICIOUS", "CRITICAL"];
+  for (let visit = 1; visit <= 5; visit += 1) {
     const esc = getCameraEscalation(visit);
-    assert.equal(esc.level, Math.min(5, visit));
-    assert.equal(esc.code, expectedCodes[Math.min(4, visit - 1)]);
-    assert.equal(esc.visitCount, visit);
+    const cappedVisit = Math.min(2, visit);
+    assert.equal(esc.level, cappedVisit);
+    assert.equal(esc.code, expectedCodes[cappedVisit - 1]);
+    assert.equal(esc.visitCount, cappedVisit);
   }
 
   for (const camId of ["01", "02"]) {
-    for (let visit = 1; visit <= 6; visit += 1) {
+    assert.deepEqual(Object.keys(CAMERA_VISIT_ANOMALIES[camId]), ["1", "2"]);
+    for (let visit = 1; visit <= 5; visit += 1) {
       const events = getCameraVisitAnomalies(camId, visit);
       assert.ok(events.length >= 1);
       assert.ok(events.every((ev) => ev.kind !== "creature"), `Camera ${camId} must never display Camera 03 creature`);
@@ -183,22 +223,25 @@ test("all three cameras escalate through 5 distinct horror levels with strict Ca
     }
   }
 
-  for (let visit = 2; visit <= 6; visit += 1) {
+  assert.deepEqual(Object.keys(CAMERA_VISIT_ANOMALIES["03"]), ["1", "2"]);
+  assert.equal(getCameraVisitAnomalies("03", 1).some((event) => event.kind === "creature"), true);
+  for (let visit = 2; visit <= 5; visit += 1) {
     const events = getCameraVisitAnomalies("03", visit);
     assert.ok(events.some((ev) => ev.kind === "creature"), `Camera 03 visit ${visit} includes pale elongated creature progression`);
+    assert.deepEqual(events, getCameraVisitAnomalies("03", 2), "revisits after the cap repeat critical events without a new stage");
   }
 });
 
-test("within-recording timed anomalies appear at controlled seconds across visits 1-5 and pause/resume preserves timing", () => {
+test("within-recording anomalies appear at controlled seconds for both visits; replay caps at critical", () => {
   const timers = createFakeTimers();
   const animator = createCctvAnimator({ ...timers, randomFn: () => 0.5 });
 
   for (const camId of ["01", "02", "03"]) {
-    for (let visit = 1; visit <= 5; visit += 1) {
+    for (let visit = 1; visit <= 2; visit += 1) {
       const seenAnomalies = [];
       animator.start({
         id: camId,
-        stage: Math.min(3, visit),
+        stage: visit,
         visitCount: visit,
         reducedMotion: true,
         onAnomalyChange: (evt) => {
@@ -217,6 +260,7 @@ test("within-recording timed anomalies appear at controlled seconds across visit
       assert.equal(animator.getState().visitCount, beforePause.visitCount);
       animator.resume();
       assert.equal(animator.getState().visitCount, beforePause.visitCount);
+      assert.equal(animator.getState().escalationLevel, visit);
       animator.stop();
     }
   }

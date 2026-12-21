@@ -638,6 +638,7 @@
                 <span id="server-camera-caption" data-i18n="server.bufferReady">ÖNBELLEK HAZIR</span>
                 <span id="server-camera-frame">KARE 0000</span>
               </div>
+              <p id="server-camera-evidence" class="server-interface__camera-evidence" aria-live="polite" hidden></p>
               <p id="server-camera-source-notice" class="server-interface__camera-source" data-i18n="server.animatedSceneNotice">
                 CODE-DRIVEN ANIMATED CCTV SCENE // REFERENCE IMAGE WITH SIMULATED EFFECTS (NOT AN MP4 VIDEO)
               </p>
@@ -669,6 +670,11 @@
         </div>
       </section>
     </main>
+
+    <div id="camera03-scare-overlay" class="camera03-scare-overlay" data-phase="idle" aria-hidden="true" hidden>
+      <img id="camera03-scare-image" class="camera03-scare-overlay__image" src="/assets/cam03-jumpscare.png" alt="CAM 03 unknown entity close-up" width="1375" height="588" loading="eager" decoding="async">
+      <span class="camera03-scare-overlay__white-flash" aria-hidden="true"></span>
+    </div>
 
     <noscript>
       <p class="noscript" data-i18n="home.noscript">Bu deneyim JavaScript gerektirir. JavaScript olmadan düğüm uykuda kalır.</p>

@@ -23,6 +23,7 @@ export const AUDIO_TRACKS = {
 export const SFX_TRACKS = {
   openingJumpscare: "/audio/sfx/opening-jumpscare.mp3",
   endingJumpscare: "/audio/sfx/ending-jumpscare.mp3",
+  camera03Jumpscare: "/audio/sfx/camera03-entity-jumpscare.mp3",
   serverStartup: "/audio/sfx/server-startup.mp3",
   cameraSwitch: "/audio/sfx/camera-switch.mp3",
   cameraMalfunction: "/audio/sfx/camera-malfunction.mp3",

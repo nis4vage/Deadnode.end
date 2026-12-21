@@ -1,23 +1,19 @@
 /**
  * Code-driven animated CCTV scene controller for DEAD NODE.
  * Coordinates live timestamps, irregular analog interference pulses,
- * camera-specific Visit 3 scare sequences, and clean pause/stop lifecycles.
+ * the one-time Camera 03 second-visit scare, and clean pause/stop lifecycles.
  * No continuous requestAnimationFrame canvas loop is used; CSS handles smooth
  * ambient loops while lightweight timers schedule irregular anomalies.
  */
 
 export const ESCALATION_LEVELS = [
-  { level: 1, code: "NORMAL", signalDelta: 0 },
-  { level: 2, code: "SUSPICIOUS", signalDelta: -7 },
-  { level: 3, code: "DISTURBING", signalDelta: -15 },
-  { level: 4, code: "DANGEROUS", signalDelta: -24 },
-  { level: 5, code: "CRITICAL", signalDelta: -34 },
+  { level: 1, code: "SUSPICIOUS", signalDelta: -8 },
+  { level: 2, code: "CRITICAL", signalDelta: -32 },
 ];
 
 export function getCameraEscalation(visitCount) {
-  const visits = Math.max(1, Math.floor(Number(visitCount) || 1));
-  const index = Math.min(ESCALATION_LEVELS.length - 1, visits - 1);
-  return { ...ESCALATION_LEVELS[index], visitCount: visits };
+  const visits = Math.max(1, Math.min(2, Math.floor(Number(visitCount) || 1)));
+  return { ...ESCALATION_LEVELS[visits - 1], visitCount: visits };
 }
 
 /**
@@ -27,62 +23,34 @@ export function getCameraEscalation(visitCount) {
 export const CAMERA_VISIT_ANOMALIES = {
   "01": {
     1: [
-      { id: "01-v1-flicker", kind: "light", startSec: 3, endSec: 5, freeze: false, label: "CORRIDOR FLUORESCENT INSTABILITY" },
+      { id: "01-v1-flicker", kind: "light", startSec: 2, endSec: 4, freeze: false, label: "CORRIDOR FLUORESCENT INSTABILITY" },
+      { id: "01-v1-motion", kind: "shadow", startSec: 7, endSec: 9, freeze: false, label: "UNRESOLVED MOTION AT FAR CORRIDOR EDGE" },
     ],
     2: [
-      { id: "01-v1-flicker", kind: "light", startSec: 2, endSec: 4, freeze: false, label: "CORRIDOR FLUORESCENT INSTABILITY" },
-      { id: "01-v2-shadow", kind: "shadow", startSec: 5, endSec: 8, freeze: false, label: "DISTANT SHADOW IN CORRIDOR" },
-    ],
-    3: [
-      { id: "01-v3-shift", kind: "environment", startSec: 3, endSec: 6, freeze: true, label: "CORRIDOR OBJECT SHIFT // FRAME FREEZE" },
-      { id: "01-v2-shadow", kind: "shadow", startSec: 7, endSec: 10, freeze: false, label: "DISTANT SHADOW LINGERING" },
-    ],
-    4: [
-      { id: "01-v3-shift", kind: "environment", startSec: 2, endSec: 4, freeze: false, label: "CORRIDOR LAYOUT INCONSISTENCY" },
-      { id: "01-v4-relocated-shadow", kind: "shadow", startSec: 5, endSec: 9, freeze: true, label: "SHADOW RELOCATED NEAR HUB" },
-    ],
-    5: [
-      { id: "01-v4-relocated-shadow", kind: "shadow", startSec: 2, endSec: 4, freeze: false, label: "CORRIDOR SHADOW APPROACHING" },
-      { id: "01-v5-silhouette", kind: "silhouette", startSec: 5, endSec: 9, freeze: true, label: "DISTURBING CORRIDOR SILHOUETTE DETECTED" },
+      { id: "01-v2-shadow", kind: "shadow", startSec: 2, endSec: 4, freeze: false, label: "DISTANT SHADOW CROSSES CORRIDOR" },
+      { id: "01-v2-object-shift", kind: "environment", startSec: 5, endSec: 7, freeze: true, label: "CORRIDOR OBJECT HAS CHANGED POSITION" },
+      { id: "01-v2-silhouette", kind: "silhouette", startSec: 8, endSec: 10, freeze: true, label: "THREATENING SILHOUETTE AT FAR CORRIDOR END", evidenceId: "CAM01_RELOCATED_SHADOW" },
     ],
   },
   "02": {
     1: [
-      { id: "02-v1-leds", kind: "light", startSec: 3, endSec: 5, freeze: false, label: "ORDINARY SERVER STATUS BLINK" },
+      { id: "02-v1-leds", kind: "light", startSec: 2, endSec: 4, freeze: false, label: "SERVER STATUS LIGHTS DESYNCHRONIZED" },
+      { id: "02-v1-interference", kind: "signal", startSec: 7, endSec: 9, freeze: false, label: "BRIEF ELECTRICAL SIGNAL INTERFERENCE" },
     ],
     2: [
-      { id: "02-v2-irregular-leds", kind: "light", startSec: 2, endSec: 6, freeze: false, label: "IRREGULAR RACK LED PATTERN" },
-    ],
-    3: [
-      { id: "02-v2-irregular-leds", kind: "light", startSec: 2, endSec: 4, freeze: false, label: "IRREGULAR RACK LED PATTERN" },
-      { id: "02-v3-reflection", kind: "reflection", startSec: 5, endSec: 8, freeze: true, label: "SUSPICIOUS REFLECTION ON GLASS" },
-    ],
-    4: [
-      { id: "02-v4-rack-shift", kind: "environment", startSec: 3, endSec: 6, freeze: true, label: "SERVER RACK POSITION ALTERED" },
-      { id: "02-v3-reflection", kind: "reflection", startSec: 7, endSec: 10, freeze: false, label: "REFLECTION DOES NOT MATCH ROOM" },
-    ],
-    5: [
-      { id: "02-v4-rack-shift", kind: "environment", startSec: 2, endSec: 4, freeze: false, label: "ELECTRICAL INTERFERENCE BETWEEN RACKS" },
-      { id: "02-v5-silhouette", kind: "silhouette", startSec: 5, endSec: 9, freeze: true, label: "UNEXPLAINED SILHOUETTE BETWEEN RACKS" },
+      { id: "02-v2-rack-shift", kind: "environment", startSec: 2, endSec: 4, freeze: true, label: "SERVER RACK POSITION HAS SHIFTED" },
+      { id: "02-v2-reflection", kind: "reflection", startSec: 5, endSec: 7, freeze: false, label: "REFLECTION MOVES AGAINST SERVER LIGHTS", evidenceId: "CAM02_FALSE_REFLECTION" },
+      { id: "02-v2-silhouette", kind: "silhouette", startSec: 8, endSec: 10, freeze: true, label: "MOVEMENT BETWEEN POWERED SERVER RACKS" },
     ],
   },
   "03": {
     1: [
-      { id: "03-v1-subtle", kind: "environment", startSec: 3, endSec: 5, freeze: false, label: "FAINT YARD LIGHT IRREGULARITY" },
+      { id: "03-v1-subtle", kind: "environment", startSec: 2, endSec: 4, freeze: false, label: "FAINT YARD LIGHT IRREGULARITY" },
+      { id: "03-v1-far-silhouette", kind: "creature", startSec: 7, endSec: 9, freeze: false, label: "ELONGATED FIGURE BARELY VISIBLE AT DISTANCE" },
     ],
     2: [
-      { id: "03-v2-far-silhouette", kind: "creature", startSec: 4, endSec: 7, freeze: false, label: "BARELY VISIBLE ELONGATED SILHOUETTE FAR BACK" },
-    ],
-    3: [
-      { id: "03-v3-shifted-creature", kind: "creature", startSec: 3, endSec: 7, freeze: true, label: "PALE CREATURE SHIFTED POSITION IN YARD" },
-    ],
-    4: [
-      { id: "03-v3-shifted-creature", kind: "creature", startSec: 2, endSec: 4, freeze: false, label: "ELONGATED LIMBS VISIBLE NEAR FENCE" },
-      { id: "03-v4-anatomy", kind: "creature", startSec: 5, endSec: 9, freeze: true, label: "PALE ELONGATED ANATOMY RECOGNIZABLE" },
-    ],
-    5: [
-      { id: "03-v4-anatomy", kind: "creature", startSec: 2, endSec: 4, freeze: false, label: "CREATURE TURNING TOWARD CAMERA 03" },
-      { id: "03-v5-close-creature", kind: "creature", startSec: 5, endSec: 10, freeze: true, label: "PALE ELONGATED CREATURE CLOSER TO LENS" },
+      { id: "03-v2-close-creature", kind: "creature", startSec: 3, endSec: 6, freeze: false, label: "PALE ENTITY HAS MOVED SIGNIFICANTLY CLOSER" },
+      { id: "03-v2-position-change", kind: "creature", startSec: 10, endSec: 12, freeze: true, label: "ENTITY POSITION CHANGED AFTER SIGNAL LOSS", evidenceId: "CAM03_POSITION_SHIFT" },
     ],
   },
 };
@@ -90,18 +58,8 @@ export const CAMERA_VISIT_ANOMALIES = {
 export function getCameraVisitAnomalies(cameraId, visitCount) {
   const table = CAMERA_VISIT_ANOMALIES[cameraId];
   if (!table) return [];
-  const visits = Math.max(1, Math.floor(Number(visitCount) || 1));
-  const tier = Math.min(5, visits);
-  const base = table[tier] ?? [];
-  // Later visits (6+) keep escalating timing subtly without losing continuity
-  if (visits <= 5) return base;
-  const shift = (visits - 5) % 2;
-  return base.map((event) => ({
-    ...event,
-    startSec: Math.max(1, event.startSec - shift),
-    endSec: event.endSec + 1,
-    evolved: true,
-  }));
+  const tier = Math.max(1, Math.min(2, Math.floor(Number(visitCount) || 1)));
+  return table[tier] ?? [];
 }
 
 export const CAMERA_PROFILES = {
@@ -112,12 +70,7 @@ export const CAMERA_PROFILES = {
     height: 768,
     baseTimestamp: "03:51:02",
     baseSignal: 61,
-    glitchInterval: { 1: [4200, 7600], 2: [2200, 4600], 3: [1500, 3200] },
-    scare: {
-      delayMs: 2100,
-      blackoutMs: 540,
-      revealMs: 1250,
-    },
+    glitchInterval: { 1: [5200, 8400], 2: [2800, 5200] },
   },
   "02": {
     id: "02",
@@ -126,12 +79,7 @@ export const CAMERA_PROFILES = {
     height: 1200,
     baseTimestamp: "03:14:27",
     baseSignal: 38,
-    glitchInterval: { 1: [4600, 8200], 2: [2400, 4900], 3: [1600, 3400] },
-    scare: {
-      delayMs: 2250,
-      blackoutMs: 600,
-      revealMs: 1300,
-    },
+    glitchInterval: { 1: [5400, 8600], 2: [2600, 4800] },
   },
   "03": {
     id: "03",
@@ -140,11 +88,11 @@ export const CAMERA_PROFILES = {
     height: 1200,
     baseTimestamp: "03:22:45",
     baseSignal: 14,
-    glitchInterval: { 1: [3900, 7200], 2: [2000, 4300], 3: [1400, 2900] },
+    glitchInterval: { 1: [6000, 9200], 2: [2200, 4200] },
     scare: {
-      delayMs: 2000,
-      blackoutMs: 560,
-      revealMs: 1350,
+      delayMs: 7600,
+      blackoutMs: 160,
+      revealMs: 1250,
     },
   },
 };
@@ -233,9 +181,7 @@ export function createCctvAnimator({
   }
 
   function currentStageTier() {
-    if (escalation.level <= 1) return 1;
-    if (escalation.level <= 2) return 2;
-    return 3;
+    return Math.min(2, escalation.level);
   }
 
   function evaluateTimedAnomalies(sec) {
@@ -256,6 +202,7 @@ export function createCctvAnimator({
         anomalyId: match.id,
         kind: match.kind,
         label: match.label,
+        evidenceId: match.evidenceId ?? null,
         freeze: Boolean(match.freeze) && !reducedMotion,
         firstOccurrence,
         active: true,
@@ -395,13 +342,13 @@ export function createCctvAnimator({
     active = true;
     paused = false;
     cameraId = id;
-    stage = Math.max(1, Number(nextStage) || 1);
+    stage = Math.max(1, Math.min(2, Number(nextStage) || 1));
     visitCount = Math.max(1, Number(nextVisitCount) || stage);
     escalation = getCameraEscalation(visitCount);
     activeAnomalies = getCameraVisitAnomalies(id, visitCount);
     activeAnomalyId = null;
     triggeredAnomalyIds = new Set();
-    scarePending = Boolean(scare);
+    scarePending = Boolean(scare && id === "03" && stage === 2);
     scarePhase = "idle";
     reducedMotion = Boolean(nextReduced);
     hidden = Boolean(nextHidden);

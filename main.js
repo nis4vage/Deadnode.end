@@ -6,7 +6,8 @@ import {
   loadStoryState,
   normalizeServerCommand,
   processServerCommand,
-  recordCameraScarePlayed,
+  recordCamera03ScarePlayed,
+  recordCameraEvidence,
   saveStoryState,
   recordArchiveDocumentRead,
   STORY_CLUES,
@@ -725,6 +726,9 @@ const serverCameraSignal = $("#server-camera-signal");
 const serverCameraAlert = $("#server-camera-alert");
 const serverCameraCaption = $("#server-camera-caption");
 const serverCameraFrame = $("#server-camera-frame");
+const serverCameraEvidence = $("#server-camera-evidence");
+const camera03ScareOverlay = $("#camera03-scare-overlay");
+const camera03ScareImage = $("#camera03-scare-image");
 const serverCameraScreen = $("#server-camera-screen");
 const cameraSelect03 = $("#camera-select-03");
 const cameraPlayBtn = $("#camera-play-btn");
@@ -757,12 +761,8 @@ let storyPersistenceAvailable = loadedStory.available;
 let storySaveCorrupted = loadedStory.corrupted;
 let activeCameraFeed = null;
 const CAMERA_STAGE_LABELS = [
-  "CAMERA STAGE 1 // SUBTLE ANOMALY",
-  "CAMERA STAGE 2 // FIGURE DETECTED",
-  "CAMERA STAGE 3 // CLOSE PROXIMITY",
-  "CAMERA STAGE 4 // RETURNING SIGNAL",
-  "CAMERA STAGE 5 // POSITION CHANGED",
-  "CAMERA STAGE 6 // NEW FRAMES",
+  "VISIT 01 // SUSPICIOUS",
+  "VISIT 02 // CRITICAL",
 ];
 const CAMERA_SCENES = {
   "01": {
@@ -771,17 +771,13 @@ const CAMERA_SCENES = {
     width: 1376,
     height: 768,
     alt: "Fictional animated CCTV view of the underground access tunnel and CRT computer hub",
-    scareAlert: "POWER SURGE // ALL FOUR CRT MONITORS OVERLOAD IN THE HUB.",
+    scareAlert: "CAM_01 // A THREATENING SILHOUETTE HOLDS AT THE FAR END OF THE CORRIDOR.",
     timestamp: "03:51:02",
     signal: "61%",
     clue: "MOTION ALERT // THE FIGURE IS CLOSER THAN THE LAST FRAME.",
     stages: [
-      "MOTION DELTA: 0.004 // A shadow crosses against the emergency light.",
-      "SUBJECT AT SECTOR 3 // No intervening frames show it crossing the corridor.",
-      "LENS PROXIMITY: 0.2 M // The face is not part of the corridor recording.",
-      "REVISIT 04 // The figure now stands on the camera's side of the corridor.",
-      "REVISIT 05 // A second shadow moves while the corridor remains empty.",
-      "REVISIT 06 // The timestamp advances, but the figure walks backward.",
+      "VISIT 01 // A fluorescent tube flickers; motion at the far corridor edge remains unresolved.",
+      "VISIT 02 // A shadow crosses, a cart changes position, then a silhouette holds at the distant door.",
     ],
   },
   "02": {
@@ -790,17 +786,13 @@ const CAMERA_SCENES = {
     width: 1200,
     height: 900,
     alt: "Fictional animated CCTV view of the abandoned B1 stairwell with fluorescent lighting and EXIT sign",
-    scareAlert: "FLUORESCENT FAILURE // STAIRWELL DROPS TO EMERGENCY EXIT LIGHT.",
+    scareAlert: "CAM_02 // ELECTRICAL ARC DETECTED BETWEEN THE SERVER RACKS.",
     timestamp: "03:14:27",
     signal: "38%",
     clue: "FRAME CORRUPTION // EVERY MONITOR SHOWS THE SAME FACE.",
     stages: [
-      "CRT SYNC LOST // One powered-down screen is receiving a signal.",
-      "RACK ROW C // A figure moved between two frames without crossing the aisle.",
-      "MONITOR ARRAY OVERRIDE // The face has replaced every live feed.",
-      "REVISIT 04 // A face appears on a monitor that is not connected.",
-      "REVISIT 05 // A figure moves behind the racks while its reflection stays still.",
-      "REVISIT 06 // The CRTs show this room from an angle with no camera.",
+      "VISIT 01 // Status lights desynchronize; a short electrical interference interrupts the feed.",
+      "VISIT 02 // A rack shifts, its reflection moves independently, and something crosses the aisle.",
     ],
   },
   "03": {
@@ -809,18 +801,32 @@ const CAMERA_SCENES = {
     width: 1200,
     height: 900,
     alt: "Fictional animated CCTV view of the green night-vision industrial warehouse yard with hanging chains",
-    scareAlert: "FLOODLIGHT BLOWOUT // NIGHT-VISION SIGNAL SEIZES ACROSS THE YARD.",
+    scareAlert: "CAM_03 // UNKNOWN ENTITY BREACH // PLAYBACK RECOVERED.",
     timestamp: "03:22:45",
     signal: "14%",
     clue: "UNASSIGNED SOURCE // ONE OF THE FACES IS MOUTHING YOUR LAST CHOICE.",
     stages: [
-      "SOURCE MISMATCH // A reflection appears before the room is visible.",
-      "FRAME DEPTH ERROR // The overlapping faces are moving out of sync.",
-      "VIEWER REFLECTION DETECTED // The figure is closer than the lens can focus.",
-      "REVISIT 04 // The overlapping faces move in different directions.",
-      "REVISIT 05 // The figure appears closer in every frame that is missing.",
-      "REVISIT 06 // The reflection turns toward the camera before you do.",
+      "VISIT 01 // A distant figure appears briefly beyond the hanging chains. No sudden event.",
+      "VISIT 02 // The pale entity moves closer, the signal breaks, then its position changes.",
     ],
+  },
+};
+
+const CAMERA_EVIDENCE_DETAILS = {
+  "01": {
+    evidenceId: "CAM01_RELOCATED_SHADOW",
+    taskKey: "server.cameraTask.01",
+    foundKey: "server.cameraEvidence.01",
+  },
+  "02": {
+    evidenceId: "CAM02_FALSE_REFLECTION",
+    taskKey: "server.cameraTask.02",
+    foundKey: "server.cameraEvidence.02",
+  },
+  "03": {
+    evidenceId: "CAM03_POSITION_SHIFT",
+    taskKey: "server.cameraTask.03",
+    foundKey: "server.cameraEvidence.03",
   },
 };
 
@@ -896,6 +902,7 @@ function setLanguage(language) {
   updateLocalizedDynamicText();
   updateCamera03Access();
   if (archiveVisible) renderDocumentArchive();
+  if (activeCameraFeed) updateCameraEvidenceStatus(activeCameraFeed.id);
 }
 
 document.addEventListener("click", (event) => {
@@ -1037,7 +1044,7 @@ function cancelFinalScare() {
 
 function updateCameraVisitHud(feed) {
   if (!feed) return;
-  const visits = Math.max(1, Number(feed.visits) || 1);
+  const visits = Math.max(1, Number(feed.visitCount) || 1);
   const esc = getCameraEscalation(visits);
   const visitPadded = String(visits).padStart(2, "0");
   if (serverCameraVisit) {
@@ -1052,6 +1059,20 @@ function updateCameraVisitHud(feed) {
   setLocalizedText(serverCameraSignal, `SIGNAL ${adjustedSignal}%`);
 }
 
+function updateCameraEvidenceStatus(cameraId) {
+  if (!serverCameraEvidence) return;
+  const details = CAMERA_EVIDENCE_DETAILS[cameraId];
+  if (!details) {
+    serverCameraEvidence.hidden = true;
+    return;
+  }
+  serverCameraEvidence.hidden = false;
+  setLocalizedKey(
+    serverCameraEvidence,
+    serverStoryState.cameraEvidence.includes(details.evidenceId) ? details.foundKey : details.taskKey,
+  );
+}
+
 function refreshCameraLanguage() {
   if (!activeCameraFeed || serverCamera.hidden) return;
   const feed = activeCameraFeed;
@@ -1059,6 +1080,7 @@ function refreshCameraLanguage() {
   setLocalizedText(serverCameraTitle, scene.displayTitle);
   serverCameraImage.alt = translateStoryText(scene.alt, currentLanguage);
   updateCameraVisitHud(feed);
+  updateCameraEvidenceStatus(feed.id);
   const state = cctvAnimator.getState();
   setLocalizedText(
     serverCameraCaption,
@@ -1116,6 +1138,14 @@ function clearCameraStageTransientClasses() {
   serverCameraStage.removeAttribute("data-anomaly");
 }
 
+function hideCamera03ScareOverlay() {
+  if (!camera03ScareOverlay) return;
+  camera03ScareOverlay.hidden = true;
+  camera03ScareOverlay.setAttribute("aria-hidden", "true");
+  camera03ScareOverlay.dataset.phase = "idle";
+  document.body.classList.remove("camera03-scare-active");
+}
+
 function applyCameraGlitch({ active, topPercent, heightPx, intensity }) {
   if (!serverCameraStage || !serverCameraGlitchBar) return;
   if (!active) {
@@ -1138,7 +1168,7 @@ function clearCameraAnomalyTimer() {
 }
 
 function handleCameraScarePhase({ cameraId, phase }) {
-  if (!activeCameraFeed || activeCameraFeed.id !== cameraId || !serverCameraStage) return;
+  if (cameraId !== "03" || !activeCameraFeed || activeCameraFeed.id !== cameraId || !serverCameraStage) return;
   const scene = CAMERA_SCENES[cameraId];
   if (phase === "blackout") {
     serverCameraStage.classList.remove("cctv-stage--scare-reveal");
@@ -1148,26 +1178,33 @@ function handleCameraScarePhase({ cameraId, phase }) {
   }
   if (phase === "reveal") {
     serverCameraStage.classList.remove("cctv-stage--scare-blackout");
-    serverCameraStage.classList.add("cctv-stage--scare-reveal");
-    if (!activeCameraFeed.scareTriggered) {
+    if (activeCameraFeed.scareTriggered || serverStoryState.camera03ScarePlayed) return;
+    if (!camera03ScareImage?.complete || camera03ScareImage.naturalWidth === 0) {
       activeCameraFeed.scareTriggered = true;
-      serverStoryState = recordCameraScarePlayed(serverStoryState, cameraId);
-      storyPersistenceAvailable = saveStoryState(serverStoryState);
-      horrorAudio.playCameraStageCue(cameraId, 3);
-      const anomalySfx = CAMERA_ANOMALY_SFX[cameraId];
-      if (anomalySfx) soundtrack.playSfx(anomalySfx, { gain: 0.84, cooldownMs: 400 });
-      setLocalizedText(serverCameraAlert, scene.scareAlert);
-      appendServerTerminalLine(scene.scareAlert, "red");
-      appendServerTerminalLine(scene.clue, "red");
-      if (!storyPersistenceAvailable) {
-        appendServerTerminalLine("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", "red");
-      }
-      renderStoryProgress();
+      appendServerTerminalLine(t("server.cameraScareMissing", currentLanguage), "red");
+      return;
     }
+    activeCameraFeed.scareTriggered = true;
+    serverStoryState = recordCamera03ScarePlayed(serverStoryState);
+    storyPersistenceAvailable = saveStoryState(serverStoryState);
+    camera03ScareOverlay.hidden = false;
+    camera03ScareOverlay.setAttribute("aria-hidden", "false");
+    camera03ScareOverlay.dataset.phase = "reveal";
+    document.body.classList.add("camera03-scare-active");
+    soundtrack.playSfx("camera03Jumpscare", { allowWhileSilenced: true, gain: 0.98, cooldownMs: 0 });
+    setLocalizedText(serverCameraAlert, scene.scareAlert);
+    appendServerTerminalLine(scene.scareAlert, "red");
+    appendServerTerminalLine(scene.clue, "red");
+    if (!storyPersistenceAvailable) {
+      appendServerTerminalLine(translateStoryText("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", currentLanguage), "red");
+    }
+    renderStoryProgress();
     return;
   }
   if (phase === "done") {
     serverCameraStage.classList.remove("cctv-stage--scare-blackout", "cctv-stage--scare-reveal");
+    camera03ScareOverlay.dataset.phase = "done";
+    hideCamera03ScareOverlay();
   }
 }
 
@@ -1175,6 +1212,7 @@ function renderCameraFeed(feed) {
   if (!feed) return;
   cctvAnimator.stop();
   clearCameraStageTransientClasses();
+  hideCamera03ScareOverlay();
   activeCameraFeed = { ...feed, scareTriggered: false };
   const scene = CAMERA_SCENES[feed.id];
   const imageAsset = scene.image;
@@ -1188,6 +1226,7 @@ function renderCameraFeed(feed) {
   serverCameraImage.alt = translateStoryText(scene.alt, currentLanguage);
   serverCameraTimestamp.textContent = scene.timestamp;
   updateCameraVisitHud(feed);
+  updateCameraEvidenceStatus(feed.id);
   setLocalizedText(serverCameraCaption, CAMERA_STAGE_LABELS[feed.stage - 1] ?? CAMERA_STAGE_LABELS[0]);
   setLocalizedText(serverCameraAlert, feed.anomaly ?? scene.stages[feed.stage - 1] ?? scene.stages[2]);
   if (serverCameraSourceNotice) {
@@ -1196,7 +1235,7 @@ function renderCameraFeed(feed) {
   setLocalizedText(serverCameraFrame, "FRAME 0000");
 
   if (serverCameraStage) {
-    const escalation = getCameraEscalation(feed.visits);
+    const escalation = getCameraEscalation(feed.visitCount);
     serverCameraStage.dataset.camera = feed.id;
     serverCameraStage.dataset.stage = String(feed.stage);
     serverCameraStage.dataset.visit = String(escalation.visitCount);
@@ -1221,8 +1260,12 @@ function renderCameraFeed(feed) {
   cctvAnimator.start({
     id: feed.id,
     stage: feed.stage,
-    visitCount: feed.visits,
-    scare: feed.scare && !serverStoryState.cameraScaresPlayed.includes(feed.id),
+    visitCount: feed.visitCount,
+    scare: feed.id === "03"
+      && feed.stage === 2
+      && feed.scare
+      && !serverStoryState.camera03ScarePlayed
+      && Boolean(camera03ScareImage?.complete && camera03ScareImage.naturalWidth > 0),
     reducedMotion: motionReduced || systemMotionReduced,
     hidden: document.hidden,
     onTick: ({ timestamp, frame }) => {
@@ -1231,13 +1274,27 @@ function renderCameraFeed(feed) {
     },
     onGlitch: applyCameraGlitch,
     onScarePhase: handleCameraScarePhase,
-    onAnomalyChange: ({ anomalyId, active, freeze, firstOccurrence }) => {
+    onAnomalyChange: ({ anomalyId, active, freeze, firstOccurrence, evidenceId }) => {
       if (!serverCameraStage || !activeCameraFeed || activeCameraFeed.id !== feed.id) return;
       if (active && anomalyId) {
         serverCameraStage.dataset.anomaly = anomalyId;
         serverCameraStage.classList.toggle("cctv-stage--freeze", Boolean(freeze));
         if (firstOccurrence && anomalySfx) {
           soundtrack.playSfx(anomalySfx, { gain: 0.62, cooldownMs: 500 });
+        }
+        if (firstOccurrence && evidenceId) {
+          const details = CAMERA_EVIDENCE_DETAILS[feed.id];
+          if (details && details.evidenceId === evidenceId && !serverStoryState.cameraEvidence.includes(evidenceId)) {
+            serverStoryState = recordCameraEvidence(serverStoryState, evidenceId);
+            storyPersistenceAvailable = saveStoryState(serverStoryState);
+            updateCameraEvidenceStatus(feed.id);
+            appendServerTerminalLine(t(details.foundKey, currentLanguage), "ok");
+            appendServerTerminalLine(t(details.taskKey, currentLanguage), "red");
+            if (!storyPersistenceAvailable) {
+              appendServerTerminalLine(translateStoryText("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", currentLanguage), "red");
+            }
+            renderStoryProgress();
+          }
         }
       } else {
         serverCameraStage.removeAttribute("data-anomaly");
@@ -1270,8 +1327,9 @@ function pauseCameraPlayback() {
 function closeCameraFeed() {
   clearCameraAnomalyTimer();
   cctvAnimator.stop();
+  hideCamera03ScareOverlay();
   soundtrack.setCameraAmbience(null);
-  soundtrack.stopSfx(["cameraSwitch", "cameraMalfunction", "anomalyFootsteps", "anomalyMetallic", "anomalyRadioWhisper"]);
+  soundtrack.stopSfx(["cameraSwitch", "cameraMalfunction", "camera03Jumpscare", "anomalyFootsteps", "anomalyMetallic", "anomalyRadioWhisper"]);
   clearCameraStageTransientClasses();
   activeCameraFeed = null;
   serverCamera.hidden = true;

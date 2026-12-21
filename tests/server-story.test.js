@@ -6,6 +6,8 @@ import {
   normalizeStoryState,
   processServerCommand,
   recordCameraScarePlayed,
+  recordCamera03ScarePlayed,
+  recordCameraEvidence,
   saveStoryState,
   SECRET_FILES,
   STORY_CLUES,
@@ -145,29 +147,49 @@ test("CAMERA menu and three recordings count unique views and repeat visits", ()
   assert.match(run(state, "CAMERA 99").lines[0].text, /COMMAND NOT RECOGNIZED/);
 });
 
-test("each camera progresses through six distinct visit stages and scares only once", () => {
+test("each camera caps at two visits, replay stays critical, and only CAM_03 can scare", () => {
   let state = unlockEndingPath();
   const clueCountBeforeRevisits = state.storyClues.length;
   for (const id of ["01", "02", "03"]) {
-    for (let visit = state.cameraVisitCounts[id] + 1; visit <= 6; visit += 1) {
-      const result = run(state, `CAMERA ${id}`);
-      state = result.state;
-      assert.equal(result.camera.stage, visit, `CAMERA ${id}, visit ${visit}`);
-      assert.equal(result.camera.scare, visit === 3, `CAMERA ${id}, visit ${visit}`);
-      assert.ok(result.camera.anomaly, `CAMERA ${id}, visit ${visit} should reveal a new anomaly`);
-      if (visit === 3) {
-        state = recordCameraScarePlayed(state, id);
-        assert.ok(state.cameraScaresPlayed.includes(id));
-      }
-    }
-    const laterVisit = run(state, `CAMERA ${id}`);
-    state = laterVisit.state;
-    assert.equal(laterVisit.camera.stage, 4, `CAMERA ${id} cycles through later anomaly stages`);
-    assert.equal(laterVisit.camera.scare, false, `CAMERA ${id} scare must not repeat`);
-    assert.equal(laterVisit.camera.visitCount, 7);
+    assert.equal(state.cameraVisitCounts[id], 1, `CAMERA ${id} has an independent first visit`);
+    const secondVisit = run(state, `CAMERA ${id}`);
+    state = secondVisit.state;
+    assert.equal(secondVisit.camera.stage, 2);
+    assert.equal(secondVisit.camera.visitCount, 2);
+    assert.equal(secondVisit.camera.scare, id === "03");
+    assert.ok(secondVisit.camera.anomaly);
+
+    const replay = run(state, `CAMERA ${id}`);
+    state = replay.state;
+    assert.equal(replay.camera.stage, 2);
+    assert.equal(replay.camera.visitCount, 2, "replay after visit two does not increase the saved count");
+    assert.equal(state.cameraVisitCounts[id], 2);
+    assert.equal(replay.camera.scare, id === "03");
   }
-  assert.deepEqual(state.cameraScaresPlayed, ["01", "02", "03"]);
+  state = recordCamera03ScarePlayed(state);
+  assert.equal(run(state, "CAMERA 03").camera.scare, false, "the completed special scare does not replay");
   assert.equal(state.storyClues.length, clueCountBeforeRevisits, "repeat visits do not duplicate camera clues");
+});
+
+test("new camera evidence is unique, independent from ending clues, and persistent", () => {
+  let state = startGame();
+  state = recordCameraEvidence(state, "CAM01_RELOCATED_SHADOW");
+  state = recordCameraEvidence(state, "CAM01_RELOCATED_SHADOW");
+  state = recordCameraEvidence(state, "NOT_REAL_EVIDENCE");
+  state = recordCameraEvidence(state, "CAM02_FALSE_REFLECTION");
+  assert.deepEqual(state.cameraEvidence, ["CAM01_RELOCATED_SHADOW", "CAM02_FALSE_REFLECTION"]);
+  assert.deepEqual(state.storyClues, [], "optional camera evidence does not alter ending prerequisites");
+
+  const values = new Map();
+  const storage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  state = recordCamera03ScarePlayed(state);
+  assert.equal(saveStoryState(state, storage), true);
+  const loaded = loadStoryState(storage);
+  assert.deepEqual(loaded.state.cameraEvidence, state.cameraEvidence);
+  assert.equal(loaded.state.camera03ScarePlayed, true);
+  assert.deepEqual(normalizeStoryState({ cameraVisitCounts: { "01": 100, "02": 3, "03": -4 } }).cameraVisitCounts, {
+    "01": 2, "02": 2, "03": 0,
+  });
 });
 
 test("STATUS reports accurate saved counts, decisions, clues, and fixed integrity", () => {
@@ -177,7 +199,7 @@ test("STATUS reports accurate saved counts, decisions, clues, and fixed integrit
   const text = first.lines.map(({ text: line }) => line).join(" ");
   assert.match(text, /RECORDS OPENED: 6\/6/);
   assert.match(text, /CCTV RECORDINGS VIEWED: 3\/3/);
-  assert.match(text, /CCTV VISIT STAGES: CAM_01 1\/6 \/\/ CAM_02 1\/6 \/\/ CAM_03 1\/6 \/\/ SCARES SEEN: 0\/3/);
+  assert.match(text, /CCTV VISITS: CAM_01 VISIT 01 SUSPICIOUS \/\/ CAM_02 VISIT 01 SUSPICIOUS \/\/ CAM_03 VISIT 01 SUSPICIOUS \/\/ CAM_03 JUMPSCARE: PENDING \/\/ NEW EVIDENCE: 0\/3/);
   assert.match(text, /CLUES: 6\/6/);
   assert.match(text, /TRACE: FOLLOW/);
   assert.match(text, /NISA: TRUST/);

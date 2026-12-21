@@ -64,51 +64,36 @@ const CAMERA_FEEDS = {
     title: "CAM_01 // SERVICE CORRIDOR // 03:17:08",
     lines: [
       "STATIC ████ SERVICE CORRIDOR ████ FRAME 0001",
-      "The corridor is empty. A shadow crosses against the emergency light.",
-      "FRAME 0012: the shadow stops beneath the camera and looks up.",
-      "FRAME 0013: signal lost. A voice whispers, 'you came back.'",
+      "VISIT 01: the corridor appears empty except for one unstable fluorescent tube.",
+      "VISIT 02: a distant shadow crosses; a cart changes position; a silhouette waits beyond the door.",
     ],
     anomalies: [
-      "The emergency light blinks once. A shadow crosses against its direction.",
-      "FRAME 0012: the figure stops beneath the lens and looks up.",
-      "FRAME 0013: the signal breaks as the face reaches the camera.",
-      "REVISIT 04: the figure now stands on the camera's side of the corridor.",
-      "REVISIT 05: a second shadow moves while the corridor remains empty.",
-      "REVISIT 06: the timestamp advances, but the figure walks backward.",
+      "VISIT 01 // A distant movement appears only at the edge of the emergency light.",
+      "VISIT 02 // A shadow crosses before the cart changes position; a threatening silhouette holds at the far door.",
     ],
   },
   "02": {
     title: "CAM_02 // SERVER RACKS // 03:17:41",
     lines: [
       "STATIC ████ RACK ROW C ████ FRAME 0001",
-      "A tall shape stands behind the powered-down monitors.",
-      "FRAME 0009: every CRT shows the same face, one second out of sync.",
-      "FRAME 0010: the shape is closer. No intervening frames exist.",
+      "VISIT 01: rack indicators blink out of sequence; a brief signal fault interrupts the recording.",
+      "VISIT 02: a rack shifts, its reflection moves independently, and movement crosses the aisle.",
     ],
     anomalies: [
-      "A powered-down CRT receives a signal from inside the rack.",
-      "FRAME 0009: every CRT shows the same face, one second out of sync.",
-      "FRAME 0010: the face replaces the rack lights. No intervening frames exist.",
-      "REVISIT 04: the face appears on a monitor that is not connected.",
-      "REVISIT 05: a figure moves behind the racks while its reflection stays still.",
-      "REVISIT 06: the CRTs display this room from an angle with no camera.",
+      "VISIT 01 // Rack status lights desynchronize during a short electrical interference burst.",
+      "VISIT 02 // A rack changes position, then its reflection moves without it.",
     ],
   },
   "03": {
     title: "CAM_03 // UNASSIGNED SOURCE // ARCHIVE BUFFER",
     lines: [
       "NO CAMERA REGISTERED // PLAYBACK SOURCE: UNKNOWN_NODE_57",
-      "A woman sits inside a monitor. She holds up a handwritten word: TRUST.",
-      "A second face appears over hers and mouths: DO NOT TRUST THE FIRST.",
-      "The feed records the viewer-shaped reflection, then cuts to black.",
+      "VISIT 01: the yard is empty; a distant elongated figure appears briefly beyond the chains.",
+      "VISIT 02: the entity is closer; the signal breaks, then the figure returns in a new position.",
     ],
     anomalies: [
-      "NO CAMERA REGISTERED // a reflection appears before the room loads.",
-      "A woman inside the monitor holds up a handwritten word: TRUST.",
-      "A second face mouths: DO NOT TRUST THE FIRST.",
-      "REVISIT 04: the overlapping faces move in different directions.",
-      "REVISIT 05: the figure appears closer in every frame that is missing.",
-      "REVISIT 06: the reflection turns toward the camera before you do.",
+      "VISIT 01 // A pale figure is barely visible at the yard's far edge. No sudden event occurs.",
+      "VISIT 02 // The entity shifts nearer; an abrupt signal interruption precedes its return.",
     ],
   },
 };
@@ -125,6 +110,11 @@ export const STORY_CLUES = [
 export const STORY_STORAGE_KEY = "dead-node-story-v1";
 const FILE_IDS = new Set(SECRET_FILES.map(({ id }) => id));
 const CAMERA_IDS = new Set(Object.keys(CAMERA_FEEDS));
+const CAMERA_EVIDENCE_IDS = new Set([
+  "CAM01_RELOCATED_SHADOW",
+  "CAM02_FALSE_REFLECTION",
+  "CAM03_POSITION_SHIFT",
+]);
 const CLUE_IDS = new Set(STORY_CLUES.map(({ id }) => id));
 const ENDINGS = new Set(["RESCUE NISA", "SHUT DOWN NODE", "PUBLISH EVIDENCE"]);
 const CHOICE_VALUES = {
@@ -152,6 +142,8 @@ export function createStoryState() {
     cameraDiscoveries: [],
     cameraVisitCounts: { "01": 0, "02": 0, "03": 0 },
     cameraScaresPlayed: [],
+    camera03ScarePlayed: false,
+    cameraEvidence: [],
     storyClues: [],
     choices: { nisa: null, evidence: null, signal: null },
     choiceHistory: [],
@@ -176,7 +168,8 @@ export function normalizeStoryState(value) {
   const ending = oldEndingAliases[state.ending] ?? state.ending;
   const cameraVisitCounts = Object.fromEntries([...CAMERA_IDS].map((id) => {
     const count = Number(state.cameraVisitCounts?.[id]);
-    return [id, Number.isFinite(count) ? Math.max(cameraViews.includes(id) ? 1 : 0, Math.floor(count)) : (cameraViews.includes(id) ? 1 : 0)];
+    const normalized = Number.isFinite(count) ? Math.floor(count) : (cameraViews.includes(id) ? 1 : 0);
+    return [id, Math.min(2, Math.max(cameraViews.includes(id) ? 1 : 0, normalized))];
   }));
   const cameraDiscoveries = safeUniqueList(
     [...(Array.isArray(state.cameraDiscoveries) ? state.cameraDiscoveries : []), ...cameraViews],
@@ -212,6 +205,8 @@ export function normalizeStoryState(value) {
     cameraDiscoveries,
     cameraVisitCounts,
     cameraScaresPlayed,
+    camera03ScarePlayed: Boolean(state.camera03ScarePlayed),
+    cameraEvidence: safeUniqueList(state.cameraEvidence, CAMERA_EVIDENCE_IDS),
     storyClues,
     choices,
     choiceHistory,
@@ -236,6 +231,20 @@ export function recordCameraScarePlayed(previousState, cameraId) {
   const state = normalizeStoryState(previousState);
   if (!CAMERA_IDS.has(cameraId) || state.cameraScaresPlayed.includes(cameraId)) return state;
   state.cameraScaresPlayed.push(cameraId);
+  return state;
+}
+
+export function recordCamera03ScarePlayed(previousState) {
+  const state = normalizeStoryState(previousState);
+  state.camera03ScarePlayed = true;
+  return state;
+}
+
+export function recordCameraEvidence(previousState, evidenceId) {
+  const state = normalizeStoryState(previousState);
+  if (CAMERA_EVIDENCE_IDS.has(evidenceId) && !state.cameraEvidence.includes(evidenceId)) {
+    state.cameraEvidence.push(evidenceId);
+  }
   return state;
 }
 
@@ -605,11 +614,13 @@ export function processServerCommand(previousState, rawCommand) {
     const cameraStages = ["01", "02", "03"]
       .map((id) => {
         const visits = state.cameraVisitCounts[id];
-        const stage = visits <= 3 ? visits : 4 + ((visits - 4) % 3);
-        return `CAM_${id} ${stage}/6`;
+        const stage = visits === 0
+          ? "NOT VISITED"
+          : `VISIT 0${visits} ${visits === 2 ? "CRITICAL" : "SUSPICIOUS"}`;
+        return `CAM_${id} ${stage}`;
       })
       .join(" // ");
-    result.lines.push(line(`CCTV VISIT STAGES: ${cameraStages} // SCARES SEEN: ${state.cameraScaresPlayed.length}/3`, "dim"));
+    result.lines.push(line(`CCTV VISITS: ${cameraStages} // CAM_03 JUMPSCARE: ${state.camera03ScarePlayed ? "PLAYED" : "PENDING"} // NEW EVIDENCE: ${state.cameraEvidence.length}/3`, "dim"));
     result.lines.push(line(`NISA: ${state.choices.nisa?.toUpperCase() ?? "UNDECIDED"} // CAMERA 03 FOOTAGE: ${state.choices.evidence?.toUpperCase() ?? "UNDECIDED"}`, "dim"));
     result.lines.push(line(`CLUES: ${state.storyClues.length}/6 // TRACE: ${state.choices.signal?.toUpperCase() ?? "UNRESOLVED"} // ENDING: ${state.ending ?? "NONE"}`, "dim"));
     result.lines.push(line(`FINAL INVESTIGATION: ${readiness.ready ? "COMPLETE" : readiness.missing.join(" · ")}`, readiness.ready ? "ok" : "red"));
@@ -660,9 +671,9 @@ export function processServerCommand(previousState, rawCommand) {
     const firstView = !state.cameraDiscoveries.includes(feedId);
     if (firstView) state.cameraViews.push(feedId);
     if (!state.cameraDiscoveries.includes(feedId)) state.cameraDiscoveries.push(feedId);
-    state.cameraVisitCounts[feedId] += 1;
-    const visitCount = state.cameraVisitCounts[feedId];
-    const anomalyIndex = visitCount <= 3 ? visitCount - 1 : 3 + ((visitCount - 4) % 3);
+    state.cameraVisitCounts[feedId] = Math.min(2, state.cameraVisitCounts[feedId] + 1);
+    const visitCount = Math.max(1, state.cameraVisitCounts[feedId]);
+    const anomalyIndex = visitCount - 1;
     const anomaly = feed.anomalies[anomalyIndex];
     addClue(state, CAMERA_CLUES[feedId]);
     result.camera = {
@@ -673,10 +684,10 @@ export function processServerCommand(previousState, rawCommand) {
       anomalyIndex,
       firstView,
       visitCount,
-      stage: visitCount <= 3 ? visitCount : 4 + ((visitCount - 4) % 3),
-      scare: visitCount >= 3 && !state.cameraScaresPlayed.includes(feedId),
+      stage: visitCount,
+      scare: feedId === "03" && visitCount === 2 && !state.camera03ScarePlayed,
     };
-    result.lines.push(line(`CAMERA VIEW OPENED: ${feed.title}${firstView ? "" : ` // VISIT ${visitCount} // NO DUPLICATE CLUE`}`, "white"));
+    result.lines.push(line(`CAMERA VIEW OPENED: ${feed.title} // VISIT ${String(visitCount).padStart(2, "0")} // ${visitCount === 2 ? "CRITICAL" : "SUSPICIOUS"}${firstView ? "" : " // NO DUPLICATE CORE CLUE"}`, "white"));
     result.lines.push(line("STATIC REFERENCE FRAME // NO CCTV VIDEO ASSET OR DEVICE CAMERA IS LOADED.", "dim"));
     result.lines.push(line(anomaly, firstView ? "ok" : "dim"));
     if (firstView) result.lines.push(line(`CLUE DISCOVERED: ${STORY_CLUES.find(({ id }) => id === CAMERA_CLUES[feedId]).label}.`, "ok"));
