@@ -17,6 +17,13 @@ test("Camera 03 scare uses the supplied lower-panel crop asset at its natural as
   assert.deepEqual([...image.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
   assert.equal(image.readUInt32BE(16), 1375);
   assert.equal(image.readUInt32BE(20), 588);
+
+  const optimizedImage = readFileSync(new URL("../public/assets/cam03-jumpscare.webp", import.meta.url));
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.equal(optimizedImage.toString("ascii", 0, 4), "RIFF");
+  assert.equal(optimizedImage.toString("ascii", 8, 12), "WEBP");
+  assert.match(html, /id="camera03-scare-image"[^>]*src="\/assets\/cam03-jumpscare\.webp"/);
+  assert.match(html, /id="camera03-scare-image"[^>]*width="1375" height="588"/);
 });
 
 test("Camera 02 uses the real, camera-specific server-room image", () => {
