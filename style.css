@@ -1663,14 +1663,14 @@ main {
 }
 
 .archive-viewer {
-  position: relative;
+  position: fixed;
   z-index: 150;
-  width: min(1040px, calc(100% - 24px));
+  inset: 12px;
+  width: min(1040px, calc(100vw - 24px));
+  height: calc(100dvh - 24px);
   max-height: calc(100dvh - 24px);
   display: flex;
   flex-direction: column;
-  position: fixed;
-  inset: 12px;
   margin: auto;
   background: #060908;
 }
@@ -4405,5 +4405,53 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
 
   .analytics-consent__actions .btn {
     flex: 1 1 auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .nav a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    padding-block: 8px;
+    touch-action: manipulation;
+  }
+
+  .language-picker__button {
+    min-width: 40px;
+    min-height: 44px;
+    padding-inline: 8px;
+    touch-action: manipulation;
+  }
+
+  .sound-toggle,
+  .sound-volume {
+    min-height: 44px;
+  }
+
+  .sound-toggle,
+  .btn,
+  .icon-btn,
+  .language-picker__button {
+    touch-action: manipulation;
+  }
+
+  .sound-volume input {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .server-interface__quick-commands .btn,
+  .server-interface__choices .btn,
+  .server-interface__camera-controls .btn,
+  .archive-viewer__actions .btn,
+  .analytics-consent__actions .btn,
+  .personal-viewer__foot .btn {
+    min-height: 44px;
   }
 }

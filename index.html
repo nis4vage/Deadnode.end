@@ -555,19 +555,6 @@
               <p id="document-archive-count" class="document-archive__count" aria-live="polite"></p>
               <div id="document-archive-list" class="document-archive__list" role="list"></div>
             </section>
-            <section id="archive-document-viewer" class="archive-viewer" aria-labelledby="archive-viewer-title" hidden>
-              <header class="archive-viewer__header">
-                <div>
-                  <p id="archive-viewer-meta" class="archive-viewer__meta"></p>
-                  <h2 id="archive-viewer-title">DOCUMENT</h2>
-                </div>
-                <div class="archive-viewer__actions">
-                  <a id="archive-viewer-original" class="btn btn--ghost" href="#" target="_blank" rel="noopener noreferrer" data-i18n="archive.openOriginal">OPEN ORIGINAL</a>
-                  <button id="archive-viewer-close" class="btn btn--ghost" type="button" data-i18n="archive.backToArchive">BACK TO ARCHIVE</button>
-                </div>
-              </header>
-              <div id="archive-viewer-content" class="archive-viewer__content"></div>
-            </section>
             <div id="server-story-choices" class="server-interface__choices" role="group" data-i18n-aria="server.storyChoices" aria-label="Hikâye seçimleri" hidden></div>
             <section id="server-camera" class="server-interface__camera" data-i18n-aria="server.cameraSection" aria-label="Kurmaca CCTV kaydı" hidden>
               <header class="server-interface__camera-header">
@@ -687,6 +674,19 @@
           </div>
           </div>
         </div>
+      </section>
+      <section id="archive-document-viewer" class="archive-viewer" aria-labelledby="archive-viewer-title" hidden>
+        <header class="archive-viewer__header">
+          <div>
+            <p id="archive-viewer-meta" class="archive-viewer__meta"></p>
+            <h2 id="archive-viewer-title">DOCUMENT</h2>
+          </div>
+          <div class="archive-viewer__actions">
+            <a id="archive-viewer-original" class="btn btn--ghost" href="#" target="_blank" rel="noopener noreferrer" data-i18n="archive.openOriginal">OPEN ORIGINAL</a>
+            <button id="archive-viewer-close" class="btn btn--ghost" type="button" data-i18n="archive.backToArchive">BACK TO ARCHIVE</button>
+          </div>
+        </header>
+        <div id="archive-viewer-content" class="archive-viewer__content"></div>
       </section>
     </main>
 
