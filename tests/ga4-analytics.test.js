@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   GA4_EVENT_NAMES,
+  GA4_CONSENT_STORAGE_KEY,
   GA4_MEASUREMENT_ID,
   createGa4Analytics,
+  createGa4ConsentController,
   sanitizeGa4EventParameters,
 } from "../ga4-analytics.js";
 
@@ -130,4 +132,50 @@ test("a failed Analytics script does not throw or queue later events", () => {
   assert.doesNotThrow(() => client.trackEvent("game_started"));
   assert.equal(eventCalls(browser.windowRef, "game_started").length, 0);
   assert.equal(client.trackPageView(), false);
+});
+
+test("consent-required analytics stays inactive until permission and does not duplicate its tag", () => {
+  const browser = createBrowserStub();
+  const client = createGa4Analytics({ ...browser, consentRequired: true });
+
+  assert.equal(client.initialize(), false);
+  assert.equal(client.trackEvent("game_started"), false);
+  assert.equal(browser.scripts.length, 0);
+  assert.equal(browser.windowRef.dataLayer.length, 0);
+
+  assert.equal(client.setConsent(true), true);
+  assert.equal(browser.scripts.length, 1);
+  assert.equal(eventCalls(browser.windowRef, "page_view").length, 1);
+  assert.equal(client.trackEvent("game_started"), true);
+
+  assert.equal(client.setConsent(false), true);
+  browser.windowRef.location.hash = "#unknown-server";
+  browser.windowRef.dispatch("hashchange");
+  assert.equal(eventCalls(browser.windowRef, "page_view").length, 1);
+  assert.equal(client.trackEvent("game_started"), false);
+
+  assert.equal(client.setConsent(true), true);
+  assert.equal(browser.scripts.length, 1);
+  assert.equal(eventCalls(browser.windowRef, "page_view").length, 2);
+});
+
+test("analytics preference is validated and persisted without storing player details", () => {
+  const values = new Map();
+  const changes = [];
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  };
+  const controller = createGa4ConsentController({
+    storage,
+    client: { setConsent: (granted) => changes.push(granted) },
+  });
+
+  assert.equal(controller.getConsent(), null);
+  assert.equal(controller.setConsent("yes"), false);
+  assert.equal(controller.setConsent("granted"), true);
+  assert.equal(controller.setConsent("denied"), true);
+  assert.deepEqual(changes, [true, false]);
+  assert.equal(values.get(GA4_CONSENT_STORAGE_KEY), "denied");
+  assert.deepEqual([...values.keys()], [GA4_CONSENT_STORAGE_KEY]);
 });

@@ -186,6 +186,8 @@ export function createStoryState() {
     choiceHistory: [],
     traceVisited: false,
     ending: null,
+    finalScareStarted: false,
+    finalScareRevealPlayed: false,
     finalScarePlayed: false,
     readDocumentIds: [],
   };
@@ -203,6 +205,7 @@ export function normalizeStoryState(value) {
   const legacyChoices = state.choices && typeof state.choices === "object" ? state.choices : {};
   const oldEndingAliases = { RESCUE: "RESCUE NISA", CONTAIN: "SHUT DOWN NODE", BROADCAST: "PUBLISH EVIDENCE" };
   const ending = oldEndingAliases[state.ending] ?? state.ending;
+  const normalizedEnding = ENDINGS.has(ending) ? ending : null;
   const cameraVisitCounts = Object.fromEntries([...CAMERA_IDS].map((id) => {
     const count = Number(state.cameraVisitCounts?.[id]);
     const normalized = Number.isFinite(count) ? Math.floor(count) : (cameraViews.includes(id) ? 1 : 0);
@@ -255,6 +258,15 @@ export function normalizeStoryState(value) {
   const choiceHistory = savedChoiceHistory.length
     ? savedChoiceHistory
     : Object.entries(choices).filter(([, value]) => value).map(([key, value]) => ({ key, value }));
+  const finalScarePlayed = Boolean(normalizedEnding) && (
+    typeof state.finalScarePlayed === "boolean"
+      ? state.finalScarePlayed
+      : true
+  );
+  const finalScareRevealPlayed = Boolean(normalizedEnding)
+    && Boolean(state.finalScareRevealPlayed || finalScarePlayed);
+  const finalScareStarted = Boolean(normalizedEnding)
+    && Boolean(state.finalScareStarted || finalScareRevealPlayed || finalScarePlayed);
   return {
     gameStarted: Boolean(state.gameStarted || discoveredFiles.length || cameraViews.length || state.ending || state.traceVisited || Object.values(choices).some(Boolean)),
     discoveredFiles,
@@ -269,10 +281,10 @@ export function normalizeStoryState(value) {
     choices,
     choiceHistory,
     traceVisited: Boolean(state.traceVisited || legacyChoices.signal),
-    ending: ENDINGS.has(ending) ? ending : null,
-    finalScarePlayed: typeof state.finalScarePlayed === "boolean"
-      ? state.finalScarePlayed
-      : Boolean(ENDINGS.has(ending)),
+    ending: normalizedEnding,
+    finalScareStarted,
+    finalScareRevealPlayed,
+    finalScarePlayed,
     readDocumentIds: safeUniqueList(state.readDocumentIds, ARCHIVE_DOCUMENT_IDS),
   };
 }
@@ -298,6 +310,30 @@ export function recordCamera03ScarePlayed(previousState, event = {}) {
   const withEvidence = recordCameraEvidence(state, "CAM03_ENTITY_CONTACT", event);
   withEvidence.camera03ScarePlayed = true;
   return withEvidence;
+}
+
+export function recordFinalScareStarted(previousState) {
+  const state = normalizeStoryState(previousState);
+  if (!state.ending || state.finalScarePlayed) return state;
+  state.finalScareStarted = true;
+  return state;
+}
+
+export function recordFinalScareReveal(previousState) {
+  const state = normalizeStoryState(previousState);
+  if (!state.ending || state.finalScarePlayed || state.finalScareRevealPlayed) return state;
+  state.finalScareStarted = true;
+  state.finalScareRevealPlayed = true;
+  return state;
+}
+
+export function recordFinalScareCompleted(previousState) {
+  const state = normalizeStoryState(previousState);
+  if (!state.ending || state.finalScarePlayed) return state;
+  state.finalScareStarted = true;
+  state.finalScareRevealPlayed = true;
+  state.finalScarePlayed = true;
+  return state;
 }
 
 export function recordCameraEvidence(previousState, evidenceId, event = {}) {

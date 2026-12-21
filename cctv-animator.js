@@ -74,9 +74,9 @@ export const CAMERA_PROFILES = {
   },
   "02": {
     id: "02",
-    name: "B1 STAIRWELL",
-    width: 1599,
-    height: 1200,
+    name: "SERVER ROOM",
+    width: 960,
+    height: 720,
     baseTimestamp: "03:14:27",
     baseSignal: 38,
     glitchInterval: { 1: [5400, 8600], 2: [2600, 4800] },

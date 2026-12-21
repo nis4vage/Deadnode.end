@@ -19,6 +19,15 @@ test("Camera 03 scare uses the supplied lower-panel crop asset at its natural as
   assert.equal(image.readUInt32BE(20), 588);
 });
 
+test("Camera 02 uses the real, camera-specific server-room image", () => {
+  const source = readFileSync(new URL("../main.js", import.meta.url), "utf8");
+  const image = readFileSync(new URL("../public/media/dead-node-cam02-server-room-960.webp", import.meta.url));
+  assert.match(source, /cameraImage\("dead-node-cam02-server-room", \[960\]\)/);
+  assert.match(source, /CAM_02 \/\/ SERVER ROOM/);
+  assert.equal(image.toString("ascii", 0, 4), "RIFF");
+  assert.equal(image.toString("ascii", 8, 12), "WEBP");
+});
+
 function createFakeTimers() {
   let nextId = 1;
   const timeouts = new Map();
@@ -61,8 +70,8 @@ test("camera profiles match the three supplied reference images and aspect ratio
   assert.equal(CAMERA_PROFILES["01"].height, 768);
   assert.equal(CAMERA_PROFILES["01"].baseTimestamp, "03:51:02");
 
-  assert.equal(CAMERA_PROFILES["02"].width, 1599);
-  assert.equal(CAMERA_PROFILES["02"].height, 1200);
+  assert.equal(CAMERA_PROFILES["02"].width, 960);
+  assert.equal(CAMERA_PROFILES["02"].height, 720);
   assert.equal(CAMERA_PROFILES["02"].baseTimestamp, "03:14:27");
 
   assert.equal(CAMERA_PROFILES["03"].width, 1599);
@@ -203,10 +212,10 @@ test("new animated CCTV strings have complete Turkish and English translations",
 
   for (const source of [
     "CAM_01 // ACCESS TUNNEL & HUB",
-    "CAM_02 // B1 STAIRWELL",
+    "CAM_02 // SERVER ROOM",
     "CAM_03 // WAREHOUSE YARD",
     "Fictional animated CCTV view of the underground access tunnel and CRT computer hub",
-    "Fictional animated CCTV view of the abandoned B1 stairwell with fluorescent lighting and EXIT sign",
+    "Fictional animated CCTV view down a dark server room aisle lined with server racks",
     "Fictional animated CCTV view of the green night-vision industrial warehouse yard with hanging chains",
     "VISIT 01 // SUSPICIOUS",
     "VISIT 02 // CRITICAL",

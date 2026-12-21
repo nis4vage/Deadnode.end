@@ -2,7 +2,7 @@ CAM_02 // SERVER ROOM REVIEW
 ACCESS: CAMERA_02 // INVESTIGATION COPY
 CASE: INCIDENT 57-S // FILED 2026-11-04 03:30
 
-Reference frame: public/media/dead-node-cam02-stairwell-1200.webp
+Reference frame: public/media/dead-node-cam02-server-room-960.webp
 Playback model: reference image with deterministic, code-driven overlays; not a video recording.
 
 VISIT 01 // 03:14:27

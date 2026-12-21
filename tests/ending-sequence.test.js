@@ -44,6 +44,7 @@ test("final scare holds black, reveals once, then transitions to the ending", ()
   const sequence = createFinalScareSequence({
     setTimer: clock.setTimer,
     clearTimer: clock.clearTimer,
+    now: () => clock.now,
   });
   const events = [];
   const callbacks = {
@@ -87,6 +88,7 @@ test("reduced-motion timing still holds black and cancellation clears pending ti
   const sequence = createFinalScareSequence({
     setTimer: clock.setTimer,
     clearTimer: clock.clearTimer,
+    now: () => clock.now,
   });
   const events = [];
 
@@ -104,4 +106,41 @@ test("reduced-motion timing still holds black and cancellation clears pending ti
   clock.advance(5000);
   assert.deepEqual(events, ["blackout", "face"], "cancelled callbacks must not reveal an ending later");
   assert.equal(sequence.active, false);
+});
+
+test("pausing a hidden final scare preserves its remaining phase without replaying the reveal", () => {
+  const clock = createClock();
+  const sequence = createFinalScareSequence({
+    setTimer: clock.setTimer,
+    clearTimer: clock.clearTimer,
+    now: () => clock.now,
+  });
+  const events = [];
+
+  sequence.start({
+    onBlackout: () => events.push("blackout"),
+    onReveal: () => events.push("reveal"),
+    onEnding: () => events.push("ending"),
+    onComplete: () => events.push("complete"),
+  });
+  clock.advance(1200);
+  assert.equal(sequence.pause(), true);
+  clock.advance(7000);
+  assert.deepEqual(events, ["blackout"]);
+  assert.equal(sequence.paused, true);
+
+  assert.equal(sequence.resume(), true);
+  clock.advance(FINAL_SCARE_TIMING.normal.blackout - 1200 - 1);
+  assert.deepEqual(events, ["blackout"]);
+  clock.advance(1);
+  assert.deepEqual(events, ["blackout", "reveal"]);
+
+  assert.equal(sequence.pause(), true);
+  clock.advance(5000);
+  assert.deepEqual(events, ["blackout", "reveal"]);
+  assert.equal(sequence.resume(), true);
+  clock.advance(FINAL_SCARE_TIMING.normal.face + FINAL_SCARE_TIMING.normal.transition);
+  assert.deepEqual(events, ["blackout", "reveal", "ending", "complete"]);
+  assert.equal(sequence.active, false);
+  assert.equal(clock.pendingCount, 0);
 });

@@ -1,4 +1,5 @@
 export const GA4_MEASUREMENT_ID = "G-ZXZMJKXF1P";
+export const GA4_CONSENT_STORAGE_KEY = "dead-node-ga4-consent-v1";
 
 export const GA4_EVENT_NAMES = Object.freeze([
   "game_started",
@@ -14,6 +15,7 @@ export const GA4_EVENT_NAMES = Object.freeze([
 
 const GA4_GLOBAL_KEY = "__DEAD_NODE_GA4_CLIENT__";
 const GA4_SCRIPT_ID = "dead-node-ga4-script";
+const GA4_CONSENT_CHOICES = new Set(["granted", "denied"]);
 const CAMERA_IDS = new Set(["01", "02", "03"]);
 const FILE_FORMATS = new Set(["PDF", "TXT", "LOG", "HTML", "IMAGE"]);
 const EVIDENCE_IDS = new Set([
@@ -84,16 +86,88 @@ export function sanitizeGa4EventParameters(eventName, parameters = {}) {
   return safe;
 }
 
+function resolveStorage(storage, windowRef = globalThis.window) {
+  if (storage !== undefined) return storage;
+  try {
+    return windowRef?.localStorage ?? globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function readConsent(storage) {
+  try {
+    const consent = storage?.getItem(GA4_CONSENT_STORAGE_KEY);
+    return GA4_CONSENT_CHOICES.has(consent) ? consent : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearAnalyticsCookies(documentRef, hostname) {
+  let cookieNames = [];
+  try {
+    cookieNames = String(documentRef?.cookie ?? "")
+      .split(";")
+      .map((cookie) => cookie.trim().split("=")[0])
+      .filter((name) => /^_ga(?:_|$)|^_gid$|^_gat(?:_|$)/.test(name));
+  } catch {
+    return;
+  }
+
+  const domains = [...new Set([undefined, hostname, hostname ? `.${hostname}` : undefined])];
+  for (const name of new Set(cookieNames)) {
+    for (const domain of domains) {
+      try {
+        const domainAttribute = domain ? `; Domain=${domain}` : "";
+        documentRef.cookie = `${name}=; Max-Age=0; Path=/${domainAttribute}; SameSite=Lax`;
+      } catch {
+        // Cookie deletion is best-effort; analytics stays disabled regardless.
+      }
+    }
+  }
+}
+
+export function createGa4ConsentController({
+  client,
+  storage,
+  documentRef = globalThis.document,
+  hostname = globalThis.window?.location?.hostname,
+} = {}) {
+  let consent = readConsent(storage);
+
+  function setConsent(choice) {
+    if (!GA4_CONSENT_CHOICES.has(choice)) return false;
+    consent = choice;
+    try {
+      storage?.setItem(GA4_CONSENT_STORAGE_KEY, choice);
+    } catch {
+      // The current page still respects this in-memory choice.
+    }
+    client?.setConsent(choice === "granted");
+    if (choice === "denied") clearAnalyticsCookies(documentRef, hostname);
+    return true;
+  }
+
+  return {
+    getConsent: () => consent,
+    setConsent,
+  };
+}
+
 export function createGa4Analytics({
   windowRef = globalThis.window,
   documentRef = globalThis.document,
   measurementId = GA4_MEASUREMENT_ID,
+  consentRequired = false,
+  consentGranted = !consentRequired,
 } = {}) {
   if (!windowRef || !documentRef || !measurementId) {
     return {
       initialize: () => false,
       trackEvent: () => false,
       trackPageView: () => false,
+      setConsent: () => false,
     };
   }
 
@@ -103,13 +177,10 @@ export function createGa4Analytics({
   let initialized = false;
   let loadFailed = false;
   let lastPageKey = null;
-
-  if (!Array.isArray(windowRef.dataLayer)) windowRef.dataLayer = [];
-  if (typeof windowRef.gtag !== "function") {
-    windowRef.gtag = (...args) => windowRef.dataLayer.push(args);
-  }
+  let consentIsGranted = consentRequired ? Boolean(consentGranted) : true;
 
   function send(...args) {
+    if (!consentIsGranted) return false;
     if (loadFailed && args[0] !== "config") return false;
     try {
       windowRef.gtag(...args);
@@ -136,7 +207,7 @@ export function createGa4Analytics({
   }
 
   function trackPageView() {
-    if (!initialized || loadFailed) return false;
+    if (!consentIsGranted || !initialized || loadFailed) return false;
     const page = getPageContext();
     if (page.key === lastPageKey) return false;
     lastPageKey = page.key;
@@ -149,15 +220,20 @@ export function createGa4Analytics({
 
   function trackEvent(eventName, parameters = {}) {
     const safeParameters = sanitizeGa4EventParameters(eventName, parameters);
-    if (!initialized || loadFailed || safeParameters === null) return false;
+    if (!consentIsGranted || !initialized || loadFailed || safeParameters === null) return false;
     return send("event", eventName, safeParameters);
   }
 
   function initialize() {
+    if (!consentIsGranted) return false;
     if (initialized) return true;
     initialized = true;
     windowRef[GA4_GLOBAL_KEY] = { measurementId, client };
 
+    if (!Array.isArray(windowRef.dataLayer)) windowRef.dataLayer = [];
+    if (typeof windowRef.gtag !== "function") {
+      windowRef.gtag = (...args) => windowRef.dataLayer.push(args);
+    }
     send("js", new Date());
     send("config", measurementId, {
       send_page_view: false,
@@ -191,16 +267,57 @@ export function createGa4Analytics({
     return true;
   }
 
-  const client = { initialize, trackEvent, trackPageView };
+  function setConsent(granted) {
+    const wasGranted = consentIsGranted;
+    consentIsGranted = Boolean(granted);
+    if (!consentIsGranted) return true;
+    if (!initialized) return initialize();
+    if (!wasGranted) return trackPageView();
+    return true;
+  }
+
+  const client = { initialize, trackEvent, trackPageView, setConsent };
   return client;
 }
 
 let defaultClient;
+let defaultConsentController;
 
-export function initializeGa4() {
-  if (!defaultClient) defaultClient = createGa4Analytics();
-  defaultClient.initialize();
+export function initializeGa4({ windowRef = globalThis.window, documentRef = globalThis.document, storage } = {}) {
+  if (!defaultClient) {
+    const consentStorage = resolveStorage(storage, windowRef);
+    const initialConsent = readConsent(consentStorage);
+    const analyticsClient = createGa4Analytics({
+      windowRef,
+      documentRef,
+      consentRequired: true,
+      consentGranted: initialConsent === "granted",
+    });
+    defaultConsentController = createGa4ConsentController({
+      client: analyticsClient,
+      storage: consentStorage,
+      documentRef,
+      hostname: windowRef?.location?.hostname,
+    });
+    defaultClient = {
+      initialize: analyticsClient.initialize,
+      trackEvent: analyticsClient.trackEvent,
+      trackPageView: analyticsClient.trackPageView,
+      setConsent: defaultConsentController.setConsent,
+      getConsent: defaultConsentController.getConsent,
+    };
+    if (initialConsent === "granted") analyticsClient.initialize();
+    else clearAnalyticsCookies(documentRef, windowRef?.location?.hostname);
+  }
   return defaultClient;
+}
+
+export function getGa4Consent() {
+  return initializeGa4().getConsent();
+}
+
+export function setGa4Consent(choice) {
+  return initializeGa4().setConsent(choice);
 }
 
 export function trackGa4Event(eventName, parameters) {

@@ -2172,7 +2172,7 @@ main {
 .cctv-stage[data-camera="01"][data-stage="5"] .cctv-cam01-corridor-dim,
 .cctv-stage[data-camera="01"][data-stage="6"] .cctv-cam01-corridor-dim { animation-duration: 3.4s; opacity: 0.28; }
 
-/* ---------- CAMERA 02: B1 STAIRWELL ---------- */
+/* ---------- CAMERA 02: SERVER ROOM ---------- */
 .cctv-cam02-fluoro-tube {
   left: 10%;
   top: 13.5%;
@@ -2190,28 +2190,6 @@ main {
   background: radial-gradient(ellipse at 22% 18%, rgba(0, 6, 4, 0.02), rgba(0, 6, 4, 0.52) 66%, rgba(0, 3, 2, 0.72) 100%);
   opacity: 0.14;
   animation: cctv-fluoro-wash-dip 5.4s steps(2, end) infinite;
-}
-
-.cctv-cam02-exit-glow {
-  left: 58.2%;
-  top: 19.6%;
-  width: 7.2%;
-  height: 5.4%;
-  border-radius: 4px;
-  mix-blend-mode: screen;
-  background: radial-gradient(ellipse at center, rgba(112, 255, 168, 0.54), rgba(48, 212, 118, 0.18) 58%, transparent 100%);
-  animation: cctv-exit-pulse 4.1s ease-in-out infinite;
-}
-
-.cctv-cam02-stair-shadow {
-  left: 30%;
-  top: 24%;
-  width: 38%;
-  height: 52%;
-  background: linear-gradient(128deg, rgba(0, 4, 2, 0.56) 8%, rgba(0, 6, 3, 0.24) 48%, transparent 82%);
-  opacity: 0.22;
-  transform-origin: top right;
-  animation: cctv-stair-shadow 7.8s ease-in-out infinite;
 }
 
 .cctv-cam02-void-shadow {
@@ -2234,7 +2212,7 @@ main {
 /* Visit 2+ escalation for Camera 02 */
 .cctv-stage[data-camera="02"][data-stage="2"] .cctv-cam02-fluoro-tube,
 .cctv-stage[data-camera="02"][data-stage="2"] .cctv-cam02-fluoro-wash { animation-duration: 2.8s; }
-.cctv-stage[data-camera="02"][data-stage="2"] .cctv-cam02-stair-shadow { animation-duration: 4.5s; opacity: 0.42; }
+.cctv-stage[data-camera="02"][data-stage="2"] .cctv-cam02-rack-shift { opacity: 0.42; }
 .cctv-stage[data-camera="02"][data-stage="3"] .cctv-cam02-fluoro-tube,
 .cctv-stage[data-camera="02"][data-stage="4"] .cctv-cam02-fluoro-tube,
 .cctv-stage[data-camera="02"][data-stage="5"] .cctv-cam02-fluoro-tube,
@@ -3191,7 +3169,7 @@ body.server-motion-reduced .personal-viewer__panel {
   transform: scale(1.04);
 }
 
-/* Camera 02 — Server Room / Stairwell (NO Camera 01 anomalies, NO Camera 03 creature) */
+/* Camera 02 — Server Room (NO Camera 01 anomalies, NO Camera 03 creature) */
 .cctv-cam02-rack-leds {
   inset: 18% 12% 36% 12%;
   background:
@@ -3495,7 +3473,7 @@ body.server-motion-reduced .personal-viewer__panel {
   border-color: rgba(205, 195, 150, 0.28);
   background-image:
     linear-gradient(90deg, rgba(6, 8, 8, 0.18), rgba(46, 37, 14, 0.36)),
-    url("/media/dead-node-cctv-server-room-960.webp");
+    url("/media/dead-node-server-room-960.webp");
   filter: grayscale(0.24) sepia(0.18) contrast(1.08) brightness(0.6);
 }
 
@@ -3731,19 +3709,6 @@ body.server-motion-reduced .ending-scare--reveal .ending-scare__face {
   35% { opacity: 0.62; }
   70% { opacity: 0.72; }
   72% { opacity: 0.56; }
-}
-
-@keyframes cctv-exit-pulse {
-  0%, 100% { opacity: 0.62; }
-  44% { opacity: 0.96; }
-  48% { opacity: 0.44; }
-  52% { opacity: 0.88; }
-}
-
-@keyframes cctv-stair-shadow {
-  0%, 100% { opacity: 0.2; transform: translate3d(0, 0, 0); }
-  42% { opacity: 0.44; transform: translate3d(-1.4%, 0.6%, 0); }
-  72% { opacity: 0.32; transform: translate3d(0.8%, -0.4%, 0); }
 }
 
 @keyframes cctv-void-breathe {
@@ -4340,4 +4305,105 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
   0% { opacity: 0.78; }
   45% { opacity: 0.24; }
   100% { opacity: 0; }
+}
+
+.analytics-settings {
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  font: 0.64rem var(--font-mono);
+  letter-spacing: 0.06em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.analytics-settings:hover,
+.analytics-settings:focus-visible {
+  color: var(--ok);
+}
+
+.server-interface__privacy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.analytics-consent {
+  position: fixed;
+  z-index: 9000;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: min(620px, calc(100vw - 24px));
+  max-height: min(45dvh, 380px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid rgba(61, 220, 132, 0.38);
+  background: rgba(3, 8, 6, 0.97);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.72), inset 0 0 24px rgba(61, 220, 132, 0.035);
+  color: var(--text);
+}
+
+.analytics-consent[hidden] {
+  display: none;
+}
+
+.analytics-consent__copy h2 {
+  margin: 0 0 7px;
+  color: var(--ok);
+  font: 0.75rem var(--font-mono);
+  letter-spacing: 0.1em;
+}
+
+.analytics-consent__copy p {
+  margin: 0;
+  color: rgba(224, 236, 228, 0.78);
+  font: 0.72rem/1.55 var(--font-mono);
+}
+
+.analytics-consent__copy .analytics-consent__status {
+  margin-top: 7px;
+  color: rgba(126, 226, 159, 0.82);
+  font-size: 0.64rem;
+}
+
+.analytics-consent__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.analytics-consent__actions .btn {
+  min-height: 40px;
+  padding: 8px 10px;
+  font-size: 0.62rem;
+}
+
+@media (max-width: 640px) {
+  .analytics-consent {
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    grid-template-columns: 1fr;
+    width: auto;
+    max-height: min(54dvh, 420px);
+    padding: 13px;
+  }
+
+  .analytics-consent__actions {
+    justify-content: stretch;
+  }
+
+  .analytics-consent__actions .btn {
+    flex: 1 1 auto;
+  }
 }

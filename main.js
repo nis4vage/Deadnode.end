@@ -10,6 +10,9 @@ import {
   processServerCommand,
   recordCamera03ScarePlayed,
   recordCameraEvidence,
+  recordFinalScareCompleted,
+  recordFinalScareReveal,
+  recordFinalScareStarted,
   saveStoryState,
   recordArchiveDocumentRead,
   STORY_CLUES,
@@ -27,7 +30,7 @@ import {
   t,
   translateStoryText,
 } from "./i18n.js";
-import { initializeGa4 } from "./ga4-analytics.js";
+import { getGa4Consent, initializeGa4, setGa4Consent } from "./ga4-analytics.js";
 
 const cameraImage = (name, widths) => ({
   src: `/media/${name}-${widths.at(-1)}.webp`,
@@ -36,7 +39,7 @@ const cameraImage = (name, widths) => ({
 });
 
 const cameraOneScene = cameraImage("dead-node-cam01-tunnel", [688, 1376]);
-const cameraTwoScene = cameraImage("dead-node-cam02-stairwell", [640, 1200]);
+const cameraTwoScene = cameraImage("dead-node-cam02-server-room", [960]);
 const cameraThreeScene = cameraImage("dead-node-cam03-warehouse", [640, 1200]);
 
 /* ------------------------------------------------------------
@@ -48,6 +51,45 @@ const $ = (sel) => document.querySelector(sel);
 const analytics = initializeGa4();
 let currentLanguage = getSavedLanguage();
 localizeDom(document, currentLanguage);
+
+const analyticsConsentPanel = $("#analytics-consent");
+const analyticsConsentStatus = $("#analytics-consent-status");
+
+function updateAnalyticsConsentStatus() {
+  if (!analyticsConsentStatus) return;
+  const consent = getGa4Consent();
+  const statusKey = consent === "granted"
+    ? "privacy.status.allowed"
+    : consent === "denied"
+      ? "privacy.status.denied"
+      : "privacy.status.none";
+  analyticsConsentStatus.textContent = t(statusKey, currentLanguage);
+}
+
+function showAnalyticsConsentIfNeeded(force = false) {
+  if (!analyticsConsentPanel) return;
+  updateAnalyticsConsentStatus();
+  if (force || getGa4Consent() === null) analyticsConsentPanel.hidden = false;
+}
+
+function hideAnalyticsConsent() {
+  if (analyticsConsentPanel) analyticsConsentPanel.hidden = true;
+}
+
+["#analytics-settings-home", "#analytics-settings-server"].forEach((selector) => {
+  $(selector)?.addEventListener("click", () => showAnalyticsConsentIfNeeded(true));
+});
+$("#analytics-consent-allow")?.addEventListener("click", () => {
+  setGa4Consent("granted");
+  updateAnalyticsConsentStatus();
+  hideAnalyticsConsent();
+});
+$("#analytics-consent-deny")?.addEventListener("click", () => {
+  setGa4Consent("denied");
+  updateAnalyticsConsentStatus();
+  hideAnalyticsConsent();
+});
+$("#analytics-consent-dismiss")?.addEventListener("click", hideAnalyticsConsent);
 
 /* ---------------- Clock ---------------- */
 const clockEl = $("#clock");
@@ -792,11 +834,11 @@ const CAMERA_SCENES = {
     ],
   },
   "02": {
-    displayTitle: "CAM_02 // B1 STAIRWELL",
+    displayTitle: "CAM_02 // SERVER ROOM",
     image: cameraTwoScene,
-    width: 1200,
-    height: 900,
-    alt: "Fictional animated CCTV view of the abandoned B1 stairwell with fluorescent lighting and EXIT sign",
+    width: 960,
+    height: 720,
+    alt: "Fictional animated CCTV view down a dark server room aisle lined with server racks",
     scareAlert: "CAM_02 // ELECTRICAL ARC DETECTED BETWEEN THE SERVER RACKS.",
     timestamp: "03:14:27",
     signal: "38%",
@@ -904,6 +946,7 @@ function updateLocalizedDynamicText() {
   renderStoryProgress();
   renderServerChoices(currentStoryActions, { showPersonalPhoto: currentShowPersonalPhoto });
   refreshCameraLanguage();
+  updateAnalyticsConsentStatus();
 }
 
 function setLanguage(language) {
@@ -1009,18 +1052,29 @@ function renderEnding() {
     serverEnding.hidden = true;
     return;
   }
-  if (!serverStoryState.finalScarePlayed) {
-    serverStoryState.finalScarePlayed = true;
-    storyPersistenceAvailable = saveStoryState(serverStoryState);
-    startFinalScare();
+  if (serverStoryState.finalScarePlayed) {
+    serverEnding.hidden = false;
+    serverEnding.classList.remove("server-interface__ending--arriving");
     return;
   }
-  serverEnding.hidden = false;
-  serverEnding.classList.remove("server-interface__ending--arriving");
+  if (serverStoryState.finalScareRevealPlayed) {
+    serverStoryState = recordFinalScareCompleted(serverStoryState);
+    storyPersistenceAvailable = saveStoryState(serverStoryState);
+    serverEnding.hidden = false;
+    serverEnding.classList.remove("server-interface__ending--arriving");
+    return;
+  }
+  if (!serverStoryState.finalScareStarted) {
+    serverStoryState = recordFinalScareStarted(serverStoryState);
+    storyPersistenceAvailable = saveStoryState(serverStoryState);
+  }
+  startFinalScare();
 }
 
 function startFinalScare() {
   if (!endingScare) {
+    serverStoryState = recordFinalScareCompleted(serverStoryState);
+    storyPersistenceAvailable = saveStoryState(serverStoryState);
     serverEnding.hidden = false;
     return;
   }
@@ -1040,6 +1094,9 @@ function startFinalScare() {
     onReveal: () => {
       endingScare.dataset.phase = "reveal";
       endingScare.classList.add("ending-scare--reveal");
+      if (serverStoryState.finalScareRevealPlayed) return;
+      serverStoryState = recordFinalScareReveal(serverStoryState);
+      storyPersistenceAvailable = saveStoryState(serverStoryState);
       analytics.trackEvent("jumpscare_triggered", {
         scare_type: "ending",
         ending_id: serverStoryState.ending.toLowerCase().replaceAll(" ", "_"),
@@ -1058,6 +1115,8 @@ function startFinalScare() {
 }
 
 function finishFinalScare() {
+  serverStoryState = recordFinalScareCompleted(serverStoryState);
+  storyPersistenceAvailable = saveStoryState(serverStoryState);
   endingScare.hidden = true;
   endingScare.classList.remove("ending-scare--reveal", "ending-scare--exit");
   serverInterface.inert = false;
@@ -2554,28 +2613,36 @@ if (soundEnabled) {
 document.addEventListener("visibilitychange", () => {
   cctvAnimator.setHidden(document.hidden);
   if (document.hidden) {
-    if (endingScareActive) {
-      cancelFinalScare();
-      renderEnding();
-    }
+    if (endingScareActive) finalScareSequence.pause();
     horrorAudio.suspend();
     soundtrack.suspend();
-  } else if (soundEnabled) {
-    horrorAudio.resume();
-    soundtrack.resume();
+  } else {
+    if (endingScareActive) finalScareSequence.resume();
+    if (soundEnabled) {
+      horrorAudio.resume();
+      soundtrack.resume();
+    }
   }
 });
-window.addEventListener("pagehide", () => {
-  cancelFinalScare();
+window.addEventListener("pagehide", (event) => {
+  if (endingScareActive) finalScareSequence.pause();
   clearSequence();
   cctvAnimator.stop();
-  horrorAudio.dispose();
-  soundtrack.dispose();
+  if (event.persisted) {
+    horrorAudio.suspend();
+    soundtrack.suspend();
+  } else {
+    horrorAudio.dispose();
+    soundtrack.dispose();
+  }
 });
 window.addEventListener("pageshow", (event) => {
-  if (event.persisted && soundEnabled) {
-    horrorAudio.resume();
-    soundtrack.resume();
+  if (event.persisted) {
+    if (endingScareActive) finalScareSequence.resume();
+    if (soundEnabled) {
+      horrorAudio.resume();
+      soundtrack.resume();
+    }
   }
 });
 
@@ -2617,10 +2684,16 @@ let openingIntroInitialized = false;
 function runOpeningIntro() {
   if (openingIntroInitialized || !introScare) return;
   openingIntroInitialized = true;
-  if (window.location.hash === "#unknown-server") return;
+  if (window.location.hash === "#unknown-server") {
+    showAnalyticsConsentIfNeeded();
+    return;
+  }
 
   const introParam = new URLSearchParams(window.location.search).get("intro");
-  if (introParam === "0") return;
+  if (introParam === "0") {
+    showAnalyticsConsentIfNeeded();
+    return;
+  }
   const forceIntro = introParam === "1";
   let alreadySeen = false;
   try {
@@ -2628,7 +2701,10 @@ function runOpeningIntro() {
   } catch {
     alreadySeen = false;
   }
-  if (alreadySeen && !forceIntro) return;
+  if (alreadySeen && !forceIntro) {
+    showAnalyticsConsentIfNeeded();
+    return;
+  }
 
   let finished = false;
   const INTRO_CLASSES = [
@@ -2683,6 +2759,7 @@ function runOpeningIntro() {
     horrorAudio.resumeAfterOpeningScare();
     soundtrack.setScene("opening", { fadeMs: 1200 });
     soundtrack.setSilenced(false, { fadeMs: 1200 });
+    showAnalyticsConsentIfNeeded();
   }
 
   function onIntroKey(e) {

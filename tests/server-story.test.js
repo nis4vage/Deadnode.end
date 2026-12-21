@@ -9,6 +9,9 @@ import {
   recordCameraScarePlayed,
   recordCamera03ScarePlayed,
   recordCameraEvidence,
+  recordFinalScareCompleted,
+  recordFinalScareReveal,
+  recordFinalScareStarted,
   recordArchiveDocumentRead,
   saveStoryState,
   SECRET_FILES,
@@ -399,20 +402,43 @@ test("local storage restores every state category and sanitizes invalid values",
   assert.equal(saveStoryState(progress, { setItem: () => { throw new Error("blocked"); } }), false);
 });
 
-test("final scare playback is saved once and legacy completed endings do not replay it", () => {
+test("final scare start, reveal, and completion persist as separate phases", () => {
   const values = new Map();
   const storage = {
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value),
   };
-  const state = createStoryState();
+  let state = { ...createStoryState(), ending: "PUBLISH EVIDENCE" };
   assert.equal(state.finalScarePlayed, false);
-  state.ending = "PUBLISH EVIDENCE";
-  state.finalScarePlayed = true;
+
+  state = recordFinalScareStarted(state);
+  assert.equal(state.finalScareStarted, true);
+  assert.equal(state.finalScareRevealPlayed, false);
+  assert.equal(state.finalScarePlayed, false);
+  assert.equal(normalizeStoryState({ ending: "RESCUE NISA" }).finalScarePlayed, true);
+  assert.equal(normalizeStoryState({ ending: "RESCUE NISA" }).finalScareStarted, true);
+  assert.equal(saveStoryState(state, storage), true);
+  let loaded = loadStoryState(storage);
+  assert.equal(loaded.state.finalScareStarted, true);
+  assert.equal(loaded.state.finalScareRevealPlayed, false);
+  assert.equal(loaded.state.finalScarePlayed, false);
+
+  state = recordFinalScareReveal(state);
+  assert.equal(state.finalScareRevealPlayed, true);
+  assert.equal(state.finalScarePlayed, false);
+  assert.equal(saveStoryState(state, storage), true);
+  loaded = loadStoryState(storage);
+  assert.equal(loaded.state.finalScareRevealPlayed, true);
+  assert.equal(loaded.state.finalScarePlayed, false);
+
+  state = recordFinalScareCompleted(state);
+  assert.equal(state.finalScarePlayed, true);
   assert.equal(saveStoryState(state, storage), true);
   assert.equal(loadStoryState(storage).state.finalScarePlayed, true);
-  assert.equal(normalizeStoryState({ ending: "RESCUE NISA" }).finalScarePlayed, true);
-  assert.equal(normalizeStoryState({ ending: "SHUT DOWN NODE", finalScarePlayed: false }).finalScarePlayed, false);
+  const unplayed = normalizeStoryState({ ending: "SHUT DOWN NODE", finalScarePlayed: false });
+  assert.equal(unplayed.finalScareStarted, false);
+  assert.equal(unplayed.finalScareRevealPlayed, false);
+  assert.equal(unplayed.finalScarePlayed, false);
 });
 
 test("EXIT leaves the local game state intact and unknown commands fail explicitly", () => {

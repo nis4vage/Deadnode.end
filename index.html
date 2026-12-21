@@ -51,7 +51,9 @@
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="DEAD NODE" />
-    <meta property="og:image" content="/media/dead-node-social-card.webp" />
+    <link rel="canonical" href="https://deadnode.com.tr/" />
+    <meta property="og:url" content="https://deadnode.com.tr/" />
+    <meta property="og:image" content="https://deadnode.com.tr/media/dead-node-social-card.webp" />
     <meta property="og:image:type" content="image/webp" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -59,7 +61,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="DEAD NODE | Analog Horror Server Archive" />
     <meta name="twitter:description" content="Investigate hidden files and fictional CCTV inside a corrupted server archive. Choose carefully; three endings wait in DEAD NODE." />
-    <meta name="twitter:image" content="/media/dead-node-social-card.webp" />
+    <meta name="twitter:image" content="https://deadnode.com.tr/media/dead-node-social-card.webp" />
   </head>
   <body>
     <!-- Film grain + scanline overlays -->
@@ -348,6 +350,9 @@
     <footer class="footer">
       <span data-i18n="home.footer">DEAD_NODE ARŞİVİ // YALNIZCA EĞLENCE AMAÇLI — TÜM SİSTEMLER SİMÜLASYONDUR</span>
       <span id="session-id">SESSION ——</span>
+      <button id="analytics-settings-home" class="analytics-settings" type="button" data-i18n="privacy.settings">
+        ANALİTİK TERCİHLERİ
+      </button>
     </footer>
 
     <!-- ============ MODAL: CONNECT SEQUENCE ============ -->
@@ -606,12 +611,10 @@
                     <span class="cctv-anomaly cctv-cam01-shifted-detail"></span>
                     <span class="cctv-anomaly cctv-cam01-corridor-silhouette"></span>
                   </div>
-                  <!-- Camera 02: B1 Stairwell -->
+                  <!-- Camera 02: Server Room -->
                   <div id="cctv-layers-02" class="cctv-layers cctv-layers--02" aria-hidden="true" hidden>
                     <span class="cctv-cam02-fluoro-tube"></span>
                     <span class="cctv-cam02-fluoro-wash"></span>
-                    <span class="cctv-cam02-exit-glow"></span>
-                    <span class="cctv-cam02-stair-shadow"></span>
                     <span class="cctv-cam02-void-shadow"></span>
                     <span class="cctv-cam02-blackout-surge"></span>
                     <span class="cctv-anomaly cctv-cam02-rack-leds"></span>
@@ -676,7 +679,12 @@
               <input id="server-terminal-input" class="server-interface__command-input" type="text" name="command" data-i18n-placeholder="server.commandPlaceholder" data-i18n-aria="server.typeCommand" placeholder="BAŞLAMAK İÇİN YARDIM YAZ" aria-label="Bir terminal komutu yaz" spellcheck="false" autocapitalize="characters" enterkeyhint="send">
               <button class="btn btn--primary" type="submit" data-i18n="server.execute">ÇALIŞTIR</button>
             </form>
+          <div class="server-interface__privacy">
             <p class="server-interface__hint" data-i18n="server.archiveOnly">YALNIZCA SİMÜLASYON // CİHAZA, KAMERAYA VEYA DOSYALARA ERİŞİLMEZ</p>
+            <button id="analytics-settings-server" class="analytics-settings" type="button" data-i18n="privacy.settings">
+              ANALİTİK TERCİHLERİ
+            </button>
+          </div>
           </div>
         </div>
       </section>
@@ -686,6 +694,28 @@
       <img id="camera03-scare-image" class="camera03-scare-overlay__image" src="/assets/cam03-jumpscare.png" alt="CAM 03 unknown entity close-up" width="1375" height="588" loading="eager" decoding="async">
       <span class="camera03-scare-overlay__white-flash" aria-hidden="true"></span>
     </div>
+
+    <aside id="analytics-consent" class="analytics-consent" aria-labelledby="analytics-consent-title" hidden>
+      <div class="analytics-consent__copy">
+        <h2 id="analytics-consent-title" data-i18n="privacy.title">İSTEĞE BAĞLI ANALİTİK</h2>
+        <p data-i18n="privacy.copy">
+          Analitik yalnızca izin verirseniz yüklenir. Tercihinizi daha sonra değiştirebilirsiniz.
+          Kişisel dosya içerikleri Analytics'e gönderilmez.
+        </p>
+        <p id="analytics-consent-status" class="analytics-consent__status" aria-live="polite"></p>
+      </div>
+      <div class="analytics-consent__actions">
+        <button id="analytics-consent-allow" class="btn btn--primary" type="button" data-i18n="privacy.allow">
+          İZİN VER
+        </button>
+        <button id="analytics-consent-deny" class="btn btn--ghost" type="button" data-i18n="privacy.deny">
+          REDDET
+        </button>
+        <button id="analytics-consent-dismiss" class="btn btn--ghost" type="button" data-i18n="privacy.dismiss">
+          ŞİMDİ DEĞİL
+        </button>
+      </div>
+    </aside>
 
     <noscript>
       <p class="noscript" data-i18n="home.noscript">Bu deneyim JavaScript gerektirir. JavaScript olmadan düğüm uykuda kalır.</p>
