@@ -881,6 +881,8 @@ function translateChoiceNarrative(text, language) {
 
 function translateEndingAvailability(value, language) {
   const known = {
+    SELECTED: "SEÇİLDİ",
+    DISABLED: "DEVRE DIŞI",
     "TRUST + FOLLOW + PRESERVE": "NİSA'YA GÜVEN + SİNYALİ TAKİP ET + GÖRÜNTÜYÜ KORU",
     "REPORT + SEVER": "NİSA'YI BİLDİR + BAĞLANTIYI KES",
     "PRESERVE + 3 STORY FILES": "GÖRÜNTÜYÜ KORU + ÜÇ HİKÂYE DOSYASINI OKU",
@@ -900,6 +902,7 @@ export function translateStoryText(value, language = "en") {
     [/^OPEN (.+) IN THE FILE EXPLORER TO VERIFY AND RECORD THE FILE READ\.$/, (_, file) => `${file} dosyasını açıp okundu olarak kaydetmek için FILE EXPLORER üzerinden aç.`],
     [/^! FILE NOT FOUND \/\/ ONLY THE THREE STORY FILES AND NISAHMET🤍 ARE IN THE PLAYER ARCHIVE\.$/, () => "! DOSYA BULUNAMADI // OYUNCU ARŞİVİNDE YALNIZCA ÜÇ HİKÂYE DOSYASI VE NISAHMET🤍 BULUNUR."],
     [/^! FILE NOT IN PLAYER ARCHIVE \/\/ OPEN FILES TO VIEW THE AVAILABLE STORY DOCUMENTS\.$/, () => "! OYUNCU ARŞİVİNDE DEĞİL // MEVCUT HİKÂYE BELGELERİNİ GÖRMEK İÇİN FILES BÖLÜMÜNÜ AÇ."],
+    [/^ENDING ALREADY RECORDED: (.+)$/, (_, ending) => `SON ZATEN KAYDEDİLDİ: ${translateStoryText(ending, language)}`],
     [/^Choose whether to TRUST NISA or REPORT NISA after reviewing the personnel record\.$/, () => "Personel kaydını inceledikten sonra NİSA'YA GÜVEN veya NİSA'YI BİLDİR seçimini yap."],
     [/^Read SURVEILLANCE_LOG_004\.log to review the two critical camera events\.$/, () => "İki kritik kamera olayını incelemek için SURVEILLANCE_LOG_004.log dosyasını oku."],
     [/^Run TRACE, then choose FOLLOW SIGNAL or SEVER LINK\.$/, () => "TRACE çalıştır; ardından FOLLOW SIGNAL veya SEVER LINK seç."],

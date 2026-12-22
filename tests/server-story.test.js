@@ -395,20 +395,20 @@ test("Nisa choice changes the Mirror Map unlock route without creating a dead en
   assert.equal(openStoryFile(state, "MIRROR_MAP").readDocumentIds.includes("mirror-map"), true);
 });
 
-test("RESCUE NISA ending requires trust, follow, and preserved footage", () => {
-  const state = unlockEndingPath();
+test("RESCUE NISA ending can be selected after the opposite earlier decisions", () => {
+  const state = unlockEndingPath({ nisa: "REPORT NISA", signal: "SEVER LINK", evidence: "PURGE FOOTAGE" });
+  assert.deepEqual(run(state, "STATUS").actions.map(({ disabled }) => disabled), [false, false, false]);
   const ending = run(state, "CHOOSE RESCUE NISA");
   assert.equal(ending.state.ending, "RESCUE NISA");
   assert.equal(ending.state.finalScarePlayed, false, "a newly reached ending should play the finale once");
+  assert.deepEqual(ending.state.choiceHistory, state.choiceHistory);
   assert.match(ending.lines[0].text, /ENDING 01/);
   assert.ok(ending.state.storyClues.length >= 6);
   assert.match(run(ending.state, "STATUS").lines.map(({ text }) => text).join(" "), /ENDING: RESCUE NISA/);
-
-  const reported = unlockEndingPath({ nisa: "REPORT NISA" });
-  assert.match(run(reported, "CHOOSE RESCUE NISA").lines[0].text, /RESCUE NISA LOCKED/);
+  assert.deepEqual(ending.actions.map(({ disabled }) => disabled), [true, true, true]);
 });
 
-test("SHUT DOWN NODE ending requires report and sever, and is reachable", () => {
+test("SHUT DOWN NODE ending can be selected after the opposite earlier decisions", () => {
   const state = unlockEndingPath({ nisa: "REPORT NISA", signal: "SEVER LINK", evidence: "PURGE FOOTAGE" });
   const ending = run(state, "CHOOSE SHUT DOWN NODE");
   assert.equal(ending.state.ending, "SHUT DOWN NODE");
@@ -416,16 +416,48 @@ test("SHUT DOWN NODE ending requires report and sever, and is reachable", () => 
   assert.match(ending.lines[0].text, /ENDING 02/);
 
   const trusting = unlockEndingPath({ nisa: "TRUST NISA", signal: "FOLLOW SIGNAL" });
-  assert.match(run(trusting, "CHOOSE SHUT DOWN NODE").lines[0].text, /REPORT NISA AND CHOOSE SEVER LINK/);
+  assert.equal(run(trusting, "CHOOSE SHUT DOWN NODE").state.ending, "SHUT DOWN NODE");
 });
 
-test("PUBLISH EVIDENCE requires preserved footage and is reachable", () => {
-  const state = unlockEndingPath();
+test("PUBLISH EVIDENCE can be selected regardless of earlier route and footage choices", () => {
+  const state = unlockEndingPath({ nisa: "REPORT NISA", signal: "SEVER LINK", evidence: "PURGE FOOTAGE" });
   const ending = run(state, "CHOOSE PUBLISH EVIDENCE");
   assert.equal(ending.state.ending, "PUBLISH EVIDENCE");
   assert.equal(ending.state.finalScarePlayed, false, "a newly reached ending should play the finale once");
-  const purged = unlockEndingPath({ evidence: "PURGE FOOTAGE" });
-  assert.match(run(purged, "CHOOSE PUBLISH EVIDENCE").lines[0].text, /PRESERVE CAMERA 03 FOOTAGE/);
+  assert.deepEqual(ending.actions.map(({ disabled }) => disabled), [true, true, true]);
+});
+
+test("all three final choices stay active with prior decisions saved, then prevent a second ending", () => {
+  const scenarios = [
+    { nisa: "REPORT NISA", signal: "SEVER LINK", evidence: "PURGE FOOTAGE", ending: "RESCUE NISA" },
+    { nisa: "TRUST NISA", signal: "FOLLOW SIGNAL", evidence: "PURGE FOOTAGE", ending: "SHUT DOWN NODE" },
+    { nisa: "REPORT NISA", signal: "SEVER LINK", evidence: "PURGE FOOTAGE", ending: "PUBLISH EVIDENCE" },
+  ];
+  for (const { ending: selectedEnding, ...choices } of scenarios) {
+    let state = unlockEndingPath(choices);
+    const previousChoiceHistory = state.choiceHistory;
+    const available = run(state, "STATUS").actions;
+    assert.deepEqual(available.map(({ label }) => label), ["RESCUE NISA", "SHUT DOWN NODE", "PUBLISH EVIDENCE"]);
+    assert.ok(available.every(({ disabled }) => !disabled), `${selectedEnding} should be clickable`);
+
+    const selected = run(state, `CHOOSE ${selectedEnding}`);
+    assert.equal(selected.state.ending, selectedEnding);
+    assert.deepEqual(selected.state.choiceHistory, previousChoiceHistory);
+    assert.ok(selected.actions.every(({ disabled }) => disabled));
+
+    const otherEnding = scenarios.find(({ ending }) => ending !== selectedEnding).ending;
+    const duplicate = run(selected.state, `CHOOSE ${otherEnding}`);
+    assert.equal(duplicate.state.ending, selectedEnding, "a saved ending cannot be replaced");
+    assert.match(duplicate.lines[0].text, /SESSION TERMINATED/);
+    assert.ok(duplicate.actions.every(({ disabled }) => disabled));
+  }
+});
+
+test("changing an earlier signal choice keeps both decisions in history and leaves endings available", () => {
+  let state = unlockEndingPath({ nisa: "REPORT NISA", signal: "SEVER LINK", evidence: "PURGE FOOTAGE" });
+  state = run(state, "CHOOSE FOLLOW SIGNAL").state;
+  assert.deepEqual(state.choiceHistory.filter(({ key }) => key === "signal").map(({ value }) => value), ["sever", "follow"]);
+  assert.ok(run(state, "STATUS").actions.every(({ disabled }) => !disabled));
 });
 
 test("local storage restores every state category and sanitizes invalid values", () => {
