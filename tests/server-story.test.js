@@ -4,6 +4,7 @@ import {
   createStoryState,
   getInvestigationTasks,
   getNextObjective,
+  canOpenCamera03,
   loadStoryState,
   normalizeStoryState,
   processServerCommand,
@@ -19,6 +20,7 @@ import {
   STORY_CLUES,
   STORY_STORAGE_KEY,
 } from "../server-story.js";
+import { getArchiveDocumentForStoryFile } from "../document-archive.js";
 
 function run(state, command) {
   return processServerCommand(state, command);
@@ -27,8 +29,13 @@ function run(state, command) {
 function advance(state, ...commands) {
   let result;
   for (const command of commands) {
-    result = run(state, command);
-    state = result.state;
+    if (/^READ /i.test(command)) {
+      state = openStoryFile(state, command.slice(5).trim());
+      result = { state };
+    } else {
+      result = run(state, command);
+      state = result.state;
+    }
   }
   return { state, result };
 }
@@ -41,13 +48,20 @@ function readArchiveDocuments(state, ...ids) {
   return ids.reduce((current, id) => recordArchiveDocumentRead(current, id), state);
 }
 
+function openStoryFile(state, storyFile) {
+  const document = getArchiveDocumentForStoryFile(storyFile);
+  const result = run(state, `READ ${storyFile}`);
+  if (!document || result.lines.some(({ text }) => text.startsWith("!"))) return result.state;
+  return recordArchiveDocumentRead(result.state, document.id);
+}
+
 function advanceToIncident(state) {
-  if (!state.discoveredFiles.includes("BOOT.LOG")) state = run(state, "READ BOOT.LOG").state;
-  if (!state.discoveredFiles.includes("NISA.MEMO")) state = run(state, "READ NISA.MEMO").state;
+  if (!state.readDocumentIds.includes("boot-log")) state = openStoryFile(state, "BOOT.LOG");
+  if (!state.readDocumentIds.includes("nisa-memo")) state = openStoryFile(state, "NISA.MEMO");
   for (const id of ["01", "02"]) {
     if (!state.cameraViews.includes(id)) state = run(state, `CAMERA ${id}`).state;
   }
-  if (!state.discoveredFiles.includes("CAM_INDEX")) state = run(state, "READ CAM_INDEX").state;
+  if (!state.readDocumentIds.includes("cam-index")) state = openStoryFile(state, "CAM_INDEX");
   state = readArchiveDocuments(state, "cam01-review", "cam02-review");
   for (const [cameraId, evidenceId] of [
     ["01", "CAM01_RELOCATED_SHADOW"],
@@ -62,7 +76,7 @@ function advanceToIncident(state) {
     "cam02-server-analysis",
     "surveillance-log-004",
   );
-  if (!state.discoveredFiles.includes("INCIDENT_57")) state = run(state, "READ INCIDENT_57").state;
+  if (!state.readDocumentIds.includes("incident-57")) state = openStoryFile(state, "INCIDENT_57");
   return state;
 }
 
@@ -70,7 +84,7 @@ function reachMirrorMap(state, signal = state.choices.nisa === "report" ? "SEVER
   state = advanceToIncident(state);
   state = run(state, "TRACE").state;
   state = run(state, `CHOOSE ${signal}`).state;
-  return run(state, "READ MIRROR_MAP").state;
+  return openStoryFile(state, "MIRROR_MAP");
 }
 
 function stateAtCamera03FirstVisit({ nisa = "TRUST NISA", signal = nisa === "REPORT NISA" ? "SEVER LINK" : "FOLLOW SIGNAL" } = {}) {
@@ -79,7 +93,7 @@ function stateAtCamera03FirstVisit({ nisa = "TRUST NISA", signal = nisa === "REP
   state = advanceToIncident(state);
   state = run(state, "TRACE").state;
   state = run(state, `CHOOSE ${signal}`).state;
-  state = run(state, "READ MIRROR_MAP").state;
+  state = openStoryFile(state, "MIRROR_MAP");
   return run(state, "CAMERA 03").state;
 }
 
@@ -94,7 +108,7 @@ function unlockEndingPath({
   state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
   state = readArchiveDocuments(state, "cam03-contact-log", "cam03-entity-report", "unknown-signal-report");
   state = run(state, `CHOOSE ${evidence}`).state;
-  return run(state, "READ LAST_PACKET").state;
+  return openStoryFile(state, "LAST_PACKET");
 }
 
 test("HELP and START explain and begin a fictional investigation", () => {
@@ -111,41 +125,52 @@ test("HELP and START explain and begin a fictional investigation", () => {
   assert.match(started.lines.map(({ text }) => text).join(" "), /SESSION 57 IS LISTENING/);
 });
 
-test("the six story records unlock through the CCTV evidence and report loop", () => {
+test("the six story records map to real FILES documents and unlock through evidence", () => {
   assert.equal(SECRET_FILES.length, 6);
   assert.equal(STORY_CLUES.length, 6);
   let state = startGame();
   const initial = run(state, "FILES");
-  for (const file of SECRET_FILES) assert.ok(initial.lines.some(({ text }) => text.includes(file.id)));
-  assert.match(initial.lines.find(({ text }) => text.includes("NISA.MEMO")).text, /READ BOOT\.LOG FIRST/);
+  for (const file of SECRET_FILES) {
+    const document = getArchiveDocumentForStoryFile(file.id);
+    assert.ok(document, `${file.id} maps to a real archive document`);
+    assert.ok(initial.lines.some(({ text }) => text.includes(document.fileName)));
+  }
+  assert.match(initial.lines.find(({ text }) => text.includes("NISA.MEMO.txt")).text, /READ BOOT\.LOG\.txt/);
   assert.equal(initial.actions.find((action) => action.command === "READ BOOT.LOG").disabled, false);
   assert.ok(initial.actions.some((action) => action.disabled));
 
   state = run(state, "READ BOOT.LOG").state;
-  assert.match(run(state, "READ CAM_INDEX").lines[0].text, /READ NISA\.MEMO FIRST/);
-  state = run(state, "READ NISA.MEMO").state;
-  assert.match(run(state, "READ CAM_INDEX").lines[0].text, /VIEW CAMERA 01 AND CAMERA 02/);
+  assert.ok(!state.readDocumentIds.includes("boot-log"), "typing a command is not counted as opening the actual Explorer file");
+  assert.match(getNextObjective(state), /BOOT\.LOG\.txt in FILES/);
+  state = openStoryFile(state, "BOOT.LOG");
+  assert.match(run(state, "READ CAM_INDEX").lines[0].text, /READ NISA\.MEMO\.txt/);
+  state = openStoryFile(state, "NISA.MEMO");
+  assert.match(run(state, "READ CAM_INDEX").lines[0].text, /VIEW CAMERAS 01 \+ 02/);
   state = advance(state, "CAMERA 01", "CAMERA 02").state;
-  state = run(state, "READ CAM_INDEX").state;
+  state = readArchiveDocuments(state, "cam01-review", "cam02-review");
+  state = openStoryFile(state, "CAM_INDEX");
   assert.match(run(state, "READ INCIDENT_57").lines[0].text, /REVISIT CAMERAS 01 AND 02/);
   state = advance(state, "CAMERA 01", "CAMERA 02").state;
   state = recordCameraEvidence(state, "CAM01_RELOCATED_SHADOW");
   state = recordCameraEvidence(state, "CAM02_FALSE_REFLECTION");
   assert.match(run(state, "READ INCIDENT_57").lines[0].text, /READ SURVEILLANCE_LOG_004\.log/);
-  state = readArchiveDocuments(state, "surveillance-log-004");
-  state = run(state, "READ INCIDENT_57").state;
-  assert.match(run(state, "READ MIRROR_MAP").lines[0].text, /RUN TRACE FIRST/);
+  state = readArchiveDocuments(state, "cam01-incident-report", "cam02-server-analysis", "surveillance-log-004");
+  state = openStoryFile(state, "INCIDENT_57");
+  assert.match(run(state, "READ MIRROR_MAP").lines[0].text, /RUN TRACE/);
   state = advance(state, "TRACE", "CHOOSE TRUST NISA", "CHOOSE FOLLOW SIGNAL").state;
-  state = run(state, "READ MIRROR_MAP").state;
-  assert.match(run(state, "READ LAST_PACKET").lines[0].text, /VIEW CAMERA 03/);
+  state = openStoryFile(state, "MIRROR_MAP");
+  assert.equal(canOpenCamera03(state), true);
+  assert.match(run(state, "READ LAST_PACKET").lines[0].text, /ARCHIVE THE CAM_03 CONTACT/);
   state = advance(state, "CAMERA 03", "CHOOSE PRESERVE FOOTAGE").state;
-  assert.match(run(state, "READ LAST_PACKET").lines[0].text, /REPLAY CAMERA 03/);
+  assert.match(run(state, "READ LAST_PACKET").lines[0].text, /ARCHIVE THE CAM_03 CONTACT/);
   state = run(state, "CAMERA 03").state;
   state = recordCameraEvidence(state, "CAM03_POSITION_SHIFT");
   state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
   state = readArchiveDocuments(state, "cam03-contact-log", "cam03-entity-report", "unknown-signal-report");
+  state = recordCameraEvidence(state, "CAM03_ENTITY_CONTACT");
   const lastPacket = run(state, "READ LAST_PACKET");
   assert.match(lastPacket.lines.map(({ text }) => text).join(" "), /two voices speaking/);
+  state = recordArchiveDocumentRead(lastPacket.state, "last-packet");
   assert.equal(lastPacket.state.discoveredFiles.length, 6);
   assert.equal(lastPacket.state.storyClues.length, 6);
 });
@@ -168,7 +193,7 @@ test("CAMERA menu and three recordings count unique views and repeat visits", ()
   const menu = run(state, "CAMERA");
   assert.equal(menu.actions.length, 3);
   assert.equal(menu.actions.find(({ command }) => command === "CAMERA 03").disabled, true);
-  assert.match(run(state, "CAMERA 03").lines[0].text, /READ MIRROR_MAP FIRST/);
+  assert.match(run(state, "CAMERA 03").lines[0].text, /READ MIRROR_MAP\.txt IN FILES FIRST/);
   for (const id of ["01", "02"]) {
     const result = run(state, `CAMERA ${id}`);
     assert.equal(result.camera.id, id);
@@ -249,6 +274,23 @@ test("new camera evidence is unique, independent from ending clues, and persiste
   });
 });
 
+test("CAM_03 requires the actual MIRROR_MAP file read, while legacy saves keep prior access", () => {
+  const currentSaveWithStoryFlagOnly = normalizeStoryState({
+    ...createStoryState(),
+    gameStarted: true,
+    discoveredFiles: ["MIRROR_MAP"],
+  });
+  assert.equal(canOpenCamera03(currentSaveWithStoryFlagOnly), false);
+  assert.match(run(currentSaveWithStoryFlagOnly, "CAMERA 03").lines[0].text, /CAMERA_03 IS SEALED/);
+
+  const legacySave = normalizeStoryState({
+    gameStarted: true,
+    discoveredFiles: ["MIRROR_MAP"],
+    cameraViews: ["01", "02"],
+  });
+  assert.equal(canOpenCamera03(legacySave), true, "old saves that already read MIRROR_MAP retain the access they had");
+});
+
 test("investigation tasks derive persistent completion from visits, documents, and contact evidence", () => {
   let state = stateAtCamera03FirstVisit();
   const taskStatus = (current) => Object.fromEntries(
@@ -271,32 +313,38 @@ test("investigation tasks derive persistent completion from visits, documents, a
   assert.equal(taskStatus(state)["entity-records"], "complete");
 });
 
-test("the three visible dossiers preserve the investigation flow without hidden-file dead ends", () => {
+test("FILE EXPLORER tasks point to available, independently readable story documents", () => {
   let state = advance(startGame(), "READ BOOT.LOG", "READ NISA.MEMO").state;
   state = recordArchiveDocumentRead(state, "personnel-disappearance");
   state = run(state, "CAMERA 01").state;
   state = run(state, "CAMERA 02").state;
+  assert.match(getNextObjective(state), /CAMERA_01_REVIEW\.txt and CAMERA_02_REVIEW\.txt/);
+  state = readArchiveDocuments(state, "cam01-review", "cam02-review");
   assert.match(getNextObjective(state), /Read CAM_INDEX/);
 
-  state = run(state, "READ CAM_INDEX").state;
+  state = openStoryFile(state, "CAM_INDEX");
   assert.match(getNextObjective(state), /Replay CAMERA 01/);
   state = recordCameraEvidence(state, "CAM01_RELOCATED_SHADOW");
   assert.match(getNextObjective(state), /Replay CAMERA 02/);
   state = recordCameraEvidence(state, "CAM02_FALSE_REFLECTION");
-  assert.match(getNextObjective(state), /CAMERA_01_INCIDENT_REPORT\.pdf/);
+  assert.match(getNextObjective(state), /CAMERA_01_INCIDENT_REPORT\.pdf.*CAMERA_02_SERVER_ANALYSIS\.pdf.*SURVEILLANCE_LOG_004\.log/);
 
   state = recordArchiveDocumentRead(state, "surveillance-log-004");
-  assert.ok(state.readDocumentIds.includes("cam01-incident-report"));
-  assert.ok(state.readDocumentIds.includes("cam02-server-analysis"));
-  assert.match(getNextObjective(state), /Open INCIDENT_57/);
+  assert.ok(!state.readDocumentIds.includes("cam01-incident-report"));
+  assert.ok(!state.readDocumentIds.includes("cam02-server-analysis"));
+  assert.match(getNextObjective(state), /CAMERA_01_INCIDENT_REPORT\.pdf/);
+  state = readArchiveDocuments(state, "cam01-incident-report", "cam02-server-analysis");
+  assert.match(getNextObjective(state), /Open INCIDENT_57\.txt/);
+  state = openStoryFile(state, "INCIDENT_57");
+  assert.match(getNextObjective(state), /Run TRACE/);
 
   let contact = stateAtCamera03FirstVisit();
   contact = run(contact, "CAMERA 03").state;
   contact = recordCamera03ScarePlayed(contact, { timestamp: "03:22:52" });
   contact = recordArchiveDocumentRead(contact, "cam03-contact-log");
-  assert.ok(contact.readDocumentIds.includes("cam03-entity-report"));
-  assert.ok(contact.readDocumentIds.includes("unknown-signal-report"));
-  assert.match(getNextObjective(contact), /Choose PRESERVE FOOTAGE or PURGE FOOTAGE/);
+  assert.ok(!contact.readDocumentIds.includes("cam03-entity-report"));
+  assert.ok(!contact.readDocumentIds.includes("unknown-signal-report"));
+  assert.match(getNextObjective(contact), /CAMERA_03_UNKNOWN_ENTITY\.pdf/);
 });
 
 test("STATUS reports accurate saved counts, decisions, clues, and fixed integrity", () => {
@@ -365,13 +413,14 @@ test("Nisa choice changes the Mirror Map unlock route without creating a dead en
   let state = advance(startGame(), "READ BOOT.LOG", "READ NISA.MEMO", "CHOOSE TRUST NISA").state;
   state = advanceToIncident(state);
   state = advance(state, "TRACE", "CHOOSE SEVER LINK").state;
-  assert.match(run(state, "READ MIRROR_MAP").lines[0].text, /TRUST NISA, THEN CHOOSE FOLLOW SIGNAL/);
+  assert.match(run(state, "READ MIRROR_MAP").lines[0].text, /MIRROR_MAP IS SEALED/);
   state = run(state, "CHOOSE FOLLOW SIGNAL").state;
-  assert.equal(run(state, "READ MIRROR_MAP").state.discoveredFiles.includes("MIRROR_MAP"), true);
+  state = openStoryFile(state, "MIRROR_MAP");
+  assert.equal(state.readDocumentIds.includes("mirror-map"), true);
 
   state = run(state, "CHOOSE REPORT NISA").state;
   state = run(state, "CHOOSE SEVER LINK").state;
-  assert.equal(run(state, "READ MIRROR_MAP").state.discoveredFiles.includes("MIRROR_MAP"), true);
+  assert.equal(openStoryFile(state, "MIRROR_MAP").readDocumentIds.includes("mirror-map"), true);
 });
 
 test("RESCUE NISA ending requires trust, follow, and preserved footage", () => {

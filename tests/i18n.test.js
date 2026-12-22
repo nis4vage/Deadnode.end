@@ -21,6 +21,7 @@ import {
   STORY_CLUES,
   STORY_STORAGE_KEY,
 } from "../server-story.js";
+import { getArchiveDocumentForStoryFile } from "../document-archive.js";
 
 const memoryStorage = () => {
   const values = new Map();
@@ -34,31 +35,41 @@ const memoryStorage = () => {
 function makeEndingReadyStoryState({ ending } = {}) {
   const run = (state, command) => processServerCommand(state, command).state;
   const readDocs = (state, ...ids) => ids.reduce((current, id) => recordArchiveDocumentRead(current, id), state);
+  const openStoryFile = (state, fileId) => {
+    const doc = getArchiveDocumentForStoryFile(fileId);
+    const opened = processServerCommand(state, `READ ${fileId}`);
+    return doc && !opened.lines.some(({ text }) => text.startsWith("!"))
+      ? recordArchiveDocumentRead(opened.state, doc.id)
+      : opened.state;
+  };
   const route = ending === "SHUT DOWN NODE"
     ? { nisa: "REPORT NISA", signal: "SEVER LINK" }
     : { nisa: "TRUST NISA", signal: "FOLLOW SIGNAL" };
   let state = createStoryState();
-  for (const command of [
-    "START INVESTIGATION", "READ BOOT.LOG", "READ NISA.MEMO", `CHOOSE ${route.nisa}`,
-    "CAMERA 01", "CAMERA 02", "READ CAM_INDEX",
-  ]) state = run(state, command);
+  state = run(state, "START INVESTIGATION");
+  state = openStoryFile(state, "BOOT.LOG");
+  state = openStoryFile(state, "NISA.MEMO");
+  state = run(state, `CHOOSE ${route.nisa}`);
+  state = run(state, "CAMERA 01");
+  state = run(state, "CAMERA 02");
   state = readDocs(state, "cam01-review", "cam02-review");
+  state = openStoryFile(state, "CAM_INDEX");
   state = run(state, "CAMERA 01");
   state = recordCameraEvidence(state, "CAM01_RELOCATED_SHADOW");
   state = run(state, "CAMERA 02");
   state = recordCameraEvidence(state, "CAM02_FALSE_REFLECTION");
   state = readDocs(state, "cam01-incident-report", "cam02-server-analysis", "surveillance-log-004");
-  state = run(state, "READ INCIDENT_57");
+  state = openStoryFile(state, "INCIDENT_57");
   state = run(state, "TRACE");
   state = run(state, `CHOOSE ${route.signal}`);
-  state = run(state, "READ MIRROR_MAP");
+  state = openStoryFile(state, "MIRROR_MAP");
   state = run(state, "CAMERA 03");
   state = run(state, "CAMERA 03");
   state = recordCameraEvidence(state, "CAM03_POSITION_SHIFT");
   state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
   state = readDocs(state, "cam03-contact-log", "cam03-entity-report", "unknown-signal-report");
   state = run(state, "CHOOSE PRESERVE FOOTAGE");
-  state = run(state, "READ LAST_PACKET");
+  state = openStoryFile(state, "LAST_PACKET");
   return ending ? processServerCommand(state, `CHOOSE ${ending}`) : state;
 }
 

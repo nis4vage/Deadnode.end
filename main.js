@@ -2,6 +2,7 @@ import "./style.css";
 import {
   createStoryState,
   CAMERA_EVIDENCE_DEFINITIONS,
+  canOpenCamera03,
   getCurrentChapter,
   getInvestigationTasks,
   getNextObjective,
@@ -1173,7 +1174,7 @@ function renderRecordingList() {
   };
   for (const id of ["01", "02", "03"]) {
     const visits = serverStoryState.cameraVisitCounts[id];
-    const locked = id === "03" && !serverStoryState.discoveredFiles.includes("MIRROR_MAP");
+    const locked = id === "03" && !canOpenCamera03(serverStoryState);
     const card = document.createElement("article");
     card.className = "server-recording-card";
     card.dataset.camera = id;
@@ -1566,7 +1567,7 @@ function updateCameraBankStatus() {
     const count = serverStoryState.cameraVisitCounts[id];
     const status = cameraBankStatuses[id];
     if (status) {
-      status.textContent = id === "03" && !serverStoryState.discoveredFiles.includes("MIRROR_MAP")
+      status.textContent = id === "03" && !canOpenCamera03(serverStoryState)
         ? "SEALED"
         : count === 0
           ? "NOT VISITED"
@@ -1737,7 +1738,7 @@ function setLocalizedKey(element, key) {
 }
 
 function updateCamera03Access() {
-  const locked = !serverStoryState.discoveredFiles.includes("MIRROR_MAP");
+  const locked = !canOpenCamera03(serverStoryState);
   [cameraSelect03, cameraBankSelect03].forEach((button) => {
     if (!button) return;
     button.disabled = locked;
@@ -2681,35 +2682,6 @@ const archiveFileSizes = new Map();
 const archiveSizeRequests = new Set();
 const visibleArchiveDocumentIds = new Set(VISIBLE_ARCHIVE_DOCUMENT_IDS);
 const visibleArchiveDocuments = ARCHIVE_DOCUMENTS.filter((doc) => visibleArchiveDocumentIds.has(doc.id));
-const PERSONNEL_RECORD_TEXT = `PERSONNEL DISAPPEARANCE REVIEW // OPERATOR 57
-ACCESS: PERSONNEL-3 | CASE: INCIDENT 57 | FILE DATE: 2026-11-04
-
-Subject: Nisa, archive operator and author of NISA.MEMO.txt.
-Assigned station: Mirror Segment 7 control room. Credential: NISA / MAINT-57.
-
-TIMELINE
-03:17:08 - Power bus C reports zero load while the archive continues drawing current.
-03:17:12 - The disabled NISA maintenance account authenticates successfully.
-03:18:01 - Personnel exit counter records three departures; reconstructed stills
-            show four silhouettes. The additional silhouette appears only between dropped frames.
-03:22:45 - An unassigned buffer begins a recording without a registered camera.
-
-CAMERA REFERENCES
-CAM_01 / SERVICE CORRIDOR: the shadow is absent from the first image and relocates
-            during the second-visit anomaly window. The feed contains no CAM_03 entity image.
-CAM_02 / RACK ROW C: a reflection moves before the rack position changes.
-CAM_03 / UNASSIGNED BUFFER: no physical camera serial or lens identifier exists.
-
-FINDING
-The archive cannot confirm Nisa's physical location. The log proves that her
-disabled credential and the three-versus-four exit discrepancy share a timebase.
-It does not establish a physical disappearance or identify the additional silhouette.
-
-RECOMMENDED INVESTIGATION
-Compare the first and critical visits of CAM_01 and CAM_02. Read the review reports
-before replaying; later event windows are staged and deterministic within the game.
-
-DEAD NODE // FICTIONAL ARCHIVE DOCUMENT // NO REAL PERSONNEL DATA`;
 
 function requestArchiveFileSize(doc) {
   if (archiveFileSizes.has(doc.id) || archiveSizeRequests.has(doc.id)) return;
@@ -2779,18 +2751,21 @@ function renderDocumentArchive() {
     const status = getArchiveDocumentStatus(doc, serverStoryState);
     const row = document.createElement("button");
     row.type = "button";
-    row.className = `file-manager__row${status.locked ? " is-locked" : ""}${selectedArchiveId === doc.id ? " is-selected" : ""}`;
+    row.className = `file-manager__row${status.locked || !status.openable ? " is-locked" : ""}${selectedArchiveId === doc.id ? " is-selected" : ""}`;
     row.setAttribute("role", "option");
     row.setAttribute("aria-selected", String(selectedArchiveId === doc.id));
     row.dataset.fileId = doc.id;
-    row.dataset.locked = String(status.locked);
-    row.setAttribute("aria-label", `${doc.fileName}, ${doc.format}, ${doc.date}, ${status.locked ? `locked: ${status.reason}` : status.read ? "read" : "unread"}`);
+    row.dataset.locked = String(status.locked || !status.openable);
+    row.dataset.openable = String(status.openable);
+    row.setAttribute("aria-label", `${doc.fileName}, ${doc.format}, ${doc.date}, ${status.locked ? `locked: ${status.reason}` : !status.openable ? "unsupported format" : status.read ? "read" : "unread"}`);
     const name = document.createElement("span");
     name.className = "file-manager__name";
     const icon = document.createElement("span");
     icon.className = `file-manager__icon file-manager__icon--${doc.format.toLowerCase()}`;
     icon.setAttribute("aria-hidden", "true");
-    icon.textContent = doc.format === "PDF" ? "PDF" : doc.format === "LOG" ? "LOG" : doc.format === "IMAGE" ? "IMG" : "TXT";
+    icon.textContent = doc.format === "PDF" || doc.format === "LOG" || doc.format === "HTML"
+      ? doc.format
+      : doc.format === "IMAGE" ? "IMG" : "TXT";
     const filename = document.createElement("span");
     filename.textContent = doc.fileName;
     name.append(icon, filename);
@@ -2802,8 +2777,8 @@ function renderDocumentArchive() {
     const size = document.createElement("span");
     size.textContent = Number.isFinite(bytes) ? `${bytes.toLocaleString()} B` : archiveSizeRequests.has(doc.id) ? "…" : "—";
     const access = document.createElement("span");
-    access.className = status.locked ? "file-manager__access file-manager__access--locked" : "file-manager__access";
-    access.textContent = status.locked ? "LOCKED" : status.read ? "READ" : "UNREAD";
+    access.className = status.locked || !status.openable ? "file-manager__access file-manager__access--locked" : "file-manager__access";
+    access.textContent = status.locked ? "LOCKED" : !status.openable ? "UNSUPPORTED" : status.read ? "READ" : "UNREAD";
     row.append(name, type, date, size, access);
     fileManagerItems.appendChild(row);
   });
@@ -2815,8 +2790,8 @@ function renderDocumentArchive() {
         : "DOUBLE-CLICK A FILE TO OPEN // DOUBLE-TAP ON TOUCH";
   }
   if (documentArchiveCount) {
-    const totalFiles = VISIBLE_ARCHIVE_DOCUMENT_IDS.length + 1;
-    documentArchiveCount.textContent = `LOCAL DISK // ${totalFiles} FILES // 3 STORY RECORDS + PRIVATE MEMORY`;
+    const systemFiles = VISIBLE_ARCHIVE_DOCUMENT_IDS.length;
+    documentArchiveCount.textContent = `LOCAL DISK // ${systemFiles + 1} FILES // ${systemFiles} SYSTEM DOCUMENTS + NISAHMET🤍`;
   }
 
   // Nisahmet🤍 remains the original special card and click handler, outside the ordinary file rows.
@@ -2862,21 +2837,27 @@ function renderDocumentArchive() {
 
 async function openArchiveDocument(doc) {
   const status = getArchiveDocumentStatus(doc, serverStoryState);
-  if (status.locked || !archiveDocumentViewer?.hidden) return;
+  if (status.locked || !status.openable || !archiveDocumentViewer?.hidden) return;
   setWorkspaceTab("files");
-  if (doc.storyFile) runServerCommand(`READ ${doc.storyFile}`);
-  serverStoryState = recordArchiveDocumentRead(serverStoryState, doc.id);
-  storyPersistenceAvailable = saveStoryState(serverStoryState);
-  if (!doc.storyFile) appendServerTerminalLine(`ARCHIVE RECORD READ // ${doc.fileName}.`, "ok");
-  renderStoryProgress();
-  renderDocumentArchive();
   documentArchive.hidden = true;
   archiveDocumentViewer.hidden = false;
   const loadToken = ++archiveViewerLoadToken;
+  let readRecorded = false;
   archiveViewerTitle.textContent = doc.fileName;
   archiveViewerMeta.textContent = `${doc.date} · ACCESS ${doc.access}`;
   archiveViewerApp.textContent = getFileViewerApplication(doc.format);
   archiveViewerContent.replaceChildren();
+  const recordSuccessfulOpen = () => {
+    if (readRecorded || loadToken !== archiveViewerLoadToken || archiveDocumentViewer.hidden) return;
+    readRecorded = true;
+    if (doc.storyFile) runServerCommand(`READ ${doc.storyFile}`);
+    serverStoryState = recordArchiveDocumentRead(serverStoryState, doc.id);
+    storyPersistenceAvailable = saveStoryState(serverStoryState);
+    if (!doc.storyFile) appendServerTerminalLine(`ARCHIVE RECORD READ // ${doc.fileName}.`, "ok");
+    renderStoryProgress();
+    renderDocumentArchive();
+    analytics.trackEvent("file_opened", { file_format: doc.format });
+  };
   try {
     const response = await fetch(doc.path, { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -2890,24 +2871,37 @@ async function openArchiveDocument(doc) {
       image.className = "computer-app__image";
       image.src = doc.path;
       image.alt = doc.title;
-      image.addEventListener("load", () => analytics.trackEvent("file_opened", { file_format: doc.format }), { once: true });
+      image.addEventListener("load", recordSuccessfulOpen, { once: true });
       image.addEventListener("error", showArchiveLoadError, { once: true });
       archiveViewerContent.appendChild(image);
       updateWorkspaceBackButton();
       return;
     }
-    let content = doc.format === "PDF" && doc.id === "personnel-disappearance"
-      ? PERSONNEL_RECORD_TEXT
-      : new TextDecoder().decode(fileManagerBytes);
-    if (doc.id === "personnel-disappearance" && doc.format === "PDF") {
-      content = PERSONNEL_RECORD_TEXT;
-    } else {
-      content = renderArchiveTextContent(doc, content, serverStoryState);
+    if (doc.format === "PDF") {
+      const bytes = new Uint8Array(fileManagerBytes);
+      const header = new TextDecoder().decode(bytes.slice(0, 8));
+      const trailer = new TextDecoder().decode(bytes.slice(-Math.min(bytes.length, 1024)));
+      if (!header.startsWith("%PDF-") || !trailer.includes("%%EOF")) {
+        throw new Error("The response is not a complete PDF document.");
+      }
+      const pdf = document.createElement("iframe");
+      pdf.className = "computer-app__pdf";
+      pdf.title = doc.fileName;
+      pdf.src = doc.path;
+      pdf.addEventListener("load", recordSuccessfulOpen, { once: true });
+      pdf.addEventListener("error", showArchiveLoadError, { once: true });
+      archiveViewerContent.appendChild(pdf);
+      updateWorkspaceBackButton();
+      return;
     }
+    let content = new TextDecoder("utf-8", { fatal: false }).decode(fileManagerBytes);
+    if (!content.trim()) throw new Error("The file is empty.");
+    content = renderArchiveTextContent(doc, content, serverStoryState);
     if (doc.format === "HTML") {
       const parsed = new DOMParser().parseFromString(content, "text/html");
       content = parsed.body.textContent ?? parsed.documentElement.textContent ?? "";
     }
+    if (!content.trim()) throw new Error("The file has no readable content.");
     if (doc.format === "LOG") {
       const log = document.createElement("div");
       log.className = "computer-app__log";
@@ -2927,7 +2921,7 @@ async function openArchiveDocument(doc) {
       paper.textContent = content;
       archiveViewerContent.appendChild(paper);
     }
-    analytics.trackEvent("file_opened", { file_format: doc.format });
+    recordSuccessfulOpen();
   } catch {
     if (loadToken === archiveViewerLoadToken && !archiveDocumentViewer.hidden) showArchiveLoadError();
   }

@@ -1,2 +1,3 @@
 - [Mobile Lighthouse variance](lighthouse-mobile-variance.md) — compare repeated production-build mobile runs; TBT can vary while LCP and CLS stay steady.
 - [Archive voice recordings](archive-voice-recordings.md) — the standalone archive clips use original synthesized dialogue, not camera ambience or human performances.
+- [Archive read-state migration](archive-read-state-migration.md) — keep real file opens separate from story flags while migrating old saves without relocking prior progress.

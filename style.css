@@ -5414,6 +5414,15 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
   object-fit: contain;
 }
 
+.computer-app__pdf {
+  display: block;
+  width: 100%;
+  min-height: min(72dvh, 820px);
+  height: min(72dvh, 820px);
+  border: 1px solid #414a42;
+  background: #e3e2d9;
+}
+
 /* Anomaly, entity, recording and incoming-message workstations. */
 .server-anomaly-log {
   max-height: none;
