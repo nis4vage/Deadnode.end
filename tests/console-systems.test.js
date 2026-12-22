@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import {
   AUDIO_RECORDINGS,
+  VIDEO_RECORDINGS,
   CONSOLE_STORAGE_KEY,
   createConsoleState,
   getAvailableAudioRecordings,
@@ -80,16 +83,22 @@ test("anomaly and transmission records are idempotent and bounded", () => {
 });
 
 test("archive recordings are unique, real media files with staged unlocks and persisted listen state", () => {
-  assert.equal(AUDIO_RECORDINGS.length, 4);
-  assert.equal(new Set(AUDIO_RECORDINGS.map(({ src }) => src)).size, 4);
+  assert.equal(AUDIO_RECORDINGS.length, 9);
+  assert.equal(new Set(AUDIO_RECORDINGS.map(({ src }) => src)).size, AUDIO_RECORDINGS.length);
   assert.ok(AUDIO_RECORDINGS.every(({ src, source }) => src.startsWith("/audio/recordings/") && !/CAM_0[123].*(MIC|AMBIENCE)/i.test(source)));
 
   const earlyStory = { gameStarted: true, cameraViews: [], cameraEvidence: [] };
   const early = getAvailableAudioRecordings(earlyStory, createConsoleState());
-  assert.deepEqual(early.filter(({ unlocked }) => unlocked).map(({ id }) => id), ["REC-001"]);
+  assert.deepEqual(
+    early.filter(({ unlocked }) => unlocked).map(({ id }) => id),
+    ["REC-001", "ORIGINAL-AUD-001", "ORIGINAL-AUD-002", "ORIGINAL-AUD-003", "ORIGINAL-AUD-004", "ORIGINAL-AUD-005"],
+  );
 
   const afterCamera01 = getAvailableAudioRecordings({ ...earlyStory, cameraViews: ["01"] }, createConsoleState());
-  assert.deepEqual(afterCamera01.filter(({ unlocked }) => unlocked).map(({ id }) => id), ["REC-001", "REC-002"]);
+  assert.deepEqual(
+    afterCamera01.filter(({ unlocked }) => unlocked).map(({ id }) => id),
+    ["REC-001", "REC-002", "ORIGINAL-AUD-001", "ORIGINAL-AUD-002", "ORIGINAL-AUD-003", "ORIGINAL-AUD-004", "ORIGINAL-AUD-005"],
+  );
   const afterReflection = getAvailableAudioRecordings({
     ...earlyStory,
     cameraViews: ["01", "02"],
@@ -105,15 +114,37 @@ test("archive recordings are unique, real media files with staged unlocks and pe
   assert.ok(afterContact.find(({ id }) => id === "REC-004").unlocked);
 
   const listened = recordAudioRecordingPlayed(createConsoleState(), "REC-001");
-  const repeated = recordAudioRecordingPlayed(listened, "REC-001");
-  assert.deepEqual(repeated.playedAudioRecordings, ["REC-001"]);
-  const storage = storageWith(JSON.stringify(listened));
-  assert.deepEqual(loadConsoleState(storage).state.playedAudioRecordings, ["REC-001"]);
+  const withOriginal = recordAudioRecordingPlayed(listened, "ORIGINAL-AUD-001");
+  const repeated = recordAudioRecordingPlayed(withOriginal, "ORIGINAL-AUD-001");
+  assert.deepEqual(repeated.playedAudioRecordings, ["REC-001", "ORIGINAL-AUD-001"]);
+  const storage = storageWith(JSON.stringify(withOriginal));
+  assert.deepEqual(loadConsoleState(storage).state.playedAudioRecordings, ["REC-001", "ORIGINAL-AUD-001"]);
   assert.deepEqual(
     normalizeConsoleState({ readTransmissions: ["node-buffer"] }).playedAudioRecordings,
     [],
     "older console saves remain valid without archive listen fields",
   );
+});
+
+test("user-supplied audio and video catalogs point to distinct original media in public assets", () => {
+  const originalAudio = AUDIO_RECORDINGS.filter(({ id }) => id.startsWith("ORIGINAL-AUD-"));
+  assert.equal(originalAudio.length, 5);
+  assert.deepEqual(originalAudio.map(({ durationSeconds }) => Math.round(durationSeconds)), [9, 41, 28, 12, 11]);
+  assert.equal(new Set(AUDIO_RECORDINGS.map(({ src }) => src)).size, AUDIO_RECORDINGS.length);
+  for (const recording of originalAudio) {
+    const diskPath = path.join(process.cwd(), "public", recording.src.replace(/^\//, ""));
+    assert.ok(fs.existsSync(diskPath), `missing original audio: ${diskPath}`);
+    assert.ok(fs.statSync(diskPath).size > 50_000);
+  }
+
+  assert.equal(VIDEO_RECORDINGS.length, 4);
+  assert.deepEqual(VIDEO_RECORDINGS.map(({ durationSeconds }) => Math.round(durationSeconds)), [63, 15, 28, 30]);
+  assert.equal(new Set(VIDEO_RECORDINGS.map(({ src }) => src)).size, VIDEO_RECORDINGS.length);
+  for (const recording of VIDEO_RECORDINGS) {
+    const diskPath = path.join(process.cwd(), "public", recording.src.replace(/^\//, ""));
+    assert.ok(fs.existsSync(diskPath), `missing original video: ${diskPath}`);
+    assert.ok(fs.statSync(diskPath).size > 200_000);
+  }
 });
 
 test("file manager lists only immediate folders and files and supports search", () => {

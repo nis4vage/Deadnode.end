@@ -76,7 +76,7 @@ test("all eight original soundtrack and ambient MP3 assets exist in public/audio
 });
 
 test("each archive recording has a distinct playable MP3 file", () => {
-  assert.equal(AUDIO_RECORDINGS.length, 4);
+  assert.equal(AUDIO_RECORDINGS.length, 9);
   const sources = new Set();
   const digests = new Set();
   for (const recording of AUDIO_RECORDINGS) {
@@ -91,6 +91,26 @@ test("each archive recording has a distinct playable MP3 file", () => {
     assert.ok(!digests.has(digest), `archive recording content is duplicated: ${recording.src}`);
     digests.add(digest);
   }
+});
+
+test("recording volume can be adjusted independently of the game's master levels", () => {
+  const env = createFakeAudioEnv();
+  const mgr = createSoundtrackManager({
+    isEnabled: () => true,
+    createAudio: env.createAudio,
+    setIntervalFn: env.setIntervalFn,
+    clearIntervalFn: env.clearIntervalFn,
+  });
+  mgr.unlock();
+  const audio = mgr.playRecording("ORIGINAL-AUD-001", {
+    src: "/audio/recordings/original/midnight-hour-broadcast.mp3",
+    gain: 0.58,
+  });
+  assert.ok(audio);
+  assert.equal(mgr.setRecordingVolume("ORIGINAL-AUD-001", 0.2), true);
+  assert.equal(audio._sfxGain, 0.2);
+  assert.equal(mgr.setRecordingVolume("ANOTHER-ID", 0.9), false);
+  mgr.stopRecording("ORIGINAL-AUD-001", { resumeScene: false });
 });
 
 test("gameplay background music stays continuous across chapters and camera switches without restarting", () => {

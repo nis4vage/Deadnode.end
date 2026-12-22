@@ -14,6 +14,7 @@ test("seven requested workstation sections have panels and the ending has no sep
   assert.doesNotMatch(html, /data-workspace-tab="(?:audio|control|system)"/);
   assert.match(html, /id="workspace-back"/);
   assert.match(html, /id="server-audio-recording-list"/);
+  assert.match(html, /id="server-video-recording-list"/);
   assert.doesNotMatch(html, /id="ending-scare"/);
   assert.doesNotMatch(main, /createFinalScareSequence|startFinalScare\(/);
 });
@@ -43,6 +44,10 @@ test("secondary workstations connect to persisted discoveries and playable sourc
   assert.match(main, /soundtrack\.pauseRecording/);
   assert.match(main, /soundtrack\.resumeRecording/);
   assert.match(main, /soundtrack\.replayRecording/);
+  assert.match(main, /function renderVideoRecordingList\(/);
+  assert.match(main, /function activateVideoRecording\(/);
+  assert.match(main, /video\.playsInline = true/);
+  assert.match(main, /pauseVideoRecordingPlayback\(/);
   assert.match(main, /recordAudioRecordingPlayed/);
   assert.match(main, /function renderTransmissionList\(/);
   assert.match(main, /recordTransmissionRead/);

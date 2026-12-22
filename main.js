@@ -37,6 +37,7 @@ import {
 import { getGa4Consent, initializeGa4, setGa4Consent } from "./ga4-analytics.js";
 import {
   AUDIO_RECORDINGS,
+  VIDEO_RECORDINGS,
   SIGNAL_CHANNELS,
   createConsoleState,
   formatLogRows,
@@ -786,6 +787,7 @@ const workspacePanels = new Map(
 const workspaceTabs = [...document.querySelectorAll("[data-workspace-tab]")];
 const workspaceBackButton = $("#workspace-back");
 const recordingList = $("#server-recording-list");
+const videoRecordingList = $("#server-video-recording-list");
 const audioRecordingList = $("#server-audio-recording-list");
 const signalCameraSelect = $("#signal-camera-select");
 const signalFrequency = $("#signal-frequency");
@@ -830,6 +832,9 @@ let archiveViewerLoadToken = 0;
 let openTransmissionId = null;
 let cameraReturnTab = null;
 let activeRecordingPlayback = null;
+let activeVideoPlayback = null;
+const archiveRecordingVolumes = new Map();
+const DEFAULT_ARCHIVE_RECORDING_VOLUME = 0.58;
 let archiveSoundscapeSuspended = false;
 let audioRecordingErrorId = null;
 let cameraResumeAfterTabReturn = false;
@@ -955,7 +960,10 @@ function relocateWorkspaceElements() {
 
 function setWorkspaceTab(name, { focus = false, resumeCamera = true } = {}) {
   if (!workspacePanels.has(name)) return;
-  if (activeWorkspaceTab === "recordings" && name !== "recordings") stopAudioRecordingPlayback();
+  if (activeWorkspaceTab === "recordings" && name !== "recordings") {
+    pauseVideoRecordingPlayback({ reset: true });
+    stopAudioRecordingPlayback();
+  }
   if (activeWorkspaceTab === "cameras" && name !== "cameras" && activeCameraFeed) {
     const playback = cctvAnimator.getState();
     cameraResumeAfterTabReturn = playback.active && !playback.paused;
@@ -1163,6 +1171,7 @@ function renderTrackingPanel() {
 function renderRecordingList() {
   if (!recordingList) return;
   recordingList.replaceChildren();
+  renderVideoRecordingList();
   const cameraNames = {
     "01": "SERVICE CORRIDOR",
     "02": "SERVER ROOM",
@@ -1206,6 +1215,51 @@ function renderRecordingList() {
   renderAudioRecordingList();
 }
 
+function renderVideoRecordingList() {
+  if (!videoRecordingList) return;
+  pauseVideoRecordingPlayback({ reset: true });
+  videoRecordingList.replaceChildren();
+  for (const recording of VIDEO_RECORDINGS) {
+    const card = document.createElement("article");
+    card.className = "server-video-recording";
+    card.dataset.videoRecording = recording.id;
+
+    const heading = document.createElement("h4");
+    heading.textContent = recording.title;
+    const meta = document.createElement("p");
+    meta.textContent = `${recording.fileName} // ${recording.source}`;
+    const status = document.createElement("span");
+    status.className = "server-video-recording__status";
+    status.textContent = "LOADING VIDEO METADATA";
+    const duration = document.createElement("span");
+    duration.className = "server-video-recording__duration";
+    duration.textContent = `${formatAudioTime(recording.durationSeconds)} // SOURCE DURATION`;
+    const video = document.createElement("video");
+    video.className = "server-video-recording__player";
+    video.src = recording.src;
+    video.controls = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    video.volume = 0.7;
+    video.setAttribute("aria-label", `${recording.title} video recording`);
+
+    video.addEventListener("loadedmetadata", () => {
+      if (!Number.isFinite(video.duration)) return;
+      duration.textContent = `${formatAudioTime(video.duration)} // MEDIA DURATION`;
+      status.textContent = `${video.videoWidth} × ${video.videoHeight} // READY`;
+    });
+    video.addEventListener("play", () => activateVideoRecording(video));
+    video.addEventListener("pause", () => finishVideoRecording(video));
+    video.addEventListener("error", () => {
+      status.textContent = "MEDIA ERROR // VIDEO UNAVAILABLE";
+      card.dataset.mediaError = "true";
+    });
+
+    card.append(heading, meta, status, duration, video);
+    videoRecordingList.appendChild(card);
+  }
+}
+
 function resumeArchiveSoundscape() {
   if (!archiveSoundscapeSuspended) return;
   archiveSoundscapeSuspended = false;
@@ -1229,6 +1283,46 @@ function stopAudioRecordingPlayback({ resumeSoundscape = true } = {}) {
   activeRecordingPlayback = null;
   if (resumeSoundscape) resumeArchiveSoundscape();
   if (audioRecordingList) renderAudioRecordingList();
+}
+
+function pauseVideoRecordingPlayback({ resumeSoundscape = true, reset = false } = {}) {
+  const playback = activeVideoPlayback;
+  activeVideoPlayback = null;
+  if (playback && !playback.paused) playback.pause();
+  if (reset && playback) {
+    try {
+      playback.currentTime = 0;
+    } catch {
+      // Metadata may not be available yet.
+    }
+  }
+  if (resumeSoundscape && playback && soundEnabled) {
+    soundtrack.resume();
+    resumeArchiveSoundscape();
+  }
+}
+
+function activateVideoRecording(video) {
+  if (!videoRecordingList) return;
+  activeVideoPlayback = video;
+  videoRecordingList.querySelectorAll("video").forEach((otherVideo) => {
+    if (otherVideo !== video && !otherVideo.paused) otherVideo.pause();
+  });
+  if (activeRecordingPlayback) stopAudioRecordingPlayback({ resumeSoundscape: false });
+  archiveSoundscapeSuspended = true;
+  horrorAudio.suspend();
+  soundtrack.suspend();
+}
+
+function finishVideoRecording(video) {
+  if (activeVideoPlayback !== video) return;
+  activeVideoPlayback = null;
+  if (soundEnabled) {
+    soundtrack.resume();
+    resumeArchiveSoundscape();
+  } else {
+    archiveSoundscapeSuspended = false;
+  }
 }
 
 function openTransmissionDetail(id) {
@@ -1397,7 +1491,9 @@ function renderAudioRecordingList() {
     const heading = document.createElement("h4");
     heading.textContent = recording.title;
     const meta = document.createElement("p");
-    meta.textContent = `${recording.source} // ${recording.date} ${recording.timestamp}`;
+    meta.textContent = recording.id.startsWith("ORIGINAL-AUD-")
+      ? `${recording.source} // ORIGINAL FILE`
+      : `${recording.source} // ${recording.date} ${recording.timestamp}`;
     const status = document.createElement("span");
     status.className = "server-audio-recording__status";
     if (!recording.unlocked) {
@@ -1433,6 +1529,20 @@ function renderAudioRecordingList() {
     timer.dataset.audioTimer = recording.id;
     timer.textContent = `${formatAudioTime(isActive ? activeRecordingPlayback.audio.currentTime : 0)} / ${formatAudioTime(recording.durationSeconds)}`;
 
+    const volumeLabel = document.createElement("label");
+    volumeLabel.className = "server-audio-recording__volume";
+    const volumeText = document.createElement("span");
+    volumeText.textContent = "PLAYBACK LEVEL";
+    const volume = document.createElement("input");
+    volume.type = "range";
+    volume.min = "0";
+    volume.max = "1";
+    volume.step = "0.01";
+    volume.value = String(getArchiveRecordingVolume(recording.id));
+    volume.dataset.audioRecordingVolume = recording.id;
+    volume.setAttribute("aria-label", `${recording.title} playback volume`);
+    volumeLabel.append(volumeText, volume);
+
     const controls = document.createElement("div");
     controls.className = "server-audio-recording__controls";
     const makeControl = (action, label, disabled = false) => {
@@ -1452,9 +1562,13 @@ function renderAudioRecordingList() {
       makeControl("replay", "REPLAY"),
     );
 
-    card.append(top, heading, meta, duration, progress, timer, controls);
+    card.append(top, heading, meta, duration, progress, timer, volumeLabel, controls);
     audioRecordingList.appendChild(card);
   });
+}
+
+function getArchiveRecordingVolume(recordingId) {
+  return archiveRecordingVolumes.get(recordingId) ?? DEFAULT_ARCHIVE_RECORDING_VOLUME;
 }
 
 function formatAudioTime(value) {
@@ -1463,11 +1577,15 @@ function formatAudioTime(value) {
 }
 
 function startAudioRecordingPlayback(recording) {
+  if (activeVideoPlayback) {
+    pauseVideoRecordingPlayback({ resumeSoundscape: false, reset: true });
+    if (soundEnabled) soundtrack.resume();
+  }
+  if (!soundEnabled) setSoundEnabled(true, { feedback: false });
   archiveSoundscapeSuspended = true;
   horrorAudio.suspend();
-  if (!soundEnabled) setSoundEnabled(true, { feedback: false });
   audioRecordingErrorId = null;
-  const audio = soundtrack.playRecording(recording.id, { src: recording.src, gain: 0.58 });
+  const audio = soundtrack.playRecording(recording.id, { src: recording.src, gain: getArchiveRecordingVolume(recording.id) });
   if (!audio) {
     audioRecordingErrorId = recording.id;
     resumeArchiveSoundscape();
@@ -1546,7 +1664,7 @@ function handleAudioRecording(recordingId, action) {
   }
 
   if (action === "replay" && activeRecordingPlayback?.id === recordingId) {
-    if (soundtrack.replayRecording(recordingId, { src: recording.src, gain: 0.58 })) {
+    if (soundtrack.replayRecording(recordingId, { src: recording.src, gain: getArchiveRecordingVolume(recordingId) })) {
       activeRecordingPlayback.status = "playing";
       renderAudioRecordingList();
     }
@@ -3219,6 +3337,15 @@ serverInterface.addEventListener("click", (event) => {
     }
   }
 });
+serverInterface.addEventListener("input", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  const volumeControl = target?.closest("[data-audio-recording-volume]");
+  if (!volumeControl) return;
+  const recordingId = volumeControl.dataset.audioRecordingVolume;
+  const volume = Number(volumeControl.value);
+  archiveRecordingVolumes.set(recordingId, volume);
+  soundtrack.setRecordingVolume(recordingId, volume);
+});
 
 serverWorkspaceNav?.addEventListener("click", (event) => {
   const tab = event.target.closest("[data-workspace-tab]");
@@ -3591,6 +3718,7 @@ if (soundEnabled) {
 document.addEventListener("visibilitychange", () => {
   cctvAnimator.setHidden(document.hidden);
   if (document.hidden) {
+    pauseVideoRecordingPlayback({ resumeSoundscape: false, reset: true });
     stopAudioRecordingPlayback();
     horrorAudio.suspend();
     soundtrack.suspend();
@@ -3604,6 +3732,7 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pagehide", (event) => {
   clearSequence();
   cctvAnimator.stop();
+  pauseVideoRecordingPlayback({ resumeSoundscape: false, reset: true });
   stopAudioRecordingPlayback();
   if (event.persisted) {
     horrorAudio.suspend();

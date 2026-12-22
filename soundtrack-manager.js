@@ -509,6 +509,15 @@ export function createSoundtrackManager({
     return safePlay(audio);
   }
 
+  function setRecordingVolume(key, gain) {
+    if (!activeRecordingKey || (key && key !== activeRecordingKey)) return false;
+    const audio = sfxPool.get(activeRecordingKey);
+    if (!audio) return false;
+    audio._sfxGain = clamp(gain, 0, 1);
+    audio.volume = clamp(masterVolume * sfxVolume * audio._sfxGain, 0, 1);
+    return true;
+  }
+
   function stopRecording(key = null, { resumeScene = true } = {}) {
     if (!activeRecordingKey || (key && key !== activeRecordingKey)) return false;
     const audio = sfxPool.get(activeRecordingKey);
@@ -644,6 +653,7 @@ export function createSoundtrackManager({
     pauseRecording,
     resumeRecording,
     replayRecording,
+    setRecordingVolume,
     stopSfx,
     setEnabled,
     unlock,

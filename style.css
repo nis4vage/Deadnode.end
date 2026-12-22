@@ -5532,6 +5532,54 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
   letter-spacing: 0.12em;
 }
 
+.recordings-group__subhead {
+  margin: 16px 0 8px;
+  color: #81958a;
+  font: 600 0.58rem var(--font-mono);
+  letter-spacing: 0.1em;
+}
+
+.server-video-recording-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.server-video-recording {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--console-line);
+  background: rgba(3, 7, 5, 0.8);
+}
+
+.server-video-recording h4 {
+  margin: 0;
+  color: #d2dfd5;
+  font: 700 0.62rem/1.4 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.server-video-recording p,
+.server-video-recording__status,
+.server-video-recording__duration {
+  margin: 0;
+  color: #87998c;
+  font: 0.55rem/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.server-video-recording__player {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-width: 0;
+  background: #000;
+  object-fit: contain;
+}
+
 .server-recording-card__time {
   color: #88998d;
   font-size: 0.58rem;
@@ -5605,6 +5653,22 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
 .server-audio-recording__timer {
   justify-self: end;
   font-variant-numeric: tabular-nums;
+}
+
+.server-audio-recording__volume {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  color: #82968a;
+  font: 0.52rem var(--font-mono);
+}
+
+.server-audio-recording__volume input {
+  width: 100%;
+  min-width: 0;
+  accent-color: #9ba98e;
+  touch-action: pan-x;
 }
 
 .server-audio-recording__controls {
@@ -5857,7 +5921,8 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
 @media (max-width: 760px) {
   .server-workspace__nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #server-tracking-panel,
-  .server-audio-recording-list { grid-template-columns: 1fr; }
+  .server-audio-recording-list,
+  .server-video-recording-list { grid-template-columns: 1fr; }
   .server-audio-recording__controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .signal-console { grid-template-columns: 1fr; }
   .file-manager__columns,
