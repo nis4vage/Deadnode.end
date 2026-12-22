@@ -18,6 +18,7 @@ import {
 import {
   ARCHIVE_DOCUMENTS,
   VISIBLE_ARCHIVE_DOCUMENT_IDS,
+  getArchiveLoadErrorKey,
   getArchiveDocumentStatus,
   renderArchiveTextContent,
 } from "./document-archive.js";
@@ -2789,7 +2790,11 @@ async function openArchiveDocument(doc) {
   };
   try {
     const response = await fetch(doc.path, { cache: "no-cache" });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) {
+      const error = new Error(`HTTP ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
     const fileManagerBytes = await response.arrayBuffer();
     if (loadToken !== archiveViewerLoadToken || archiveDocumentViewer.hidden) return;
     const size = response.headers.get("content-length");
@@ -2851,17 +2856,19 @@ async function openArchiveDocument(doc) {
       archiveViewerContent.appendChild(paper);
     }
     recordSuccessfulOpen();
-  } catch {
-    if (loadToken === archiveViewerLoadToken && !archiveDocumentViewer.hidden) showArchiveLoadError();
+  } catch (error) {
+    if (loadToken === archiveViewerLoadToken && !archiveDocumentViewer.hidden) showArchiveLoadError(error);
   }
   updateWorkspaceBackButton();
 }
 
-function showArchiveLoadError() {
-  const error = document.createElement("p");
-  error.className = "archive-viewer__error";
-  error.textContent = t("archive.documentLoadError", currentLanguage);
-  archiveViewerContent.replaceChildren(error);
+function showArchiveLoadError(cause) {
+  const message = document.createElement("p");
+  message.className = "archive-viewer__error";
+  const status = Number(cause?.status);
+  const detail = status && status !== 404 ? ` // HTTP ${status}` : "";
+  message.textContent = `${t(getArchiveLoadErrorKey(cause), currentLanguage)}${detail}`;
+  archiveViewerContent.replaceChildren(message);
 }
 
 function closeArchiveDocument() {

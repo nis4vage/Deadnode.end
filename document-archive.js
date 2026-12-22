@@ -69,6 +69,12 @@ export function getArchiveDocumentStatus(document, state) {
   };
 }
 
+export function getArchiveLoadErrorKey(error) {
+  return Number(error?.status) === 404
+    ? "archive.documentNotFound"
+    : "archive.documentLoadError";
+}
+
 export function renderArchiveTextContent(document, content, state) {
   if (document.id !== "cam03-contact-log") return String(content);
   const contact = state.cameraEvidenceRecords?.find((record) => record.id === "CAM03_ENTITY_CONTACT");

@@ -7,6 +7,7 @@ import {
   VISIBLE_ARCHIVE_DOCUMENT_IDS,
   getArchiveDocument,
   getArchiveDocumentForStoryFile,
+  getArchiveLoadErrorKey,
   getArchiveDocumentStatus,
   renderArchiveTextContent,
 } from "../document-archive.js";
@@ -29,6 +30,13 @@ test("FILES exposes exactly the three selected story documents while Nisahmet re
   ]);
   assert.equal(VISIBLE_ARCHIVE_DOCUMENT_IDS.length, 3);
   assert.ok(!VISIBLE_ARCHIVE_DOCUMENT_IDS.includes("personal-photo"));
+});
+
+test("only an actual HTTP 404 is reported as a missing archive document", () => {
+  assert.equal(getArchiveLoadErrorKey({ status: 404 }), "archive.documentNotFound");
+  assert.equal(getArchiveLoadErrorKey({ status: 500 }), "archive.documentLoadError");
+  assert.equal(getArchiveLoadErrorKey(new TypeError("network failure")), "archive.documentLoadError");
+  assert.equal(getArchiveLoadErrorKey(null), "archive.documentLoadError");
 });
 
 test("every archive card points to a real, non-empty local document with matching format", () => {
