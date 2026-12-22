@@ -374,6 +374,12 @@
         <div class="modal__foot">
           <div class="modal__bar" aria-hidden="true"><span id="modal-bar"></span></div>
           <p id="modal-status" class="modal__status" data-i18n="modal.connecting">BİLİNMEYEN SUNUCUYA BAĞLANILIYOR</p>
+          <div class="modal__audio-feedback" aria-live="polite">
+            <span id="connection-audio-status" hidden></span>
+            <button id="connection-audio-retry" class="btn btn--ghost" type="button" data-i18n="modal.audioRetry" hidden>
+              SESİ TEKRAR DENE
+            </button>
+          </div>
         </div>
       </div>
     </div>

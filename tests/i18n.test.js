@@ -101,6 +101,9 @@ test("all static localization keys in the page have Turkish and English values",
   ]) {
     assert.equal(UI_TEXT[legacyKey], undefined, `legacy intro key should be removed: ${legacyKey}`);
   }
+  for (const audioKey of ["modal.audioPending", "modal.audioReady", "modal.audioFailed", "modal.audioRetry"]) {
+    assert.ok(UI_TEXT[audioKey], `missing connection-audio translation: ${audioKey}`);
+  }
 });
 
 test("canonical, sharing metadata, robots, and sitemap use the live home URL consistently", async () => {

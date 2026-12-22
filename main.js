@@ -717,6 +717,8 @@ const modal = $("#modal");
 const modalTerminal = $("#modal-terminal");
 const modalBar = $("#modal-bar");
 const modalStatus = $("#modal-status");
+const connectionAudioStatus = $("#connection-audio-status");
+const connectionAudioRetry = $("#connection-audio-retry");
 const connectBtn = $("#connect-btn");
 const disconnectBtn = $("#disconnect-btn");
 const serverAbortBtn = $("#server-abort-btn");
@@ -874,6 +876,7 @@ let currentStoryActions = [];
 let currentShowPersonalPhoto = false;
 let archiveVisible = false;
 let currentModalStatusKey = "modal.connecting";
+let connectionAudioStatusKey = null;
 setLocalizedText(statusText, "UNKNOWN_NODE_57 — SIGNAL PRESENT");
 setLocalizedText(warningText, "UNAUTHORIZED CONNECTION DETECTED");
 const loadedStory = loadStoryState();
@@ -1755,6 +1758,9 @@ function updateLocalizedDynamicText() {
     warningText.textContent = translateStoryText(warningText.dataset.sourceText, currentLanguage);
   }
   if (!modal.hidden) modalStatus.textContent = t(currentModalStatusKey, currentLanguage);
+  if (connectionAudioStatusKey && connectionAudioStatus) {
+    connectionAudioStatus.textContent = t(connectionAudioStatusKey, currentLanguage);
+  }
   updateSoundUi();
   updateMotionUi();
   renderStoryProgress();
@@ -2260,6 +2266,7 @@ function closeModal() {
   document.body.classList.remove("connection-impact");
   clearSequence();
   connecting = false;
+  setConnectionAudioFeedback(null);
   modalStatus.classList.remove("modal__status--connecting");
   if (!connected) connectBtn.focus();
 }
@@ -2490,12 +2497,59 @@ function appendLine(cls, text) {
   modalTerminal.scrollTop = modalTerminal.scrollHeight;
 }
 
+function setConnectionAudioFeedback(key, failed = false) {
+  connectionAudioStatusKey = key;
+  if (connectionAudioStatus) {
+    connectionAudioStatus.hidden = !key;
+    connectionAudioStatus.dataset.error = String(failed);
+    connectionAudioStatus.textContent = key ? t(key, currentLanguage) : "";
+  }
+  if (connectionAudioRetry) connectionAudioRetry.hidden = !failed;
+}
+
+function verifyConnectionAudio() {
+  setConnectionAudioFeedback("modal.audioPending");
+  const playback = soundtrack.setScene("connecting", {
+    fadeMs: 650,
+    waitForPlayback: true,
+    tension: 0.05,
+  });
+  return playback.then((result) => {
+    if (!connecting || connected) return result;
+    if (result.ok) {
+      setConnectionAudioFeedback("modal.audioReady");
+      return result;
+    }
+    const reason = result.tracks
+      .filter((track) => !track.ok)
+      .map((track) => track.error?.name || "MEDIA_ERROR")
+      .join(", ") || "MEDIA_ERROR";
+    setConnectionAudioFeedback("modal.audioFailed", true);
+    appendLine("t-red", `! CONNECTION AUDIO FAILED // ${reason} // RETRY AVAILABLE`);
+    return result;
+  }).catch((error) => {
+    if (!connecting || connected) return { ok: false, error };
+    setConnectionAudioFeedback("modal.audioFailed", true);
+    appendLine("t-red", `! CONNECTION AUDIO FAILED // ${error?.name || "MEDIA_ERROR"} // RETRY AVAILABLE`);
+    return { ok: false, error };
+  });
+}
+
+connectionAudioRetry.addEventListener("click", () => {
+  if (!connecting || connected) return;
+  if (!soundEnabled) setSoundEnabled(true, { feedback: false });
+  soundtrack.unlock();
+  verifyConnectionAudio();
+});
+
 connectBtn.addEventListener("click", () => {
   if (connecting || connected) return;
+  connecting = true;
+  if (!soundEnabled) setSoundEnabled(true, { feedback: false });
+  soundtrack.unlock();
   horrorAudio.playInteractionCue("panelOpen");
   soundtrack.playSfx("serverStartup", { gain: 0.7, cooldownMs: 300 });
-  soundtrack.setScene("connecting", { fadeMs: 650 });
-  connecting = true;
+  soundtrack.setScene("connecting", { fadeMs: 650, tension: 0.05 });
   modalTerminal.textContent = "";
   modalBar.style.width = "0%";
   currentModalStatusKey = "modal.connect";
@@ -2503,6 +2557,14 @@ connectBtn.addEventListener("click", () => {
   modalStatus.classList.add("modal__status--connecting");
   appendLine("t-dim", "> CONNECTING TO UNKNOWN SERVER");
   openModal();
+  verifyConnectionAudio();
+
+  sequenceTimers.push(setTimeout(() => {
+    if (connecting && !connected) soundtrack.setScene("connecting", { fadeMs: 1500, tension: 0.48 });
+  }, 2800));
+  sequenceTimers.push(setTimeout(() => {
+    if (connecting && !connected) soundtrack.setScene("connecting", { fadeMs: 1700, tension: 1 });
+  }, 5400));
 
   STEPS.forEach((step) => {
     sequenceTimers.push(setTimeout(() => {
@@ -2567,6 +2629,7 @@ function disconnectFromServer() {
   }
   pushLog("operator aborted link // node still listening", "log__line--red");
   horrorAudio.playInteractionCue("disconnect");
+  setConnectionAudioFeedback(null);
   connectBtn.focus();
 }
 

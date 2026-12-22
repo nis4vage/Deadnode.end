@@ -49,6 +49,15 @@ test("secondary workstations connect to persisted discoveries and playable sourc
   assert.doesNotMatch(html, /data-terminal-command="HELP"/);
 });
 
+test("Connect button enables the real connection track and exposes a playback retry path", () => {
+  assert.match(main, /function verifyConnectionAudio\(/);
+  assert.match(main, /waitForPlayback:\s*true/);
+  assert.match(main, /connectionAudioRetry\.addEventListener/);
+  assert.match(main, /setSoundEnabled\(true, \{ feedback: false \}\)/);
+  assert.match(html, /id="connection-audio-status"/);
+  assert.match(html, /id="connection-audio-retry"/);
+});
+
 test("opening and Camera 03 scare images are contained in their CCTV monitor/feed markup", () => {
   const openingMonitor = html.indexOf('class="intro-scare__monitor"');
   const openingFeed = html.indexOf('class="intro-scare__feed"', openingMonitor);

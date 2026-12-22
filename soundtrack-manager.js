@@ -48,10 +48,10 @@ export const SCENE_AUDIO_MAP = {
     ambientGain: 0.22,
   },
   connecting: {
-    music: AUDIO_TRACKS.menu,
+    music: AUDIO_TRACKS.connect,
     musicGain: 0.34,
-    ambient: AUDIO_TRACKS.connect,
-    ambientGain: 0.62,
+    ambient: AUDIO_TRACKS.serverAmbience,
+    ambientGain: 0.2,
   },
   "chapter-1": {
     music: AUDIO_TRACKS.gameplay,
@@ -154,12 +154,14 @@ export function createSoundtrackManager({
   let activeCameraSrc = null;
   let lastSfxKey = null;
   let activeRecordingKey = null;
+  let connectingTension = 0;
 
   function getOrCreateTrack(src) {
     if (!src) return null;
     if (pool.has(src)) return pool.get(src);
     const audio = createAudio(src);
     if (!audio) return null;
+    observeAudioPlayback(audio);
     audio.loop = true;
     audio.volume = 0;
     pool.set(src, audio);
@@ -200,17 +202,62 @@ export function createSoundtrackManager({
 
   function safePlay(audio) {
     if (!audio) return false;
+    observeAudioPlayback(audio);
+    audio._playbackState = "pending";
+    audio._playbackError = null;
     try {
       const result = audio.play();
-      if (result && typeof result.catch === "function") {
-        result.catch(() => {
-          /* Browser autoplay policy blocked playback until next gesture. */
-        });
-      }
+      audio._lastPlayPromise = result && typeof result.then === "function"
+        ? Promise.resolve(result).then(() => {
+          if (audio._playbackState !== "error") audio._playbackState = "playing";
+          return {
+            ok: audio._playbackState === "playing",
+            error: audio._playbackError,
+            audio,
+          };
+        }).catch((error) => {
+          audio._playbackState = error?.name === "NotAllowedError" ? "blocked" : "error";
+          audio._playbackError = error;
+          return { ok: false, error, audio };
+        })
+        : Promise.resolve({ ok: true, audio });
       return true;
-    } catch {
+    } catch (error) {
+      audio._playbackState = error?.name === "NotAllowedError" ? "blocked" : "error";
+      audio._playbackError = error;
+      audio._lastPlayPromise = Promise.resolve({ ok: false, error, audio });
       return false;
     }
+  }
+
+  function observeAudioPlayback(audio) {
+    if (!audio || audio._soundtrackPlaybackObserved) return;
+    audio._soundtrackPlaybackObserved = true;
+    audio.addEventListener?.("playing", () => {
+      audio._playbackState = "playing";
+      audio._playbackError = null;
+    });
+    audio.addEventListener?.("error", () => {
+      const mediaError = audio.error;
+      const error = new Error(mediaError?.message || `Audio media error ${mediaError?.code ?? "unknown"}`);
+      error.name = "MediaError";
+      audio._playbackState = "error";
+      audio._playbackError = error;
+      audio._lastPlayPromise = Promise.resolve({ ok: false, error, audio });
+    });
+  }
+
+  function playbackResultForTrack(src) {
+    const audio = pool.get(src);
+    if (!audio) return Promise.resolve({ ok: false, src, error: new Error("Audio track was not created") });
+    const lastPlay = audio._lastPlayPromise
+      ?? Promise.resolve({ ok: !audio.paused && audio._playbackState === "playing", audio });
+    return lastPlay.then((result) => ({
+      ...result,
+      src,
+      ok: Boolean(result.ok) && audio._playbackState !== "error",
+      error: audio._playbackError ?? result.error ?? null,
+    }));
   }
 
   function canPlay() {
@@ -219,12 +266,18 @@ export function createSoundtrackManager({
 
   function targetMusicGain(sceneName = currentScene) {
     const preset = SCENE_AUDIO_MAP[sceneName] ?? SCENE_AUDIO_MAP.opening;
-    return clamp(masterVolume * musicVolume * (preset.musicGain ?? 0), 0, 1);
+    const sceneGain = sceneName === "connecting"
+      ? (preset.musicGain ?? 0) + 0.2 * connectingTension
+      : preset.musicGain ?? 0;
+    return clamp(masterVolume * musicVolume * sceneGain, 0, 1);
   }
 
   function targetAmbientGain(sceneName = currentScene) {
     const preset = SCENE_AUDIO_MAP[sceneName] ?? SCENE_AUDIO_MAP.opening;
-    return clamp(masterVolume * ambientVolume * (preset.ambientGain ?? 0), 0, 1);
+    const sceneGain = sceneName === "connecting"
+      ? (preset.ambientGain ?? 0) + 0.12 * connectingTension
+      : preset.ambientGain ?? 0;
+    return clamp(masterVolume * ambientVolume * sceneGain, 0, 1);
   }
 
   function targetCameraGain(cameraId = activeCameraId) {
@@ -300,9 +353,23 @@ export function createSoundtrackManager({
     }
   }
 
-  function setScene(sceneName, { fadeMs = defaultFadeMs } = {}) {
-    currentScene = SCENE_AUDIO_MAP[sceneName] ? sceneName : "opening";
+  function setScene(sceneName, { fadeMs = defaultFadeMs, waitForPlayback = false, tension } = {}) {
+    const nextScene = SCENE_AUDIO_MAP[sceneName] ? sceneName : "opening";
+    if (nextScene === "connecting") {
+      if (Number.isFinite(Number(tension))) connectingTension = clamp(Number(tension), 0, 1);
+      else if (currentScene !== "connecting") connectingTension = 0;
+    } else {
+      connectingTension = 0;
+    }
+    currentScene = nextScene;
     syncScene(fadeMs);
+    if (!waitForPlayback) return Promise.resolve({ ok: true, tracks: [] });
+    const preset = SCENE_AUDIO_MAP[currentScene];
+    const sources = [...new Set([preset.music, preset.ambient].filter(Boolean))];
+    return Promise.all(sources.map(playbackResultForTrack)).then((tracks) => ({
+      ok: tracks.length > 0 && tracks.every((track) => track.ok),
+      tracks,
+    }));
   }
 
   function setCameraAmbience(cameraId) {
@@ -350,6 +417,7 @@ export function createSoundtrackManager({
     if (sfxPool.has(key)) return sfxPool.get(key);
     const audio = createAudio(src);
     if (!audio) return null;
+    observeAudioPlayback(audio);
     audio.loop = false;
     audio.volume = 0;
     sfxPool.set(key, audio);
@@ -548,6 +616,7 @@ export function createSoundtrackManager({
       activeCameraId,
       activeCameraSrc,
       activeRecordingKey,
+      connectingTension,
       masterVolume,
       musicVolume,
       ambientVolume,

@@ -1470,6 +1470,32 @@ main {
   color: var(--text-dim);
 }
 
+.modal__audio-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 30px;
+  margin-top: 6px;
+}
+
+.modal__audio-feedback span {
+  color: #9eac99;
+  font: 0.58rem/1.4 var(--font-mono);
+  letter-spacing: 0.1em;
+}
+
+.modal__audio-feedback span[data-error="true"] {
+  color: var(--red-bright);
+}
+
+.modal__audio-feedback .btn {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 0.56rem;
+}
+
 /* ============ MISC ============ */
 .noscript {
   text-align: center;
