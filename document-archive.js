@@ -10,6 +10,20 @@ function incident57UnlockReason(state) {
   return null;
 }
 
+function mirrorMapUnlockReason(state) {
+  if (!["CAM01_RELOCATED_SHADOW", "CAM02_FALSE_REFLECTION"].every((id) => state.cameraEvidence.includes(id))) {
+    return "CAPTURE BOTH CRITICAL CAMERA EVENTS";
+  }
+  if (!state.readDocumentIds.includes("surveillance-log-004")) return "READ SURVEILLANCE_LOG_004.log";
+  if (!state.traceVisited) return "RUN TRACE";
+  if (!state.choices.nisa) return "CHOOSE NISA'S ROUTE";
+  const requiredSignal = state.choices.nisa === "trust" ? "FOLLOW SIGNAL" : "SEVER LINK";
+  if (state.choices.signal !== (requiredSignal === "FOLLOW SIGNAL" ? "follow" : "sever")) {
+    return `CHOOSE ${requiredSignal} FOR THE SELECTED NISA ROUTE`;
+  }
+  return null;
+}
+
 export const ARCHIVE_DOCUMENTS = [
   { id: "boot-log", fileName: "BOOT.LOG.txt", title: "Impossible Boot Record", format: "TXT", category: "SYSTEM LOGS", path: "/documents/BOOT.LOG.txt", folder: "SYSTEM / BOOT", access: "ARCHIVE-01", date: "2026-11-04 03:17", storyFile: "BOOT.LOG", unlock: (s) => s.gameStarted ? null : "START INVESTIGATION" },
   { id: "server-log-008", fileName: "SERVER_LOG_008.log", title: "Mirror Segment Runtime Log", format: "LOG", category: "SYSTEM LOGS", path: "/documents/SERVER_LOG_008.log", folder: "SYSTEM / RUNTIME", access: "ARCHIVE-01", date: "2026-11-04 03:18", unlock: (s) => s.gameStarted ? null : "START INVESTIGATION" },
@@ -24,7 +38,7 @@ export const ARCHIVE_DOCUMENTS = [
   { id: "surveillance-log-004", fileName: "SURVEILLANCE_LOG_004.log", title: "Cross-Camera Timeline", format: "LOG", category: "SYSTEM LOGS", path: "/documents/SURVEILLANCE_LOG_004.log", folder: "", access: "CAMERA-01 + CAMERA-02", date: "2026-11-04 03:36", unlock: (s) => ["CAM01_RELOCATED_SHADOW", "CAM02_FALSE_REFLECTION"].every((id) => s.cameraEvidence.includes(id)) ? null : "CAPTURE CRITICAL-VISIT EVIDENCE FROM CAMERAS 01 AND 02" },
   { id: "incident-57", fileName: "INCIDENT_57.txt", title: "Original Operator Account", format: "TXT", category: "INCIDENT REPORTS", path: "/documents/INCIDENT_57.txt", folder: "INCIDENTS", access: "INTERNAL", date: "2026-11-04 03:31", storyFile: "INCIDENT_57", unlock: incident57UnlockReason },
   { id: "incident-report-04", fileName: "INCIDENT_REPORT_04.pdf", title: "Mirror Segment Incident Report", format: "PDF", category: "INCIDENT REPORTS", path: "/documents/INCIDENT_REPORT_04.pdf", folder: "INCIDENTS", access: "INTERNAL-3", date: "2026-11-04 03:33", unlock: (s) => s.readDocumentIds.includes("incident-57") ? null : "READ INCIDENT_57.txt" },
-  { id: "mirror-map", fileName: "MIRROR_MAP.txt", title: "Mirror Route Table", format: "TXT", category: "SYSTEM LOGS", path: "/documents/MIRROR_MAP.txt", folder: "", access: "TRACE-4", date: "2026-11-04 03:31", storyFile: "MIRROR_MAP", unlock: (s) => ["CAM01_RELOCATED_SHADOW", "CAM02_FALSE_REFLECTION"].every((id) => s.cameraEvidence.includes(id)) && s.readDocumentIds.includes("surveillance-log-004") && s.traceVisited && s.choices.nisa && s.choices.signal === (s.choices.nisa === "trust" ? "follow" : "sever") ? null : "CAPTURE BOTH CRITICAL CAMERA EVENTS, READ SURVEILLANCE_LOG_004.log, RUN TRACE, AND MAKE THE MATCHING ROUTE CHOICE" },
+  { id: "mirror-map", fileName: "MIRROR_MAP.txt", title: "Mirror Route Table", format: "TXT", category: "SYSTEM LOGS", path: "/documents/MIRROR_MAP.txt", folder: "", access: "TRACE-4", date: "2026-11-04 03:31", storyFile: "MIRROR_MAP", unlock: mirrorMapUnlockReason },
   { id: "unknown-signal", fileName: "UNKNOWN_SIGNAL.html", title: "Unassigned Buffer Analysis", format: "HTML", category: "UNKNOWN DATA", path: "/documents/UNKNOWN_SIGNAL.html", folder: "UNKNOWN / CAM_03", access: "TRACE-4", date: "2026-11-04 03:41", unlock: (s) => s.cameraViews.includes("03") && s.readDocumentIds.includes("mirror-map") ? null : "VIEW CAMERA 03 AND READ MIRROR_MAP.txt" },
   { id: "cam03-contact-log", fileName: "CAM03_ENTITY_CONTACT.log", title: "Entity Contact Event Record", format: "LOG", category: "UNKNOWN DATA", path: "/documents/CAM03_ENTITY_CONTACT.log", folder: "UNKNOWN / CAM_03", access: "CAM_03 / CRITICAL", date: "2026-11-04 03:22", unlock: (s) => s.cameraEvidence.includes("CAM03_ENTITY_CONTACT") ? null : "COMPLETE CAMERA 03 VISIT 02 CONTACT EVENT" },
   { id: "cam03-entity-report", fileName: "CAMERA_03_UNKNOWN_ENTITY.pdf", title: "Unknown Entity Frame Analysis", format: "PDF", category: "UNKNOWN DATA", path: "/documents/CAMERA_03_UNKNOWN_ENTITY.pdf", folder: "UNKNOWN / CAM_03", access: "CAM_03 / CRITICAL", date: "2026-11-04 03:43", unlock: (s) => s.readDocumentIds.includes("cam03-contact-log") ? null : "READ CAM03_ENTITY_CONTACT.log FIRST" },

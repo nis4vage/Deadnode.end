@@ -1980,8 +1980,8 @@ const CAMERA_EVENT_SFX = {
   },
 };
 const CAMERA_PEAK_JUMPSCARE_SFX = {
-  "01": { anomalyId: "01-v2-silhouette", sfx: "openingJumpscare" },
-  "02": { anomalyId: "02-v2-silhouette", sfx: "endingJumpscare" },
+  "01": { anomalyId: "01-v2-silhouette", sfx: "anomalyFootsteps" },
+  "02": { anomalyId: "02-v2-silhouette", sfx: "anomalyMetallic" },
 };
 
 const ENDING_PRESENTATIONS = {

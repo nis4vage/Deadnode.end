@@ -144,6 +144,24 @@ test("the selected surveillance and mirror documents unlock only after visible s
   assert.equal(getArchiveDocumentStatus(map, state).locked, false);
 });
 
+test("MIRROR_MAP shows the exact missing route prerequisite without changing its access gate", () => {
+  const map = getArchiveDocument("mirror-map");
+  let state = createStoryState();
+  assert.equal(getArchiveDocumentStatus(map, state).reason, "CAPTURE BOTH CRITICAL CAMERA EVENTS");
+  state = { ...state, cameraEvidence: ["CAM01_RELOCATED_SHADOW", "CAM02_FALSE_REFLECTION"] };
+  assert.equal(getArchiveDocumentStatus(map, state).reason, "READ SURVEILLANCE_LOG_004.log");
+  state = { ...state, readDocumentIds: ["surveillance-log-004"] };
+  assert.equal(getArchiveDocumentStatus(map, state).reason, "RUN TRACE");
+  state = { ...state, traceVisited: true };
+  assert.equal(getArchiveDocumentStatus(map, state).reason, "CHOOSE NISA'S ROUTE");
+  state = { ...state, choices: { nisa: "trust", signal: "sever", evidence: null } };
+  assert.equal(getArchiveDocumentStatus(map, state).reason, "CHOOSE FOLLOW SIGNAL FOR THE SELECTED NISA ROUTE");
+  state = { ...state, choices: { nisa: "report", signal: "follow", evidence: null } };
+  assert.equal(getArchiveDocumentStatus(map, state).reason, "CHOOSE SEVER LINK FOR THE SELECTED NISA ROUTE");
+  state = { ...state, choices: { nisa: "report", signal: "sever", evidence: null } };
+  assert.equal(getArchiveDocumentStatus(map, state).locked, false);
+});
+
 test("hidden legacy documents are not selectable and MIRROR_MAP no longer needs them", () => {
   const fresh = createStoryState();
   const map = getArchiveDocument("mirror-map");

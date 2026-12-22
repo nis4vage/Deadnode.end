@@ -104,11 +104,17 @@ test("opening and Camera 03 scare images are contained in their CCTV monitor/fee
   assert.match(main, /soundtrack\.playSfx\("camera03Jumpscare", \{ allowWhileSilenced: true/);
 });
 
-test("each camera peak has a distinct synchronized MP3 cue that stops with its visual event", () => {
+test("CAM01 and CAM02 peaks use distinct existing non-scream cues that stop with their events", () => {
   const soundtrack = readFileSync(new URL("../soundtrack-manager.js", import.meta.url), "utf8");
   const styles = readFileSync(new URL("../style.css", import.meta.url), "utf8");
-  assert.match(main, /"01": \{ anomalyId: "01-v2-silhouette", sfx: "openingJumpscare" \}/);
-  assert.match(main, /"02": \{ anomalyId: "02-v2-silhouette", sfx: "endingJumpscare" \}/);
+  assert.match(main, /"01": \{ anomalyId: "01-v2-silhouette", sfx: "anomalyFootsteps" \}/);
+  assert.match(main, /"02": \{ anomalyId: "02-v2-silhouette", sfx: "anomalyMetallic" \}/);
+  assert.match(soundtrack, /anomalyFootsteps: "\/audio\/sfx\/anomaly-footsteps\.mp3"/);
+  assert.match(soundtrack, /anomalyMetallic: "\/audio\/sfx\/anomaly-metallic\.mp3"/);
+  assert.doesNotMatch(
+    main.match(/const CAMERA_PEAK_JUMPSCARE_SFX = \{[\s\S]*?\n\};/)?.[0] ?? "",
+    /openingJumpscare|endingJumpscare/,
+  );
   assert.match(main, /peakScare\?\.anomalyId === anomalyId[\s\S]*?playSfx\(peakScare\.sfx/);
   assert.match(main, /if \(activeCameraJumpSfx\) \{\s+soundtrack\.stopSfx\(\[activeCameraJumpSfx\]\)/);
   assert.match(main, /phase === "done"[\s\S]*?stopSfx\(\["camera03Jumpscare"\]\)/);
