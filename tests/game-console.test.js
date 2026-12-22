@@ -77,8 +77,25 @@ test("opening and Camera 03 scare images are contained in their CCTV monitor/fee
   assert.doesNotMatch(html, /id="server-camera-(?:alert|caption|evidence|source-notice|level)"/);
   assert.match(main, /playSfx\("openingJumpscare", \{ allowWhileSilenced: true/);
   assert.match(main, /onImpact: \(\) => \{[\s\S]*?playSfx\("openingJumpscare"/);
-  assert.match(main, /stopSfx\(\[[\s\S]*?"systemAlert"[\s\S]*?\]\);\s+soundtrack\.playSfx\("camera03Jumpscare"/);
+  assert.match(main, /stopSfx\(\[[\s\S]*?"systemAlert"[\s\S]*?"openingJumpscare"[\s\S]*?"endingJumpscare"[\s\S]*?\]\);\s+activeCameraJumpSfx = null;\s+soundtrack\.playSfx\("camera03Jumpscare"/);
   assert.match(main, /soundtrack\.playSfx\("camera03Jumpscare", \{ allowWhileSilenced: true/);
+});
+
+test("each camera peak has a distinct synchronized MP3 cue that stops with its visual event", () => {
+  const soundtrack = readFileSync(new URL("../soundtrack-manager.js", import.meta.url), "utf8");
+  const styles = readFileSync(new URL("../style.css", import.meta.url), "utf8");
+  assert.match(main, /"01": \{ anomalyId: "01-v2-silhouette", sfx: "openingJumpscare" \}/);
+  assert.match(main, /"02": \{ anomalyId: "02-v2-silhouette", sfx: "endingJumpscare" \}/);
+  assert.match(main, /peakScare\?\.anomalyId === anomalyId[\s\S]*?playSfx\(peakScare\.sfx/);
+  assert.match(main, /if \(activeCameraJumpSfx\) \{\s+soundtrack\.stopSfx\(\[activeCameraJumpSfx\]\)/);
+  assert.match(main, /phase === "done"[\s\S]*?stopSfx\(\["camera03Jumpscare"\]\)/);
+  for (const sound of ["openingJumpscare", "endingJumpscare", "camera03Jumpscare"]) {
+    assert.match(soundtrack, new RegExp(`${sound}: \"/audio/sfx/[^\\\"]+\\.mp3\"`));
+  }
+  assert.match(main, /playPendingOffCameraVisualReveal\(feed\.id\)/);
+  assert.match(styles, /data-off-camera-reveal="corridor-door"/);
+  assert.match(styles, /data-off-camera-reveal="rack-lights"/);
+  assert.match(styles, /data-off-camera-reveal="yard-reflection"/);
 });
 
 test("camera switches stop transient sounds and progress events persist for the hidden camera", () => {

@@ -4851,6 +4851,39 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
   transform: scaleY(-0.82) translateY(-5px);
 }
 
+.cctv-stage[data-off-camera-reveal="corridor-door"] .cctv-cam01-door-gap {
+  opacity: 0.92;
+  animation: cctv-off-camera-door 1.5s steps(2, end) both;
+}
+
+.cctv-stage[data-off-camera-reveal="rack-lights"] .cctv-cam02-rack-leds {
+  opacity: 0.92;
+  animation: cctv-off-camera-rack-flash 1.5s steps(2, end) both;
+}
+
+.cctv-stage[data-off-camera-reveal="yard-reflection"] .cctv-cam03-reflect--yard {
+  opacity: 0.88;
+  animation: cctv-off-camera-reflection 1.5s ease-in-out both;
+}
+
+@keyframes cctv-off-camera-door {
+  0%, 100% { transform: translateX(0); opacity: 0.12; }
+  26% { transform: translateX(10px) skewY(-2deg); opacity: 0.92; }
+  44% { transform: translateX(4px); opacity: 0.32; }
+  68% { transform: translateX(12px) skewY(-1deg); opacity: 0.86; }
+}
+
+@keyframes cctv-off-camera-rack-flash {
+  0%, 100% { opacity: 0.08; filter: none; }
+  24%, 58% { opacity: 0.94; filter: drop-shadow(0 0 9px rgba(255, 54, 70, 0.72)); }
+  38%, 78% { opacity: 0.2; filter: none; }
+}
+
+@keyframes cctv-off-camera-reflection {
+  0%, 100% { opacity: 0.08; transform: scaleY(-0.4) translateY(0); }
+  34%, 72% { opacity: 0.9; transform: scaleY(-0.82) translateY(-5px); }
+}
+
 .camera03-scare-overlay {
   position: absolute;
   z-index: 8;

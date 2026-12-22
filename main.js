@@ -840,6 +840,9 @@ let audioRecordingErrorId = null;
 let cameraResumeAfterTabReturn = false;
 let offCameraAlertTimer = null;
 const offCameraEventsSeen = new Set();
+const offCameraVisualsSeen = new Set();
+let offCameraVisualTimer = null;
+let activeOffCameraVisualId = null;
 let anomalyEventCount = 0;
 const serverCameraTitle = $("#server-camera-title");
 const serverCameraVisit = $("#server-camera-visit");
@@ -879,6 +882,7 @@ let currentShowPersonalPhoto = false;
 let archiveVisible = false;
 let currentModalStatusKey = "modal.connecting";
 let connectionAudioStatusKey = null;
+let activeCameraJumpSfx = null;
 setLocalizedText(statusText, "UNKNOWN_NODE_57 — SIGNAL PRESENT");
 setLocalizedText(warningText, "UNAUTHORIZED CONNECTION DETECTED");
 const loadedStory = loadStoryState();
@@ -965,6 +969,7 @@ function setWorkspaceTab(name, { focus = false, resumeCamera = true } = {}) {
     stopAudioRecordingPlayback();
   }
   if (activeWorkspaceTab === "cameras" && name !== "cameras" && activeCameraFeed) {
+    clearOffCameraVisualReveal();
     const playback = cctvAnimator.getState();
     cameraResumeAfterTabReturn = playback.active && !playback.paused;
     if (cameraResumeAfterTabReturn) cctvAnimator.pause();
@@ -973,7 +978,18 @@ function setWorkspaceTab(name, { focus = false, resumeCamera = true } = {}) {
       offCameraAlertTimer = null;
     }
     soundtrack.setCameraAmbience(null);
-    soundtrack.stopSfx(["cameraMalfunction", "anomalyFootsteps", "anomalyMetallic", "anomalyRadioWhisper"]);
+    soundtrack.stopSfx([
+      "cameraSwitch",
+      "cameraMalfunction",
+      "camera03Jumpscare",
+      "openingJumpscare",
+      "endingJumpscare",
+      "anomalyFootsteps",
+      "anomalyMetallic",
+      "anomalyRadioWhisper",
+      "systemAlert",
+    ]);
+    activeCameraJumpSfx = null;
   } else if (activeWorkspaceTab !== "cameras" && name === "cameras" && activeCameraFeed) {
     if (resumeCamera) {
       soundtrack.setCameraAmbience(activeCameraFeed.id);
@@ -1718,6 +1734,40 @@ function scheduleOffCameraAlert(activeCameraId) {
   }, 2200);
 }
 
+function clearOffCameraVisualReveal({ markSeen = false } = {}) {
+  if (offCameraVisualTimer !== null) {
+    window.clearTimeout(offCameraVisualTimer);
+    offCameraVisualTimer = null;
+  }
+  if (markSeen && activeOffCameraVisualId) {
+    offCameraVisualsSeen.add(activeOffCameraVisualId);
+  }
+  activeOffCameraVisualId = null;
+  serverCameraStage?.removeAttribute("data-off-camera-reveal");
+}
+
+function playPendingOffCameraVisualReveal(cameraId) {
+  const event = [...consoleState.anomalies]
+    .sort((a, b) => b.number - a.number)
+    .find((entry) => entry.cameraId === cameraId
+      && /^CAM0[123]:off-camera-visit-[12]$/.test(entry.id)
+      && !offCameraVisualsSeen.has(entry.id));
+  if (!event || !serverCameraStage) return;
+  const reveal = {
+    "01": "corridor-door",
+    "02": "rack-lights",
+    "03": "yard-reflection",
+  }[cameraId];
+  if (!reveal) return;
+  clearOffCameraVisualReveal();
+  activeOffCameraVisualId = event.id;
+  serverCameraStage.dataset.offCameraReveal = reveal;
+  offCameraVisualTimer = window.setTimeout(() => {
+    offCameraVisualTimer = null;
+    clearOffCameraVisualReveal({ markSeen: true });
+  }, 1800);
+}
+
 relocateWorkspaceElements();
 setWorkspaceTab("cameras");
 
@@ -1796,6 +1846,10 @@ const CAMERA_EVENT_SFX = {
     creature: "anomalyRadioWhisper",
     signal: "cameraMalfunction",
   },
+};
+const CAMERA_PEAK_JUMPSCARE_SFX = {
+  "01": { anomalyId: "01-v2-silhouette", sfx: "openingJumpscare" },
+  "02": { anomalyId: "02-v2-silhouette", sfx: "endingJumpscare" },
 };
 
 const ENDING_PRESENTATIONS = {
@@ -2038,6 +2092,7 @@ function clearCameraStageTransientClasses() {
     "cctv-stage--paused",
   );
   serverCameraStage.removeAttribute("data-anomaly");
+  serverCameraStage.removeAttribute("data-off-camera-reveal");
 }
 
 function hideCamera03ScareOverlay() {
@@ -2096,7 +2151,10 @@ function handleCameraScarePhase({ cameraId, phase, timestamp }) {
       "anomalyMetallic",
       "anomalyRadioWhisper",
       "systemAlert",
+      "openingJumpscare",
+      "endingJumpscare",
     ]);
+    activeCameraJumpSfx = null;
     soundtrack.playSfx("camera03Jumpscare", { allowWhileSilenced: true, gain: 0.84, cooldownMs: 0 });
     appendServerTerminalLine(scene.scareAlert, "red");
     appendServerTerminalLine(scene.clue, "red");
@@ -2109,6 +2167,7 @@ function handleCameraScarePhase({ cameraId, phase, timestamp }) {
     return;
   }
   if (phase === "done") {
+    soundtrack.stopSfx(["camera03Jumpscare"]);
     serverCameraStage.classList.remove("cctv-stage--scare-blackout", "cctv-stage--scare-reveal");
     camera03ScareOverlay.dataset.phase = "done";
     hideCamera03ScareOverlay();
@@ -2120,16 +2179,20 @@ function renderCameraFeed(feed) {
   if (!activeCameraFeed) {
     cameraReturnTab = activeWorkspaceTab === "cameras" ? null : activeWorkspaceTab;
   }
+  clearOffCameraVisualReveal();
   cctvAnimator.stop();
   soundtrack.stopSfx([
     "cameraSwitch",
     "cameraMalfunction",
     "camera03Jumpscare",
+    "openingJumpscare",
+    "endingJumpscare",
     "anomalyFootsteps",
     "anomalyMetallic",
     "anomalyRadioWhisper",
     "systemAlert",
   ]);
+  activeCameraJumpSfx = null;
   setWorkspaceTab("cameras", { resumeCamera: false });
   clearCameraStageTransientClasses();
   hideCamera03ScareOverlay();
@@ -2201,6 +2264,11 @@ function renderCameraFeed(feed) {
     onAnomalyChange: ({ anomalyId, kind, label, active, freeze, firstOccurrence, evidenceId, timestamp }) => {
       if (!serverCameraStage || !activeCameraFeed || activeCameraFeed.id !== feed.id) return;
       if (active && anomalyId) {
+        const peakScare = CAMERA_PEAK_JUMPSCARE_SFX[feed.id];
+        if (feed.id !== "03" && activeCameraJumpSfx && peakScare?.sfx !== activeCameraJumpSfx) {
+          soundtrack.stopSfx([activeCameraJumpSfx]);
+          activeCameraJumpSfx = null;
+        }
         serverCameraStage.dataset.anomaly = anomalyId;
         serverCameraStage.classList.toggle("cctv-stage--freeze", Boolean(freeze));
         if (firstOccurrence && !anomalyEventIdsSeen.has(anomalyId)) {
@@ -2211,8 +2279,24 @@ function renderCameraFeed(feed) {
             visit_level: visitLevel,
           });
           appendAnomalyLog(feed.id, label ?? anomalyId, timestamp, anomalyId);
-          const anomalySfx = CAMERA_EVENT_SFX[feed.id]?.[kind] ?? CAMERA_ANOMALY_SFX[feed.id];
-          if (anomalySfx) soundtrack.playSfx(anomalySfx, { gain: 0.38, cooldownMs: 420 });
+          if (peakScare?.anomalyId === anomalyId) {
+            soundtrack.stopSfx([
+              "cameraSwitch",
+              "cameraMalfunction",
+              "camera03Jumpscare",
+              "openingJumpscare",
+              "endingJumpscare",
+              "anomalyFootsteps",
+              "anomalyMetallic",
+              "anomalyRadioWhisper",
+              "systemAlert",
+            ]);
+            activeCameraJumpSfx = peakScare.sfx;
+            soundtrack.playSfx(peakScare.sfx, { allowWhileSilenced: true, gain: 0.72, cooldownMs: 0 });
+          } else {
+            const anomalySfx = CAMERA_EVENT_SFX[feed.id]?.[kind] ?? CAMERA_ANOMALY_SFX[feed.id];
+            if (anomalySfx) soundtrack.playSfx(anomalySfx, { gain: 0.38, cooldownMs: 420 });
+          }
         }
         if (firstOccurrence && evidenceId) {
           const details = CAMERA_EVIDENCE_DETAILS[feed.id];
@@ -2232,6 +2316,10 @@ function renderCameraFeed(feed) {
           }
         }
       } else {
+        if (activeCameraJumpSfx) {
+          soundtrack.stopSfx([activeCameraJumpSfx]);
+          activeCameraJumpSfx = null;
+        }
         serverCameraStage.removeAttribute("data-anomaly");
         serverCameraStage.classList.remove("cctv-stage--freeze");
       }
@@ -2239,6 +2327,7 @@ function renderCameraFeed(feed) {
     onStateChange: updateCameraPlaybackControls,
   });
   updateCameraPlaybackControls();
+  playPendingOffCameraVisualReveal(feed.id);
   scheduleOffCameraAlert(feed.id);
   serverCamera.scrollIntoView({ block: "nearest", behavior: motionReduced ? "auto" : "smooth" });
 }
@@ -2254,7 +2343,16 @@ function pauseCameraPlayback() {
   if (!activeCameraFeed) return;
   cctvAnimator.pause();
   soundtrack.setCameraAmbience(null);
-  soundtrack.stopSfx(["cameraMalfunction", "anomalyFootsteps", "anomalyMetallic", "anomalyRadioWhisper"]);
+  soundtrack.stopSfx([
+    "cameraMalfunction",
+    "camera03Jumpscare",
+    "openingJumpscare",
+    "endingJumpscare",
+    "anomalyFootsteps",
+    "anomalyMetallic",
+    "anomalyRadioWhisper",
+  ]);
+  activeCameraJumpSfx = null;
   updateCameraPlaybackControls();
 }
 
@@ -2263,10 +2361,22 @@ function closeCameraFeed() {
     window.clearTimeout(offCameraAlertTimer);
     offCameraAlertTimer = null;
   }
+  clearOffCameraVisualReveal();
   cctvAnimator.stop();
   hideCamera03ScareOverlay();
   soundtrack.setCameraAmbience(null);
-  soundtrack.stopSfx(["cameraSwitch", "cameraMalfunction", "camera03Jumpscare", "anomalyFootsteps", "anomalyMetallic", "anomalyRadioWhisper"]);
+  soundtrack.stopSfx([
+    "cameraSwitch",
+    "cameraMalfunction",
+    "camera03Jumpscare",
+    "openingJumpscare",
+    "endingJumpscare",
+    "anomalyFootsteps",
+    "anomalyMetallic",
+    "anomalyRadioWhisper",
+    "systemAlert",
+  ]);
+  activeCameraJumpSfx = null;
   clearCameraStageTransientClasses();
   activeCameraFeed = null;
   serverCamera.hidden = true;
