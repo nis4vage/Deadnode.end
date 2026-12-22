@@ -42,7 +42,7 @@ test("console findings, signal settings, and read messages persist without alter
     id: "CAM02:signal-rack-carrier",
     cameraId: "02",
     timestamp: "03:14:32",
-    label: "Rack return carrier",
+    label: "Handrail return carrier",
     source: "signal",
   });
   assert.equal(saveConsoleState(state, storage), true);

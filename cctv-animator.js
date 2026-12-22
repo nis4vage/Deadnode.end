@@ -36,15 +36,15 @@ export const CAMERA_VISIT_ANOMALIES = {
   },
   "02": {
     1: [
-      { id: "02-v1-leds", kind: "light", startSec: 2, endSec: 4, freeze: false, label: "SERVER STATUS LIGHTS DESYNCHRONIZED" },
+      { id: "02-v1-leds", kind: "light", startSec: 2, endSec: 4, freeze: false, label: "B1 LANDING LIGHTS DESYNCHRONIZED" },
       { id: "02-v1-interference", kind: "signal", startSec: 6, endSec: 8, freeze: false, label: "BRIEF ELECTRICAL SIGNAL INTERFERENCE" },
-      { id: "02-v1-fan-stop", kind: "environment", startSec: 10, endSec: 12, freeze: false, label: "ONE RACK FAN STOPS WHILE ITS STATUS LIGHTS CONTINUE" },
+      { id: "02-v1-fan-stop", kind: "environment", startSec: 10, endSec: 12, freeze: false, label: "LANDING LIGHT FADES WHILE THE EXIT SIGN STAYS LIT" },
     ],
     2: [
-      { id: "02-v2-rack-shift", kind: "environment", startSec: 1, endSec: 3, freeze: true, label: "SERVER RACK POSITION HAS SHIFTED" },
-      { id: "02-v2-reflection", kind: "reflection", startSec: 4, endSec: 6, freeze: false, label: "REFLECTION MOVES AGAINST SERVER LIGHTS", evidenceId: "CAM02_FALSE_REFLECTION" },
-      { id: "02-v2-electrical-arc", kind: "signal", startSec: 7, endSec: 9, freeze: false, label: "ELECTRICAL ARC BLOOMS BETWEEN TWO LIVE RACKS" },
-      { id: "02-v2-silhouette", kind: "silhouette", startSec: 10, endSec: 12, freeze: true, label: "MOVEMENT BETWEEN POWERED SERVER RACKS" },
+      { id: "02-v2-rack-shift", kind: "environment", startSec: 1, endSec: 3, freeze: true, label: "STAIRWELL SHADOW POSITION HAS SHIFTED" },
+      { id: "02-v2-reflection", kind: "reflection", startSec: 4, endSec: 6, freeze: false, label: "HANDRAIL REFLECTION MOVES BEFORE THE LANDING LIGHTS", evidenceId: "CAM02_FALSE_REFLECTION" },
+      { id: "02-v2-electrical-arc", kind: "signal", startSec: 7, endSec: 9, freeze: false, label: "ELECTRICAL ARC FLASHES ABOVE THE ACCESS LANDING" },
+      { id: "02-v2-silhouette", kind: "silhouette", startSec: 10, endSec: 12, freeze: true, label: "MOVEMENT BETWEEN STAIRWELL LANDINGS" },
     ],
   },
   "03": {
@@ -111,9 +111,9 @@ export const CAMERA_PROFILES = {
   },
   "02": {
     id: "02",
-    name: "SERVER ROOM",
-    width: 960,
-    height: 720,
+    name: "B1 STAIRWELL",
+    width: 1599,
+    height: 1200,
     baseTimestamp: "03:14:27",
     baseSignal: 38,
     glitchInterval: { 1: [5400, 8600], 2: [2600, 4800] },

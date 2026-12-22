@@ -908,7 +908,7 @@ const SIGNAL_CAMERA_IMAGES = {
 };
 const SIGNAL_LABELS = {
   "01": ["THE CORRIDOR HUM HIDES A SECOND FOOTSTEP.", "KORİDOR UĞULTUSU İKİNCİ BİR AYAK SESİNİ GİZLİYOR."],
-  "02": ["THE RACK GLASS RETURNS A SIGNAL THAT THE SERVER DID NOT SEND.", "RAF CAMI, SUNUCUNUN GÖNDERMEDİĞİ BİR SİNYALİ YANSITIYOR."],
+  "02": ["THE HANDRAIL REFLECTION RETURNS A SIGNAL THE CAMERA DID NOT RECORD.", "KORKULUK YANSIMASI KAMERANIN KAYDETMEDİĞİ BİR SİNYALİ GERİ VERİYOR."],
   "03": ["A VOICE ANSWERS FROM THE UNASSIGNED BUFFER.", "KAYITSIZ ÖNBELLEKTEN BİR SES YANIT VERİYOR."],
 };
 const SIGNAL_TIMES = { "01": "03:51:12", "02": "03:14:32", "03": "03:22:52" };
@@ -1145,7 +1145,7 @@ function renderTrackingPanel() {
   });
   const trackers = [
     { cameraId: "01", id: "corridor-shadow", title: "CORRIDOR MOTION", condition: serverStoryState.cameraViews.includes("01"), defaultTime: "03:51:02" },
-    { cameraId: "02", id: "rack-reflection", title: "RACK REFLECTION", condition: serverStoryState.cameraViews.includes("02"), defaultTime: "03:14:27" },
+    { cameraId: "02", id: "stairwell-reflection", title: "HANDRAIL REFLECTION", condition: serverStoryState.cameraViews.includes("02"), defaultTime: "03:14:27" },
     { cameraId: "03", id: "unknown-entity", title: "UNKNOWN ENTITY // CAM_03 ONLY", condition: serverStoryState.cameraViews.includes("03"), defaultTime: "03:22:45" },
   ];
   const visible = trackers.filter((entity) => entity.condition);
@@ -1190,7 +1190,7 @@ function renderRecordingList() {
   renderVideoRecordingList();
   const cameraNames = {
     "01": "SERVICE CORRIDOR",
-    "02": "SERVER ROOM",
+    "02": "B1 STAIRWELL",
     "03": "UNKNOWN SOURCE",
   };
   for (const id of ["01", "02", "03"]) {
@@ -1719,7 +1719,7 @@ function scheduleOffCameraAlert(activeCameraId) {
   const eventId = `CAM${backgroundId}:off-camera-visit-${visit}`;
   const messages = {
     "01": "BACKGROUND MOTION // SERVICE DOOR POSITION CHANGED WHILE THE FEED WAS UNOBSERVED.",
-    "02": "BACKGROUND ALERT // SERVER RACK LIGHTS DROPPED OUT WHILE THE FEED WAS UNOBSERVED.",
+    "02": "BACKGROUND ALERT // B1 LANDING LIGHTS DROPPED OUT WHILE THE FEED WAS UNOBSERVED.",
     "03": "BACKGROUND ALERT // UNKNOWN SOURCE SIGNAL LOST WHILE THE FEED WAS UNOBSERVED.",
   };
   const sounds = { "01": "anomalyFootsteps", "02": "cameraMalfunction", "03": "anomalyRadioWhisper" };
@@ -1755,7 +1755,7 @@ function playPendingOffCameraVisualReveal(cameraId) {
   if (!event || !serverCameraStage) return;
   const reveal = {
     "01": "corridor-door",
-    "02": "rack-lights",
+    "02": "landing-lights",
     "03": "yard-reflection",
   }[cameraId];
   if (!reveal) return;
@@ -1784,15 +1784,15 @@ const CAMERA_SCENES = {
     clue: "MOTION ALERT // THE FIGURE IS CLOSER THAN THE LAST FRAME.",
   },
   "02": {
-    displayTitle: "CAM_02 // SERVER ROOM",
+    displayTitle: "CAM_02 // B1 STAIRWELL",
     image: cameraTwoScene,
     width: cameraTwoScene.width,
     height: cameraTwoScene.height,
     alt: "Fictional CCTV view of the B1 stairwell",
-    scareAlert: "CAM_02 // ELECTRICAL ARC DETECTED BETWEEN THE SERVER RACKS.",
+    scareAlert: "CAM_02 // ELECTRICAL ARC DETECTED ABOVE THE ACCESS LANDING.",
     timestamp: "03:14:27",
     signal: "38%",
-    clue: "FRAME CORRUPTION // EVERY MONITOR SHOWS THE SAME FACE.",
+    clue: "FRAME CORRUPTION // A SECOND STAIRWELL APPEARS IN THE HANDRAIL REFLECTION.",
   },
   "03": {
     displayTitle: "CAM_03 // WAREHOUSE YARD",

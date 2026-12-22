@@ -94,7 +94,7 @@ test("each camera peak has a distinct synchronized MP3 cue that stops with its v
   }
   assert.match(main, /playPendingOffCameraVisualReveal\(feed\.id\)/);
   assert.match(styles, /data-off-camera-reveal="corridor-door"/);
-  assert.match(styles, /data-off-camera-reveal="rack-lights"/);
+  assert.match(styles, /data-off-camera-reveal="landing-lights"/);
   assert.match(styles, /data-off-camera-reveal="yard-reflection"/);
 });
 

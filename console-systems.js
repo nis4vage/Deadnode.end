@@ -2,7 +2,7 @@ export const CONSOLE_STORAGE_KEY = "dead-node-console-v1";
 export const CONSOLE_CAMERA_IDS = Object.freeze(["01", "02", "03"]);
 export const SIGNAL_CHANNELS = Object.freeze({
   "01": { target: 313, anomalyId: "signal-corridor-carrier", reveal: ["SECOND VOICE DETECTED UNDER CORRIDOR HUM", "KORİDOR UĞULTUSUNDA İKİNCİ SES SAPTANDI"] },
-  "02": { target: 417, anomalyId: "signal-rack-carrier", reveal: ["UNREGISTERED REFLECTION CARRIER IN RACK GLASS", "RAF CAMINDA KAYITSIZ YANSIMA TAŞIYICISI"] },
+  "02": { target: 417, anomalyId: "signal-rack-carrier", reveal: ["UNREGISTERED REFLECTION CARRIER IN THE HANDRAIL", "KORKULUKTA KAYITSIZ YANSIMA TAŞIYICISI"] },
   "03": { target: 57, anomalyId: "signal-entity-return", reveal: ["ENTITY REPLY DETECTED IN THE RETURN TONE", "GERİ DÖNÜŞ TONUNDA VARLIK YANITI SAPTANDI"] },
 });
 export const AUDIO_RECORDINGS = Object.freeze([

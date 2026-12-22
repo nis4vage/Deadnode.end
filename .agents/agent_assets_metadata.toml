@@ -200,3 +200,31 @@ mtime_ms = 1797956311245
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/ed880202-3330-456d-90d0-18256d243b55/615b4f90-48b3-48b9-a0f5-407a237fc4fb"
 storage_version_token = "1797956352735528"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "YSwFmnO8Zck1sjmPV1Qxm"
+uri = "file://generated-artifacts/camera-review/cam02-b1-stairwell-production-desktop.png"
+type = "image"
+title = "CAMERA 02 production desktop preview"
+description = "Actual Chromium capture at 1440 × 900 showing the B1 stairwell title and original image."
+logical_id = "16af8364-5638-474e-aead-76a0433a8142"
+content_hash = "sha256:814f8241c54c2c1acce533f9474ba6187d06067d1c27f029eae66736a157438a"
+size = 1527346
+mtime_ms = 1797957321398
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/16af8364-5638-474e-aead-76a0433a8142/ddbc00a3-4e5d-4389-b0fd-215b23dfeae8"
+storage_version_token = "1797957328851269"
+content_type = "image/png"
+
+[[outputs]]
+id = "ZgBIInOdZXAIlm-2rC7Up"
+uri = "file://generated-artifacts/camera-review/cam02-b1-stairwell-production-mobile-402.png"
+type = "image"
+title = "CAMERA 02 production mobile preview"
+description = "Actual Chromium capture at 402 × 874 showing the responsive B1 stairwell scene."
+logical_id = "3b0cac92-35a9-4434-858c-535c5b652ad0"
+content_hash = "sha256:2fc230e820acd6950ad7256987c2786d7d6c236b4e0a1da75a704c39c17bc879"
+size = 497589
+mtime_ms = 1797957321401
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/3b0cac92-35a9-4434-858c-535c5b652ad0/d093c820-0ecb-4bf5-a543-22cbb3472199"
+storage_version_token = "1797957330124835"
+content_type = "image/png"

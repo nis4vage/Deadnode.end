@@ -28,16 +28,21 @@ test("Camera 03 scare uses the supplied lower-panel crop asset at its natural as
   assert.match(html, /id="camera03-scare-image"[^>]*width="1375" height="588"/);
 });
 
-test("Camera 02 uses the selected original image and retains the legacy analysis document", () => {
+test("Camera 02 uses the selected original image and updates the stairwell analysis", () => {
   const scene = getCameraArtwork("02");
   const image = readFileSync(new URL("../public/media/dead-node-cam02-selected-original.jpg", import.meta.url));
   const report = readFileSync(new URL("../public/documents/CAMERA_02_SERVER_ANALYSIS.pdf", import.meta.url));
+  const review = readFileSync(new URL("../public/documents/CAMERA_02_REVIEW.txt", import.meta.url), "utf8");
   assert.equal(scene.src, "/media/dead-node-cam02-selected-original.jpg");
   assert.equal(scene.cameraId, "02");
+  assert.equal(scene.label, "B1 STAIRWELL");
   assert.equal(image.readUInt16BE(0), 0xffd8);
   assert.equal(scene.width, 1599);
   assert.equal(scene.height, 1200);
-  assert.ok(report.includes(Buffer.from("public/media/dead-node-cam02-server-room-960.webp")));
+  assert.equal(report.toString("ascii", 0, 5), "%PDF-");
+  assert.match(review, /CAM_02 \/\/ B1 STAIRWELL REVIEW/);
+  assert.match(review, /dead-node-cam02-selected-original\.jpg/);
+  assert.doesNotMatch(review, /server room|server rack|rack row/i);
 });
 
 test("Camera 01 uses the selected original image without changing its source ratio", () => {
@@ -62,6 +67,16 @@ test("each recording gets its own shuffled, timed anomaly schedule without chang
       assert.ok(schedule[index].startSec >= schedule[index - 1].endSec);
     }
   }
+});
+
+test("Camera 02 stairwell labels preserve its two-visit anomaly identities and evidence key", () => {
+  assert.deepEqual(
+    Object.values(CAMERA_VISIT_ANOMALIES["02"]).flat().map(({ id }) => id),
+    ["02-v1-leds", "02-v1-interference", "02-v1-fan-stop", "02-v2-rack-shift", "02-v2-reflection", "02-v2-electrical-arc", "02-v2-silhouette"],
+  );
+  assert.equal(CAMERA_VISIT_ANOMALIES["02"][2].find(({ id }) => id === "02-v2-reflection").evidenceId, "CAM02_FALSE_REFLECTION");
+  assert.equal(CAMERA_PROFILES["02"].width, 1599);
+  assert.equal(CAMERA_PROFILES["02"].height, 1200);
 });
 
 function createFakeTimers() {
@@ -106,8 +121,8 @@ test("camera profiles match the three supplied reference images and aspect ratio
   assert.equal(CAMERA_PROFILES["01"].height, 720);
   assert.equal(CAMERA_PROFILES["01"].baseTimestamp, "03:51:02");
 
-  assert.equal(CAMERA_PROFILES["02"].width, 960);
-  assert.equal(CAMERA_PROFILES["02"].height, 720);
+  assert.equal(CAMERA_PROFILES["02"].width, 1599);
+  assert.equal(CAMERA_PROFILES["02"].height, 1200);
   assert.equal(CAMERA_PROFILES["02"].baseTimestamp, "03:14:27");
 
   assert.equal(CAMERA_PROFILES["03"].width, 1200);
@@ -248,15 +263,15 @@ test("new animated CCTV strings have complete Turkish and English translations",
 
   for (const source of [
     "CAM_01 // SERVICE CORRIDOR",
-    "CAM_02 // SERVER ROOM",
+    "CAM_02 // B1 STAIRWELL",
     "CAM_03 // WAREHOUSE YARD",
     "Fictional animated CCTV view down a dark industrial service corridor",
-    "Fictional animated CCTV view down a dark server room aisle lined with server racks",
+    "Fictional animated CCTV view of the B1 stairwell and access landing",
     "Fictional animated CCTV view of the green night-vision industrial warehouse yard with hanging chains",
     "VISIT 01 // SUSPICIOUS",
     "VISIT 02 // CRITICAL",
     "CAM_01 // A THREATENING SILHOUETTE HOLDS AT THE FAR END OF THE CORRIDOR.",
-    "CAM_02 // ELECTRICAL ARC DETECTED BETWEEN THE SERVER RACKS.",
+    "CAM_02 // ELECTRICAL ARC DETECTED ABOVE THE ACCESS LANDING.",
     "CAM_03 // UNKNOWN ENTITY BREACH // PLAYBACK RECOVERED.",
     "FEED PAUSED // PRESS RESUME TO CONTINUE ANIMATED SCENE.",
   ]) {

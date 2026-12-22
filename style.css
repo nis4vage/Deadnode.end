@@ -2223,7 +2223,7 @@ main {
 .cctv-stage[data-camera="01"][data-stage="5"] .cctv-cam01-corridor-dim,
 .cctv-stage[data-camera="01"][data-stage="6"] .cctv-cam01-corridor-dim { animation-duration: 3.4s; opacity: 0.28; }
 
-/* ---------- CAMERA 02: SERVER ROOM ---------- */
+/* ---------- CAMERA 02: B1 STAIRWELL ---------- */
 .cctv-cam02-fluoro-tube {
   left: 10%;
   top: 13.5%;
@@ -3220,7 +3220,7 @@ body.server-motion-reduced .personal-viewer__panel {
   transform: scale(1.04);
 }
 
-/* Camera 02 — Server Room (NO Camera 01 anomalies, NO Camera 03 creature) */
+/* Camera 02 — B1 Stairwell (NO Camera 01 anomalies, NO Camera 03 creature) */
 .cctv-cam02-rack-leds {
   inset: 18% 12% 36% 12%;
   background:
@@ -4899,7 +4899,7 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
   animation: cctv-off-camera-door 1.5s steps(2, end) both;
 }
 
-.cctv-stage[data-off-camera-reveal="rack-lights"] .cctv-cam02-rack-leds {
+.cctv-stage[data-off-camera-reveal="landing-lights"] .cctv-cam02-rack-leds {
   opacity: 0.92;
   animation: cctv-off-camera-rack-flash 1.5s steps(2, end) both;
 }

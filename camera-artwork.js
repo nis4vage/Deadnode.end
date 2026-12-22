@@ -12,7 +12,7 @@ const CAMERA_ARTWORK = {
   },
   "02": {
     cameraId: "02",
-    label: "SERVER ROOM",
+    label: "B1 STAIRWELL",
     currentAsset: "/media/dead-node-cam02-selected-original.jpg",
     incomingAsset: "/media/dead-node-cam02-selected-original.jpg",
     incomingArtworkReceived: true,

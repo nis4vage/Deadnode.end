@@ -1,18 +1,18 @@
-CAM_02 // SERVER ROOM REVIEW
+CAM_02 // B1 STAIRWELL REVIEW
 ACCESS: CAMERA_02 // INVESTIGATION COPY
 CASE: INCIDENT 57-S // FILED 2026-11-04 03:30
 
-Reference frame: public/media/dead-node-cam02-server-room-960.webp
+Reference frame: public/media/dead-node-cam02-selected-original.jpg
 Playback model: reference image with deterministic, code-driven overlays; not a video recording.
 
 VISIT 01 // 03:14:27
-Rack indicators blink out of sequence. A brief electrical fault interrupts the signal;
-the emergency lights remain on.
+Landing lights blink out of sequence. A brief electrical fault interrupts the signal;
+the stairwell emergency lights remain on.
 
 VISIT 02 // 03:14:27
-A rack shifts between frames. Its reflection moves before the hardware does, then a
-silhouette passes between powered racks. No CAM_03 creature is present in this feed.
+The handrail reflection moves before the stairwell shadow changes position, then a
+silhouette crosses between the landings. No CAM_03 creature is present in this feed.
 
 REVIEW TASK
-Compare the glass reflection with the rack position after replay. The reflection event is
-recorded only during the critical second visit.
+Compare the handrail reflection with the shadow position after replay. The reflection
+event is recorded only during the critical second visit.

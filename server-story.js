@@ -29,7 +29,7 @@ export const SECRET_FILES = [
     id: "CAM_INDEX",
     title: "CAM_INDEX // CAMERA MAP",
     lines: [
-      "CAM_01 watches the service corridor. CAM_02 watches the server racks.",
+      "CAM_01 watches the service corridor. CAM_02 watches the B1 stairwell and access landing.",
       "CAM_03 has no physical camera attached, but its feed keeps recording.",
       "Every recording is a fictional archive playback; no real camera is accessed.",
     ],
@@ -79,15 +79,15 @@ const CAMERA_FEEDS = {
     ],
   },
   "02": {
-    title: "CAM_02 // SERVER RACKS // 03:17:41",
+    title: "CAM_02 // B1 STAIRWELL // 03:17:41",
     lines: [
-      "STATIC ████ RACK ROW C ████ FRAME 0001",
-      "VISIT 01: rack indicators blink out of sequence; a brief signal fault interrupts the recording.",
-      "VISIT 02: a rack shifts, its reflection moves independently, and movement crosses the aisle.",
+      "STATIC ████ B1 ACCESS LANDING ████ FRAME 0001",
+      "VISIT 01: landing lights blink out of sequence; a brief signal fault interrupts the recording.",
+      "VISIT 02: the handrail reflection moves first, then a shadow crosses between the landings.",
     ],
     anomalies: [
-      "VISIT 01 // Rack status lights desynchronize during a short electrical interference burst.",
-      "VISIT 02 // A rack changes position, then its reflection moves without it.",
+      "VISIT 01 // Landing lights desynchronize during a short electrical interference burst.",
+      "VISIT 02 // A stairwell reflection shifts before the shadow changes position.",
     ],
   },
   "03": {
@@ -148,7 +148,7 @@ export const STORY_CLUES = [
   { id: "BOOT_RECORD", label: "The impossible 03:17 reboot" },
   { id: "NISA_IDENTITY", label: "Nisa's dead-account login" },
   { id: "CORRIDOR_FIGURE", label: "The corridor figure moves" },
-  { id: "RACK_FACES", label: "The rack monitors share a face" },
+  { id: "RACK_FACES", label: "The handrail reflection shows another stair flight" },
   { id: "NISA_IN_MONITOR", label: "A voice is trapped in CAM_03" },
   { id: "MIRROR_ROUTE", label: "The route loops into the archive" },
 ];
@@ -420,12 +420,12 @@ export function getNextObjective(state) {
   }
   if (!state.choices.nisa) return "Choose whether to TRUST NISA or REPORT NISA after reviewing the personnel record.";
   if (!state.cameraViews.includes("01")) return "Review CAMERA 01 and find the moving corridor figure.";
-  if (!state.cameraViews.includes("02")) return "Review CAMERA 02 and inspect the server rack monitors.";
+  if (!state.cameraViews.includes("02")) return "Review CAMERA 02 and inspect the B1 stairwell landing.";
   if (!state.cameraEvidence.includes("CAM01_RELOCATED_SHADOW")) {
     return "Replay CAMERA 01 and capture the shadow's critical-visit position change.";
   }
   if (!state.cameraEvidence.includes("CAM02_FALSE_REFLECTION")) {
-    return "Replay CAMERA 02 and compare the rack reflection during the signal fault.";
+    return "Replay CAMERA 02 and compare the handrail reflection during the signal fault.";
   }
   if (!hasArchiveDocumentBeenRead(state, "surveillance-log-004")) {
     return `Read ${archiveFileName("surveillance-log-004")} to review the two critical camera events.`;
@@ -864,7 +864,7 @@ export function processServerCommand(previousState, rawCommand) {
       return result;
     }
     result.lines.push(line(`SIMULATED CCTV ARCHIVE // VIEWED ${state.cameraViews.length}/3 // NO DEVICE CAMERA ACCESS`, "white"));
-    result.lines.push(line(`CAMERA 01: service corridor. CAMERA 02: server racks. CAMERA 03: unassigned source, unlocked after ${storyFileName("MIRROR_MAP")}.`, "dim"));
+    result.lines.push(line(`CAMERA 01: service corridor. CAMERA 02: B1 stairwell and access landing. CAMERA 03: unassigned source, unlocked after ${storyFileName("MIRROR_MAP")}.`, "dim"));
     result.actions = ["01", "02", "03"].map((feed) => {
       const locked = feed === "03" && !canOpenCamera03(state);
       return {
