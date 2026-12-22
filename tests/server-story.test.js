@@ -4,6 +4,7 @@ import {
   createStoryState,
   getInvestigationTasks,
   getNextObjective,
+  getPendingSignalActions,
   canOpenCamera03,
   loadStoryState,
   normalizeStoryState,
@@ -113,15 +114,18 @@ function unlockEndingPath({
 test("HELP and START explain and begin a fictional investigation", () => {
   const help = run(createStoryState(), "HELP");
   const helpText = help.lines.map(({ text }) => text).join(" ");
-  for (const command of ["HELP", "FILES", "STATUS", "CAMERA", "TRACE", "READ", "CHOOSE", "ABORT CONNECTION", "EXIT"]) {
+  for (const command of ["HELP", "FILES", "STATUS", "CAMERA", "READ", "CHOOSE", "ABORT CONNECTION", "EXIT"]) {
     assert.match(helpText, new RegExp(command));
   }
+  assert.doesNotMatch(helpText, /TRACE/);
   assert.match(helpText, /fictional simulations/i);
   assert.equal(help.state.gameStarted, false);
 
   const started = run(help.state, "START INVESTIGATION");
   assert.equal(started.state.gameStarted, true);
   assert.match(started.lines.map(({ text }) => text).join(" "), /SESSION 57 IS LISTENING/);
+  assert.doesNotMatch(run(started.state, "HELP").lines.map(({ text }) => text).join(" "), /AVAILABLE:.*TRACE/);
+  assert.match(run(advanceToIncident(started.state), "HELP").lines.map(({ text }) => text).join(" "), /AVAILABLE:.*TRACE/);
 });
 
 test("FILES exposes exactly three story documents and keeps legacy archive records hidden", () => {
@@ -260,6 +264,17 @@ test("CAM_03 requires the actual MIRROR_MAP file read, while legacy saves keep p
     cameraViews: ["01", "02"],
   });
   assert.equal(canOpenCamera03(legacySave), true, "old saves that already read MIRROR_MAP retain the access they had");
+
+  const savedEarlyTrace = normalizeStoryState({
+    gameStarted: true,
+    traceVisited: true,
+    choices: { signal: "follow" },
+    choiceHistory: [{ key: "signal", value: "follow" }],
+  });
+  const sealedRepeat = run(savedEarlyTrace, "TRACE");
+  assert.equal(sealedRepeat.state.traceVisited, true, "saved TRACE progress is not erased");
+  assert.equal(sealedRepeat.state.choices.signal, "follow", "saved signal decisions are not erased");
+  assert.deepEqual(getPendingSignalActions(sealedRepeat.state), []);
 });
 
 test("investigation tasks derive persistent completion from visits, documents, and contact evidence", () => {
@@ -346,12 +361,60 @@ test("empty input and ABORT CONNECTION return localized-capable responses withou
 });
 
 test("TRACE must be run first and the route reflects the selected signal", () => {
-  assert.match(run(startGame(), "CHOOSE FOLLOW SIGNAL").lines[0].text, /RUN TRACE FIRST/);
-  let state = advance(startGame(), "TRACE", "CHOOSE TRUST NISA").state;
+  const started = startGame();
+  const blocked = run(started, "TRACE");
+  assert.match(blocked.lines[0].text, /READ SURVEILLANCE_LOG_004\.log IN FILES FIRST/);
+  assert.equal(blocked.state.traceVisited, false);
+  assert.deepEqual(blocked.state.storyClues, started.storyClues);
+  assert.deepEqual(getPendingSignalActions(blocked.state), []);
+  assert.match(run(started, "CHOOSE FOLLOW SIGNAL").lines[0].text, /RUN TRACE FIRST/);
+
+  let state = advanceToIncident(started);
+  const traced = run(state, "TRACE");
+  assert.equal(traced.state.traceVisited, true);
+  assert.deepEqual(
+    traced.actions.map(({ label, command }) => [label, command]),
+    [
+      ["FOLLOW SIGNAL", "CHOOSE FOLLOW SIGNAL"],
+      ["SEVER LINK", "CHOOSE SEVER LINK"],
+    ],
+  );
+  state = traced.state;
+  state = run(state, "CHOOSE TRUST NISA").state;
   state = run(state, "CHOOSE FOLLOW SIGNAL").state;
   assert.match(run(state, "TRACE").lines[1].text, /NISA \/ SESSION 57.*FOLLOWED SIGNAL/);
   state = run(state, "CHOOSE SEVER LINK").state;
   assert.match(run(state, "TRACE").lines[1].text, /LINK SEVERED/);
+});
+
+test("pending TRACE buttons stay distinct for each Nisa route and disappear after a signal is saved", () => {
+  const expected = [
+    { label: "FOLLOW SIGNAL", command: "CHOOSE FOLLOW SIGNAL" },
+    { label: "SEVER LINK", command: "CHOOSE SEVER LINK" },
+  ];
+  const state = startGame();
+  assert.deepEqual(getPendingSignalActions(state), []);
+  assert.deepEqual(
+    getPendingSignalActions({ ...state, traceVisited: true }),
+    [],
+    "an early or legacy TRACE flag cannot expose signal choices before the log is read",
+  );
+
+  const traced = run(advanceToIncident(state), "TRACE").state;
+  for (const nisa of [null, "trust", "report"]) {
+    const route = { ...traced, choices: { ...traced.choices, nisa } };
+    assert.deepEqual(getPendingSignalActions(route), expected);
+  }
+
+  const followed = run(traced, "CHOOSE FOLLOW SIGNAL").state;
+  assert.equal(followed.choices.signal, "follow");
+  assert.deepEqual(getPendingSignalActions(followed), []);
+  assert.ok(followed.choiceHistory.some(({ key, value }) => key === "signal" && value === "follow"));
+
+  const severed = run(traced, "CHOOSE SEVER LINK").state;
+  assert.equal(severed.choices.signal, "sever");
+  assert.deepEqual(getPendingSignalActions(severed), []);
+  assert.ok(severed.choiceHistory.some(({ key, value }) => key === "signal" && value === "sever"));
 });
 
 test("choices require their source, can be changed, and do not duplicate repeated events", () => {

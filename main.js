@@ -6,6 +6,8 @@ import {
   getCurrentChapter,
   getInvestigationTasks,
   getNextObjective,
+  getPendingSignalActions,
+  hasArchiveDocumentBeenRead,
   loadStoryState,
   normalizeServerCommand,
   processServerCommand,
@@ -749,6 +751,7 @@ const warningText = $("#warning-banner span:last-child");
 const serverTerminal = $(".server-interface__terminal");
 const serverTerminalForm = $("#server-terminal-form");
 const serverTerminalInput = $("#server-terminal-input");
+const traceCommandButton = document.querySelector('[data-terminal-command="TRACE"]');
 const serverStoryChoices = $("#server-story-choices");
 const documentArchive = $("#document-archive");
 const documentArchiveList = $("#document-archive-list");
@@ -2074,6 +2077,10 @@ document.addEventListener("click", (event) => {
 function renderStoryProgress() {
   const chapter = getCurrentChapter(serverStoryState);
   updateCamera03Access();
+  if (traceCommandButton) {
+    traceCommandButton.disabled = !serverStoryState.gameStarted
+      || !hasArchiveDocumentBeenRead(serverStoryState, "surveillance-log-004");
+  }
   setLocalizedText(serverChapter, `CHAPTER ${chapter.number} // ${chapter.title}`);
   setLocalizedText(serverObjective, getNextObjective(serverStoryState));
   const tasks = getInvestigationTasks(serverStoryState);
@@ -2584,6 +2591,8 @@ function showServerInterface() {
   serverInterface.hidden = false;
   window.location.hash = "unknown-server";
   analytics.trackPageView();
+  const pendingSignalActions = getPendingSignalActions(serverStoryState);
+  if (pendingSignalActions.length) renderServerChoices(pendingSignalActions);
   renderStoryProgress();
   if (wasHidden) announceStoryProgress();
   window.setTimeout(() => {
@@ -3254,7 +3263,6 @@ function openDocumentArchive() {
   fileManagerFolder = [];
   selectedArchiveId = null;
   renderDocumentArchive();
-  serverStoryChoices.hidden = true;
   documentArchive.scrollIntoView({ block: "nearest", behavior: motionReduced ? "auto" : "smooth" });
   updateWorkspaceBackButton();
 }
@@ -3338,11 +3346,12 @@ function initializeDocumentArchiveFilters() {
 initializeDocumentArchiveFilters();
 
 function renderServerChoices(actions, { showPersonalPhoto = false } = {}) {
-  currentStoryActions = actions;
+  const visibleActions = actions.length ? actions : getPendingSignalActions(serverStoryState);
+  currentStoryActions = visibleActions;
   currentShowPersonalPhoto = Boolean(showPersonalPhoto);
   serverStoryChoices.replaceChildren();
-  serverStoryChoices.hidden = archiveVisible || (actions.length === 0 && !currentShowPersonalPhoto);
-  actions.forEach((action) => {
+  serverStoryChoices.hidden = visibleActions.length === 0 && !currentShowPersonalPhoto;
+  visibleActions.forEach((action) => {
     const button = document.createElement("button");
     button.className = `btn btn--ghost${action.disabled ? " server-interface__choice--sealed" : ""}`;
     button.type = "button";
@@ -3366,6 +3375,29 @@ function renderServerChoices(actions, { showPersonalPhoto = false } = {}) {
     personalBtn.setAttribute("aria-label", openLabel);
     personalBtn.addEventListener("click", openPersonalPhotoViewer);
     serverStoryChoices.appendChild(personalBtn);
+  }
+  const choicesRect = serverStoryChoices.getBoundingClientRect();
+  const navRect = serverWorkspaceNav.getBoundingClientRect();
+  const needsViewportReveal = visibleActions.length > 0
+    && !serverStoryChoices.hidden
+    && (
+      choicesRect.top < 0
+      || choicesRect.top >= window.innerHeight
+      || choicesRect.bottom > window.innerHeight
+      || navRect.top < 0
+      || navRect.bottom > window.innerHeight
+      || choicesRect.bottom <= navRect.bottom
+      || choicesRect.top < navRect.bottom
+    );
+  if (needsViewportReveal) {
+    window.requestAnimationFrame(() => {
+      if (!serverStoryChoices.hidden) {
+        serverWorkspaceNav.scrollIntoView({
+          block: "start",
+          behavior: motionReduced ? "auto" : "smooth",
+        });
+      }
+    });
   }
 }
 

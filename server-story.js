@@ -444,6 +444,21 @@ export function getNextObjective(state) {
   return "Review the NISA, TRACE, and CAMERA 03 footage decisions to unlock a consistent ending.";
 }
 
+export function getPendingSignalActions(previousState) {
+  const state = normalizeStoryState(previousState);
+  if (
+    !state.gameStarted
+    || !hasArchiveDocumentBeenRead(state, "surveillance-log-004")
+    || !state.traceVisited
+    || state.choices.signal
+    || state.ending
+  ) return [];
+  return [
+    { label: "FOLLOW SIGNAL", command: "CHOOSE FOLLOW SIGNAL" },
+    { label: "SEVER LINK", command: "CHOOSE SEVER LINK" },
+  ];
+}
+
 export function getInvestigationTasks(state) {
   const hasRead = (id) => hasArchiveDocumentBeenRead(state, id);
   const hasBothEarlyEvidence = ["CAM01_RELOCATED_SHADOW", "CAM02_FALSE_REFLECTION"]
@@ -754,7 +769,8 @@ export function processServerCommand(previousState, rawCommand) {
       result.lines.push(line("CHAPTER 1 // CONNECTION", "white"));
       result.lines.push(line("START INVESTIGATION begins the story. Then use the buttons or type commands below.", "dim"));
     }
-    result.lines.push(line("AVAILABLE: HELP · FILES · STATUS · CAMERA [01|02|03] · TRACE · READ <FILE> · CHOOSE <ACTION> · ABORT CONNECTION · EXIT", "white"));
+    const traceCommand = hasArchiveDocumentBeenRead(state, "surveillance-log-004") ? " · TRACE" : "";
+    result.lines.push(line(`AVAILABLE: HELP · FILES · STATUS · CAMERA [01|02|03]${traceCommand} · READ <FILE> · CHOOSE <ACTION> · ABORT CONNECTION · EXIT`, "white"));
     result.lines.push(line("CAMERA 03 REQUIRES MIRROR_MAP. EXIT AND ABORT CONNECTION RETURN HOME WITHOUT RESETTING PROGRESS.", "dim"));
     result.lines.push(line("Choices are saved locally. Use NEW GAME only when you want to erase this story.", "dim"));
     result.lines.push(line("All files and camera feeds are fictional simulations contained in this page.", "dim"));
@@ -963,6 +979,10 @@ export function processServerCommand(previousState, rawCommand) {
   if (upper === "TRACE") {
     if (!state.gameStarted) {
       result.lines.push(line("! TRACE CONSOLE SEALED // SELECT START INVESTIGATION FIRST.", "red"));
+      return result;
+    }
+    if (!hasArchiveDocumentBeenRead(state, "surveillance-log-004")) {
+      result.lines.push(line("! TRACE CONSOLE SEALED // READ SURVEILLANCE_LOG_004.log IN FILES FIRST.", "red"));
       return result;
     }
     state.traceVisited = true;

@@ -1938,9 +1938,20 @@ main {
 }
 
 .server-interface__choices {
+  position: sticky;
+  z-index: 29;
+  top: 58px;
+  scroll-margin-top: 58px;
   padding: 12px;
   border: 1px solid rgba(224, 27, 47, 0.25);
   background: rgba(224, 27, 47, 0.045);
+}
+
+@media (max-width: 760px) {
+  .server-interface__choices {
+    top: 106px;
+    scroll-margin-top: 106px;
+  }
 }
 
 .server-interface__command-form {
