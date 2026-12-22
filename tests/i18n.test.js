@@ -115,11 +115,12 @@ test("canonical, sharing metadata, robots, and sitemap use the live home URL con
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const sitemap = await readFile(new URL("../public/sitemap.xml", import.meta.url), "utf8");
   const robots = await readFile(new URL("../public/robots.txt", import.meta.url), "utf8");
-  assert.match(html, /rel="canonical" href="https:\/\/deadnode\.com\.tr\/"/);
-  assert.match(html, /property="og:image" content="https:\/\/deadnode\.com\.tr\/media\/dead-node-social-card\.webp"/);
-  assert.match(html, /name="twitter:image" content="https:\/\/deadnode\.com\.tr\/media\/dead-node-social-card\.webp"/);
-  assert.match(sitemap, /<loc>https:\/\/deadnode\.com\.tr\/<\/loc>/);
-  assert.match(robots, /Sitemap: https:\/\/deadnode\.com\.tr\/sitemap\.xml/);
+  assert.match(html, /rel="canonical" href="https:\/\/deadnode\.replit\.app\/"/);
+  assert.match(html, /property="og:url" content="https:\/\/deadnode\.replit\.app\/"/);
+  assert.match(html, /property="og:image" content="https:\/\/deadnode\.replit\.app\/media\/dead-node-social-card\.webp"/);
+  assert.match(html, /name="twitter:image" content="https:\/\/deadnode\.replit\.app\/media\/dead-node-social-card\.webp"/);
+  assert.match(sitemap, /<loc>https:\/\/deadnode\.replit\.app\/<\/loc>/);
+  assert.match(robots, /Sitemap: https:\/\/deadnode\.replit\.app\/sitemap\.xml/);
 });
 
 test("all archive files, clue labels, and camera text have Turkish translations", () => {
