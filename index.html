@@ -442,17 +442,18 @@
               </section>
               <section id="workspace-recordings" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-recordings" data-workspace-panel="recordings" hidden>
                 <header class="server-workspace__panel-head"><h2>RECORDINGS</h2></header>
-                <section class="recordings-group" aria-labelledby="video-recordings-title">
-                  <h3 id="video-recordings-title">VIDEO RECORDINGS</h3>
-                  <div id="server-video-recording-list" class="server-video-recording-list"></div>
-                  <h4 class="recordings-group__subhead">CCTV CAMERA FEEDS</h4>
-                  <div id="server-recording-list" class="server-recording-list"></div>
-                </section>
-                <section class="recordings-group" aria-labelledby="audio-recordings-title">
-                  <h3 id="audio-recordings-title">AUDIO RECORDINGS</h3>
-                  <div id="server-audio-recording-list" class="server-audio-recording-list"></div>
-                </section>
-                <details class="recording-mixer">
+                <div id="server-recordings-catalog">
+                  <section class="recordings-group" aria-labelledby="video-recordings-title">
+                    <h3 id="video-recordings-title">VIDEO RECORDINGS</h3>
+                    <div id="server-video-recording-list" class="server-video-recording-list"></div>
+                    <h4 class="recordings-group__subhead">CCTV CAMERA FEEDS</h4>
+                    <div id="server-recording-list" class="server-recording-list"></div>
+                  </section>
+                  <section class="recordings-group" aria-labelledby="audio-recordings-title">
+                    <h3 id="audio-recordings-title">AUDIO RECORDINGS</h3>
+                    <div id="server-audio-recording-list" class="server-audio-recording-list"></div>
+                  </section>
+                  <details class="recording-mixer">
                   <summary>MONITOR OUTPUT // VOLUME</summary>
                   <div id="server-audio-panel" class="server-audio-panel">
                     <button id="server-sound-toggle" class="btn btn--ghost" type="button" aria-pressed="false" data-i18n="server.soundOff">SESİ AÇ</button>
@@ -473,7 +474,32 @@
                       <input id="server-sfx-volume" type="range" min="0" max="1" step="0.01" value="0.82" data-i18n-aria="server.sfxVolume" aria-label="Efekt ses düzeyi" />
                     </label>
                   </div>
-                </details>
+                  </details>
+                </div>
+                <section id="server-video-viewer" class="server-video-viewer" aria-labelledby="server-video-viewer-title" hidden>
+                  <header class="server-video-viewer__header">
+                    <button id="server-video-viewer-back" class="btn btn--ghost" type="button">BACK TO VIDEO FILES</button>
+                    <div>
+                      <p id="server-video-viewer-status" class="server-video-viewer__status" aria-live="polite">NO FILE OPEN</p>
+                      <h3 id="server-video-viewer-title">VIDEO FILE VIEWER</h3>
+                      <p id="server-video-viewer-filename" class="server-video-viewer__filename"></p>
+                    </div>
+                  </header>
+                  <div class="server-video-viewer__screen">
+                    <video id="server-video-player" controls playsinline preload="none" aria-label="Selected original video recording"></video>
+                  </div>
+                  <div class="server-video-viewer__controls" role="group" aria-label="Video playback controls">
+                    <button id="server-video-play" class="btn btn--ghost" type="button" disabled>PLAY</button>
+                    <button id="server-video-pause" class="btn btn--ghost" type="button" disabled>PAUSE</button>
+                    <button id="server-video-seek-back" class="btn btn--ghost" type="button" disabled>−10 SEC</button>
+                    <label class="server-video-viewer__seek">
+                      <span id="server-video-time">00:00 / 00:00</span>
+                      <input id="server-video-seek" type="range" min="0" max="0" step="0.1" value="0" disabled aria-label="Seek video position">
+                    </label>
+                    <button id="server-video-seek-forward" class="btn btn--ghost" type="button" disabled>+10 SEC</button>
+                    <button id="server-video-fullscreen" class="btn btn--ghost" type="button" disabled>FULLSCREEN</button>
+                  </div>
+                </section>
               </section>
               <section id="workspace-signal" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-signal" data-workspace-panel="signal" hidden>
                 <header class="server-workspace__panel-head"><h2>SIGNAL</h2></header>

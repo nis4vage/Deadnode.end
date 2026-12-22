@@ -149,6 +149,7 @@ test("user-supplied audio and video catalogs point to distinct original media in
   assert.equal(VIDEO_RECORDINGS.length, 4);
   assert.deepEqual(VIDEO_RECORDINGS.map(({ durationSeconds }) => Math.round(durationSeconds)), [63, 15, 28, 30]);
   assert.equal(new Set(VIDEO_RECORDINGS.map(({ src }) => src)).size, VIDEO_RECORDINGS.length);
+  assert.ok(VIDEO_RECORDINGS.every(({ fileName }) => fileName.endsWith(".mp4")));
   for (const recording of VIDEO_RECORDINGS) {
     const diskPath = path.join(process.cwd(), "public", recording.src.replace(/^\//, ""));
     assert.ok(fs.existsSync(diskPath), `missing original video: ${diskPath}`);

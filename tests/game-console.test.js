@@ -46,12 +46,35 @@ test("secondary workstations connect to persisted discoveries and playable sourc
   assert.match(main, /soundtrack\.replayRecording/);
   assert.match(main, /function renderVideoRecordingList\(/);
   assert.match(main, /function activateVideoRecording\(/);
-  assert.match(main, /video\.playsInline = true/);
+  assert.match(html, /id="server-video-player" controls playsinline preload="none"/);
   assert.match(main, /pauseVideoRecordingPlayback\(/);
   assert.match(main, /recordAudioRecordingPlayed/);
   assert.match(main, /function renderTransmissionList\(/);
   assert.match(main, /recordTransmissionRead/);
   assert.doesNotMatch(html, /data-terminal-command="HELP"/);
+});
+
+test("original MP4s open from a file list in a separate manual-play viewer", () => {
+  assert.match(html, /id="server-recordings-catalog"/);
+  assert.match(html, /id="server-video-viewer"[^>]*hidden/);
+  assert.match(html, /id="server-video-player" controls playsinline preload="none"/);
+  assert.match(html, /id="server-video-viewer-back"/);
+  assert.match(html, /id="server-video-seek-back"/);
+  assert.match(html, /id="server-video-seek-forward"/);
+  assert.match(html, /id="server-video-fullscreen"/);
+  assert.doesNotMatch(
+    html.slice(html.indexOf('id="server-video-recording-list"'), html.indexOf('id="server-recording-list"')),
+    /<video\b/,
+  );
+  assert.match(main, /row\.dataset\.openVideo = recording\.id/);
+  assert.match(main, /function openVideoRecording\(/);
+  assert.match(main, /function closeVideoRecordingViewer\(/);
+  assert.match(main, /videoPlayer\.src = recording\.src;\s+videoPlayer\.load\(\);/);
+  assert.match(main, /async function playSelectedVideo\(/);
+  assert.match(main, /videoPlayer\.requestFullscreen/);
+  assert.match(main, /if \(activeVideoPlayback === videoPlayer\) \{\s+pauseVideoRecordingPlayback\(\{ reset: true \}\);/);
+  assert.match(main, /if \(activeRecordingPlayback\) stopAudioRecordingPlayback\(\)/);
+  assert.match(main, /if \(activeVideoPlayback\) \{\s+pauseVideoRecordingPlayback/);
 });
 
 test("Connect button enables the real connection track and exposes a playback retry path", () => {

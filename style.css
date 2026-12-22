@@ -5622,38 +5622,177 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
   margin-bottom: 14px;
 }
 
-.server-video-recording {
+.video-file-row {
   display: grid;
-  gap: 7px;
+  grid-template-columns: 38px minmax(0, 1fr) 46px 58px;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
-  padding: 12px;
+  padding: 11px 13px;
   border: 1px solid var(--console-line);
+  color: #d2dfd5;
   background: rgba(3, 7, 5, 0.8);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
-.server-video-recording h4 {
+.video-file-row:hover,
+.video-file-row:focus-visible {
+  border-color: rgba(117, 228, 158, 0.62);
+  background: rgba(10, 23, 16, 0.94);
+}
+
+.video-file-row:focus-visible {
+  outline: 2px solid #75e49e;
+  outline-offset: 2px;
+}
+
+.video-file-row__icon {
+  position: relative;
+  width: 32px;
+  height: 26px;
+  border: 1px solid #71887a;
+  background: rgba(12, 24, 17, 0.9);
+}
+
+.video-file-row__icon::before {
+  position: absolute;
+  inset: 4px 8px;
+  border: 1px solid rgba(117, 228, 158, 0.6);
+  content: "";
+}
+
+.video-file-row__icon::after {
+  position: absolute;
+  top: 8px;
+  left: 13px;
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 7px solid #75e49e;
+  content: "";
+}
+
+.video-file-row__identity {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.video-file-row__identity strong {
+  overflow-wrap: anywhere;
+  font: 700 0.63rem/1.4 var(--font-mono);
+}
+
+.video-file-row__identity small,
+.video-file-row__extension,
+.video-file-row__duration {
+  color: #87998c;
+  font: 0.55rem/1.5 var(--font-mono);
+}
+
+.video-file-row__extension {
+  padding: 3px 5px;
+  border: 1px solid rgba(117, 228, 158, 0.25);
+  color: #9ac9a9;
+  text-align: center;
+}
+
+.video-file-row__duration {
+  color: #d0dbd2;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.server-video-viewer {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--console-line);
+  background: rgba(3, 7, 5, 0.82);
+}
+
+.server-video-viewer[hidden] {
+  display: none;
+}
+
+.server-video-viewer__header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+
+.server-video-viewer__header h3,
+.server-video-viewer__header p {
   margin: 0;
+}
+
+.server-video-viewer__header h3 {
   color: #d2dfd5;
-  font: 700 0.62rem/1.4 var(--font-mono);
+  font: 700 0.72rem/1.45 var(--font-mono);
   overflow-wrap: anywhere;
 }
 
-.server-video-recording p,
-.server-video-recording__status,
-.server-video-recording__duration {
-  margin: 0;
+.server-video-viewer__status,
+.server-video-viewer__filename {
   color: #87998c;
   font: 0.55rem/1.5 var(--font-mono);
   overflow-wrap: anywhere;
 }
 
-.server-video-recording__player {
+.server-video-viewer__screen {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+  max-height: 68vh;
+  overflow: hidden;
+  background: #000;
+}
+
+.server-video-viewer__screen video {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  height: 100%;
   min-width: 0;
   background: #000;
   object-fit: contain;
+}
+
+.server-video-viewer__controls {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(100px, 1fr) auto auto;
+  align-items: center;
+  gap: 7px;
+}
+
+.server-video-viewer__controls .btn {
+  min-width: 0;
+  padding-inline: 9px;
+  white-space: nowrap;
+}
+
+.server-video-viewer__controls .btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.server-video-viewer__seek {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: #a6b5aa;
+  font: 0.55rem/1.3 var(--font-mono);
+}
+
+.server-video-viewer__seek input {
+  width: 100%;
+  min-width: 0;
+  accent-color: #75e49e;
 }
 
 .server-recording-card__time {
@@ -5999,6 +6138,11 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
   #server-tracking-panel,
   .server-audio-recording-list,
   .server-video-recording-list { grid-template-columns: 1fr; }
+  .video-file-row { grid-template-columns: 34px minmax(0, 1fr) 38px 50px; gap: 8px; padding: 10px; }
+  .server-video-viewer { padding: 9px; }
+  .server-video-viewer__header { grid-template-columns: 1fr; }
+  .server-video-viewer__controls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .server-video-viewer__seek { grid-column: 1 / -1; grid-row: 2; }
   .server-audio-recording__controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .signal-console { grid-template-columns: 1fr; }
   .file-manager__columns,

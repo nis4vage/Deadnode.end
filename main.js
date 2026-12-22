@@ -787,7 +787,21 @@ const workspacePanels = new Map(
 const workspaceTabs = [...document.querySelectorAll("[data-workspace-tab]")];
 const workspaceBackButton = $("#workspace-back");
 const recordingList = $("#server-recording-list");
+const recordingsCatalog = $("#server-recordings-catalog");
 const videoRecordingList = $("#server-video-recording-list");
+const videoViewer = $("#server-video-viewer");
+const videoViewerBackButton = $("#server-video-viewer-back");
+const videoViewerTitle = $("#server-video-viewer-title");
+const videoViewerFilename = $("#server-video-viewer-filename");
+const videoViewerStatus = $("#server-video-viewer-status");
+const videoPlayer = $("#server-video-player");
+const videoPlayButton = $("#server-video-play");
+const videoPauseButton = $("#server-video-pause");
+const videoSeekBackButton = $("#server-video-seek-back");
+const videoSeekForwardButton = $("#server-video-seek-forward");
+const videoFullscreenButton = $("#server-video-fullscreen");
+const videoSeekInput = $("#server-video-seek");
+const videoTimeReadout = $("#server-video-time");
 const audioRecordingList = $("#server-audio-recording-list");
 const signalCameraSelect = $("#signal-camera-select");
 const signalFrequency = $("#signal-frequency");
@@ -833,6 +847,7 @@ let openTransmissionId = null;
 let cameraReturnTab = null;
 let activeRecordingPlayback = null;
 let activeVideoPlayback = null;
+let selectedVideoRecording = null;
 const archiveRecordingVolumes = new Map();
 const DEFAULT_ARCHIVE_RECORDING_VOLUME = 0.58;
 let archiveSoundscapeSuspended = false;
@@ -965,7 +980,8 @@ function relocateWorkspaceElements() {
 function setWorkspaceTab(name, { focus = false, resumeCamera = true } = {}) {
   if (!workspacePanels.has(name)) return;
   if (activeWorkspaceTab === "recordings" && name !== "recordings") {
-    pauseVideoRecordingPlayback({ reset: true });
+    if (videoViewer && !videoViewer.hidden) closeVideoRecordingViewer({ focusFile: false });
+    else pauseVideoRecordingPlayback({ reset: true });
     stopAudioRecordingPlayback();
   }
   if (activeWorkspaceTab === "cameras" && name !== "cameras" && activeCameraFeed) {
@@ -1027,6 +1043,10 @@ function navigateWorkspaceTab(name, options = {}) {
 }
 
 function navigateBack() {
+  if (videoViewer && !videoViewer.hidden) {
+    closeVideoRecordingViewer();
+    return;
+  }
   if (archiveDocumentViewer && !archiveDocumentViewer.hidden) {
     closeArchiveDocument();
     return;
@@ -1233,46 +1253,124 @@ function renderRecordingList() {
 
 function renderVideoRecordingList() {
   if (!videoRecordingList) return;
-  pauseVideoRecordingPlayback({ reset: true });
   videoRecordingList.replaceChildren();
   for (const recording of VIDEO_RECORDINGS) {
-    const card = document.createElement("article");
-    card.className = "server-video-recording";
-    card.dataset.videoRecording = recording.id;
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "video-file-row";
+    row.dataset.openVideo = recording.id;
+    row.setAttribute("aria-label", `Open ${recording.fileName}, MP4, ${formatVideoTime(recording.durationSeconds)}`);
 
-    const heading = document.createElement("h4");
-    heading.textContent = recording.title;
-    const meta = document.createElement("p");
-    meta.textContent = `${recording.fileName} // ${recording.source}`;
-    const status = document.createElement("span");
-    status.className = "server-video-recording__status";
-    status.textContent = "LOADING VIDEO METADATA";
+    const icon = document.createElement("span");
+    icon.className = "video-file-row__icon";
+    icon.setAttribute("aria-hidden", "true");
+    const identity = document.createElement("span");
+    identity.className = "video-file-row__identity";
+    const fileName = document.createElement("strong");
+    fileName.textContent = recording.fileName;
+    const title = document.createElement("small");
+    title.textContent = recording.title;
+    identity.append(fileName, title);
+    const extension = document.createElement("span");
+    extension.className = "video-file-row__extension";
+    extension.textContent = "MP4";
     const duration = document.createElement("span");
-    duration.className = "server-video-recording__duration";
-    duration.textContent = `${formatAudioTime(recording.durationSeconds)} // SOURCE DURATION`;
-    const video = document.createElement("video");
-    video.className = "server-video-recording__player";
-    video.src = recording.src;
-    video.controls = true;
-    video.playsInline = true;
-    video.preload = "metadata";
-    video.volume = 0.7;
-    video.setAttribute("aria-label", `${recording.title} video recording`);
+    duration.className = "video-file-row__duration";
+    duration.textContent = formatVideoTime(recording.durationSeconds);
+    row.append(icon, identity, extension, duration);
+    videoRecordingList.appendChild(row);
+  }
+}
 
-    video.addEventListener("loadedmetadata", () => {
-      if (!Number.isFinite(video.duration)) return;
-      duration.textContent = `${formatAudioTime(video.duration)} // MEDIA DURATION`;
-      status.textContent = `${video.videoWidth} × ${video.videoHeight} // READY`;
-    });
-    video.addEventListener("play", () => activateVideoRecording(video));
-    video.addEventListener("pause", () => finishVideoRecording(video));
-    video.addEventListener("error", () => {
-      status.textContent = "MEDIA ERROR // VIDEO UNAVAILABLE";
-      card.dataset.mediaError = "true";
-    });
+function formatVideoTime(value) {
+  const seconds = Math.max(0, Math.round(Number(value) || 0));
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
 
-    card.append(heading, meta, status, duration, video);
-    videoRecordingList.appendChild(card);
+function updateVideoViewerControls() {
+  if (!videoPlayer) return;
+  const ready = Number.isFinite(videoPlayer.duration) && videoPlayer.duration > 0;
+  if (videoSeekInput) {
+    videoSeekInput.disabled = !ready;
+    videoSeekInput.max = ready ? String(videoPlayer.duration) : "0";
+  }
+  if (videoPlayButton) videoPlayButton.disabled = !ready || !videoPlayer.paused;
+  if (videoPauseButton) videoPauseButton.disabled = !ready || videoPlayer.paused;
+  for (const button of [videoSeekBackButton, videoSeekForwardButton, videoFullscreenButton]) {
+    if (button) button.disabled = !ready;
+  }
+}
+
+function updateVideoViewerProgress() {
+  if (!videoPlayer || !videoTimeReadout) return;
+  const duration = Number.isFinite(videoPlayer.duration) ? videoPlayer.duration : 0;
+  const current = Number.isFinite(videoPlayer.currentTime) ? videoPlayer.currentTime : 0;
+  videoTimeReadout.textContent = `${formatVideoTime(current)} / ${formatVideoTime(duration)}`;
+  if (videoSeekInput && duration > 0) videoSeekInput.value = String(Math.min(current, duration));
+}
+
+function openVideoRecording(recordingId) {
+  const recording = VIDEO_RECORDINGS.find((entry) => entry.id === recordingId);
+  if (!recording || !videoPlayer || !videoViewer || !recordingsCatalog) return;
+  if (activeRecordingPlayback) stopAudioRecordingPlayback();
+  if (activeVideoPlayback) pauseVideoRecordingPlayback({ reset: true });
+
+  selectedVideoRecording = recording;
+  videoViewerTitle.textContent = recording.title;
+  videoViewerFilename.textContent = `${recording.fileName} // MP4`;
+  videoViewerStatus.textContent = "LOADING VIDEO FILE";
+  videoTimeReadout.textContent = `00:00 / ${formatVideoTime(recording.durationSeconds)}`;
+  videoSeekInput.value = "0";
+  recordingsCatalog.hidden = true;
+  videoViewer.hidden = false;
+  videoPlayer.volume = 0.7;
+  videoPlayer.preload = "metadata";
+  videoPlayer.removeAttribute("src");
+  videoPlayer.load();
+  videoPlayer.src = recording.src;
+  videoPlayer.load();
+  updateVideoViewerControls();
+  updateWorkspaceBackButton();
+  videoViewerBackButton?.focus();
+}
+
+function closeVideoRecordingViewer({ focusFile = true } = {}) {
+  if (!videoViewer || videoViewer.hidden) return;
+  const previousId = selectedVideoRecording?.id;
+  if (videoPlayer) {
+    if (activeVideoPlayback === videoPlayer) {
+      pauseVideoRecordingPlayback({ reset: true });
+    } else {
+      videoPlayer.pause();
+      try {
+        videoPlayer.currentTime = 0;
+      } catch {
+        // A file can be closed before its metadata has loaded.
+      }
+    }
+    videoPlayer.removeAttribute("src");
+    videoPlayer.load();
+  }
+  if (archiveSoundscapeSuspended) {
+    if (soundEnabled) {
+      soundtrack.resume();
+      resumeArchiveSoundscape();
+    } else {
+      archiveSoundscapeSuspended = false;
+    }
+  }
+  activeVideoPlayback = null;
+  selectedVideoRecording = null;
+  videoViewer.hidden = true;
+  recordingsCatalog.hidden = false;
+  videoViewerStatus.textContent = "NO FILE OPEN";
+  videoViewerFilename.textContent = "";
+  videoTimeReadout.textContent = "00:00 / 00:00";
+  videoSeekInput.value = "0";
+  updateVideoViewerControls();
+  updateWorkspaceBackButton();
+  if (focusFile && previousId) {
+    videoRecordingList.querySelector(`[data-open-video="${previousId}"]`)?.focus();
   }
 }
 
@@ -1316,18 +1414,18 @@ function pauseVideoRecordingPlayback({ resumeSoundscape = true, reset = false } 
     soundtrack.resume();
     resumeArchiveSoundscape();
   }
+  updateVideoViewerControls();
 }
 
 function activateVideoRecording(video) {
-  if (!videoRecordingList) return;
+  if (!videoRecordingList || !selectedVideoRecording) return;
   activeVideoPlayback = video;
-  videoRecordingList.querySelectorAll("video").forEach((otherVideo) => {
-    if (otherVideo !== video && !otherVideo.paused) otherVideo.pause();
-  });
   if (activeRecordingPlayback) stopAudioRecordingPlayback({ resumeSoundscape: false });
   archiveSoundscapeSuspended = true;
   horrorAudio.suspend();
   soundtrack.suspend();
+  videoViewerStatus.textContent = "PLAYING // ORIGINAL VIDEO";
+  updateVideoViewerControls();
 }
 
 function finishVideoRecording(video) {
@@ -1338,6 +1436,40 @@ function finishVideoRecording(video) {
     resumeArchiveSoundscape();
   } else {
     archiveSoundscapeSuspended = false;
+  }
+  videoViewerStatus.textContent = video.ended ? "PLAYBACK COMPLETE // REPLAY AVAILABLE" : "PAUSED // POSITION SAVED";
+  updateVideoViewerControls();
+}
+
+async function playSelectedVideo() {
+  if (!selectedVideoRecording || !videoPlayer) return;
+  videoViewerStatus.textContent = "STARTING VIDEO";
+  try {
+    await videoPlayer.play();
+  } catch (error) {
+    videoViewerStatus.textContent = `PLAYBACK BLOCKED // ${error?.name ?? "RETRY"}`;
+    updateVideoViewerControls();
+  }
+}
+
+function seekSelectedVideo(offset) {
+  if (!videoPlayer || !Number.isFinite(videoPlayer.duration)) return;
+  videoPlayer.currentTime = Math.max(0, Math.min(videoPlayer.duration, videoPlayer.currentTime + offset));
+  updateVideoViewerProgress();
+}
+
+async function enterVideoFullscreen() {
+  if (!videoPlayer || !selectedVideoRecording) return;
+  try {
+    if (typeof videoPlayer.requestFullscreen === "function") {
+      await videoPlayer.requestFullscreen();
+    } else if (typeof videoPlayer.webkitEnterFullscreen === "function") {
+      videoPlayer.webkitEnterFullscreen();
+    } else {
+      throw new Error("Fullscreen is unavailable");
+    }
+  } catch {
+    videoViewerStatus.textContent = "FULLSCREEN UNAVAILABLE // USE THE VIDEO CONTROLS";
   }
 }
 
@@ -3393,6 +3525,37 @@ cameraCloseBtn.addEventListener("click", () => {
 });
 endingNewGameBtn.addEventListener("click", () => serverNewGameBtn.click());
 workspaceBackButton?.addEventListener("click", navigateBack);
+videoViewerBackButton?.addEventListener("click", () => closeVideoRecordingViewer());
+videoPlayButton?.addEventListener("click", playSelectedVideo);
+videoPauseButton?.addEventListener("click", () => videoPlayer?.pause());
+videoSeekBackButton?.addEventListener("click", () => seekSelectedVideo(-10));
+videoSeekForwardButton?.addEventListener("click", () => seekSelectedVideo(10));
+videoFullscreenButton?.addEventListener("click", enterVideoFullscreen);
+videoSeekInput?.addEventListener("input", () => {
+  if (videoPlayer && Number.isFinite(videoPlayer.duration)) {
+    videoPlayer.currentTime = Math.min(videoPlayer.duration, Math.max(0, Number(videoSeekInput.value) || 0));
+    updateVideoViewerProgress();
+  }
+});
+videoPlayer?.addEventListener("loadedmetadata", () => {
+  if (!selectedVideoRecording) return;
+  videoViewerStatus.textContent = `${videoPlayer.videoWidth} × ${videoPlayer.videoHeight} // READY`;
+  updateVideoViewerControls();
+  updateVideoViewerProgress();
+});
+videoPlayer?.addEventListener("durationchange", updateVideoViewerProgress);
+videoPlayer?.addEventListener("timeupdate", updateVideoViewerProgress);
+videoPlayer?.addEventListener("play", () => activateVideoRecording(videoPlayer));
+videoPlayer?.addEventListener("pause", () => finishVideoRecording(videoPlayer));
+videoPlayer?.addEventListener("ended", () => {
+  finishVideoRecording(videoPlayer);
+  videoViewerStatus.textContent = "PLAYBACK COMPLETE // REPLAY AVAILABLE";
+});
+videoPlayer?.addEventListener("error", () => {
+  if (activeVideoPlayback === videoPlayer) finishVideoRecording(videoPlayer);
+  videoViewerStatus.textContent = "MEDIA ERROR // VIDEO UNAVAILABLE";
+  updateVideoViewerControls();
+});
 signalLockButton?.addEventListener("click", lockSignalCarrier);
 signalCameraSelect?.addEventListener("change", () => {
   consoleState = updateSignalTuning(consoleState, { cameraId: signalCameraSelect.value });
@@ -3420,6 +3583,11 @@ if (signalCameraSelect && signalFrequency && signalGain) {
 serverInterface.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
+  const videoFileButton = target.closest("[data-open-video]");
+  if (videoFileButton) {
+    openVideoRecording(videoFileButton.dataset.openVideo);
+    return;
+  }
   const audioButton = target.closest("[data-audio-recording][data-audio-action]");
   if (audioButton) {
     handleAudioRecording(audioButton.dataset.audioRecording, audioButton.dataset.audioAction);
@@ -3449,6 +3617,13 @@ serverInterface.addEventListener("click", (event) => {
 });
 serverInterface.addEventListener("input", (event) => {
   const target = event.target instanceof Element ? event.target : null;
+  if (target?.id === "server-video-seek") {
+    if (videoPlayer && Number.isFinite(videoPlayer.duration)) {
+      videoPlayer.currentTime = Math.min(videoPlayer.duration, Math.max(0, Number(target.value) || 0));
+      updateVideoViewerProgress();
+    }
+    return;
+  }
   const volumeControl = target?.closest("[data-audio-recording-volume]");
   if (!volumeControl) return;
   const recordingId = volumeControl.dataset.audioRecordingVolume;
