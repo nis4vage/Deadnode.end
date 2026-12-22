@@ -851,6 +851,8 @@ export function t(key, language = "en", values = {}) {
 function translateRequirements(text, language) {
   const known = {
     "CAPTURE BOTH CRITICAL CAMERA EVENTS, READ SURVEILLANCE_LOG_004.log, RUN TRACE, AND MAKE THE MATCHING ROUTE CHOICE": "İKİ KRİTİK KAMERA OLAYINI KAYDET, SURVEILLANCE_LOG_004.log DOSYASINI OKU, TRACE ÇALIŞTIR VE UYUMLU ROTA SEÇİMİNİ YAP",
+    "COMPLETE THE CAMERA 03 CONTACT EVENT": "CAMERA 03 TEMAS OLAYINI TAMAMLA",
+    "CHOOSE PRESERVE OR PURGE CAMERA 03 FOOTAGE": "CAMERA 03 GÖRÜNTÜSÜNÜ KORU VEYA SİL",
   };
   return text.split(" · ").map((item) => {
     if (known[item]) return known[item];
@@ -886,12 +888,17 @@ function translateEndingAvailability(value, language) {
   const known = {
     SELECTED: "SEÇİLDİ",
     DISABLED: "DEVRE DIŞI",
+    INCOMPLETE: "EKSİK",
+    READY: "HAZIR",
     "TRUST + FOLLOW + PRESERVE": "NİSA'YA GÜVEN + SİNYALİ TAKİP ET + GÖRÜNTÜYÜ KORU",
     "REPORT + SEVER": "NİSA'YI BİLDİR + BAĞLANTIYI KES",
     "PRESERVE + 3 STORY FILES": "GÖRÜNTÜYÜ KORU + ÜÇ HİKÂYE DOSYASINI OKU",
     "PRESERVE + 3 STORY FILES + COMPLETE INVESTIGATION": "GÖRÜNTÜYÜ KORU + ÜÇ HİKÂYE DOSYASINI OKU + ARAŞTIRMAYI TAMAMLA",
   };
-  return language === "tr" ? (known[value] ?? translateStoryText(value, language)) : value;
+  if (language !== "tr") return value;
+  if (known[value]) return known[value];
+  const locked = value.match(/^LOCKED \/\/ (.+)$/);
+  return locked ? `KİLİTLİ // ${translateRequirements(locked[1], language)}` : translateStoryText(value, language);
 }
 
 export function translateStoryText(value, language = "en") {
@@ -910,6 +917,7 @@ export function translateStoryText(value, language = "en") {
     [/^Read SURVEILLANCE_LOG_004\.log to review the two critical camera events\.$/, () => "İki kritik kamera olayını incelemek için SURVEILLANCE_LOG_004.log dosyasını oku."],
     [/^Run TRACE, then choose FOLLOW SIGNAL or SEVER LINK\.$/, () => "TRACE çalıştır; ardından FOLLOW SIGNAL veya SEVER LINK seç."],
     [/^Revisit the three story files, CAMERA 03, or TRACE to review decisions and endings\.$/, () => "Kararları ve finalleri gözden geçirmek için üç hikâye dosyasına, CAMERA 03'e veya TRACE'e dön."],
+    [/^Review the NISA, TRACE, and CAMERA 03 footage decisions to unlock a consistent ending\.$/, () => "Tutarlı bir sona ulaşmak için NISA, TRACE ve CAMERA 03 görüntü kararlarını gözden geçir."],
     [/^PLAYER ARCHIVE \/\/ THREE STORY FILES \+ ONE PERSONAL FILE:$/, () => "OYUNCU ARŞİVİ // ÜÇ HİKÂYE DOSYASI + BİR ÖZEL DOSYA:"],
     [/^CAMERA 01: service corridor\. CAMERA 02: B1 stairwell and access landing\. CAMERA 03: unassigned source, unlocked after (.+)\.$/, (_, file) => `CAMERA 01: servis koridoru. CAMERA 02: B1 merdiven boşluğu ve erişim sahanlığı. CAMERA 03: atanmamış kaynak; ${file} okunduktan sonra açılır.`],
     [/^! CAMERA_03 IS SEALED \/\/ REQUIREMENT: READ (.+) IN FILES FIRST\.$/, (_, file) => `! CAMERA_03 MÜHÜRLÜ // GEREKLİ KOŞUL: ÖNCE FILES BÖLÜMÜNDEN ${file} DOSYASINI OKU.`],
@@ -940,6 +948,7 @@ export function translateStoryText(value, language = "en") {
     [/^ENDING 0(\d) \/\/ (.+)$/, (_, number, title) => `SON 0${number} // ${translateStoryText(title, language)}`],
     [/^LAST DECISION UNLOCKED \/\/ SELECT AN AVAILABLE ENDING\.$/, () => "SON KARAR AÇILDI // ERİŞİLEBİLİR SONLARDAN BİRİNİ SEÇ."],
     [/^NEXT OBJECTIVE \/\/ (.+)$/, (_, objective) => `SONRAKİ HEDEF // ${translateStoryText(objective, language)}`],
+    [/^CHOOSE .+ · CHOOSE .+$/, (requirements) => translateRequirements(requirements, language)],
     [/^CHAPTER (\d+)\/5 \/\/ (.+) \/\/ NEXT OBJECTIVE: (.+)$/, (_, number, chapter, objective) => `BÖLÜM ${number}/5 // ${translateStoryText(chapter, language)} // SONRAKİ HEDEF: ${translateStoryText(objective, language)}`],
     [/^ENDING RECORDED: (.+)\. Select NEW GAME to replay\.$/, (_, ending) => `KAYDEDİLEN SON: ${translateStoryText(ending, language)}. YENİDEN OYNAMAK İÇİN YENİ OYUN'U SEÇ.`],
     [/^CURRENT DECISION: (.+) \/\/ TRUST OR REPORT NISA\.$/, (_, value) => `MEVCUT KARAR: ${translateStoryText(value, language)} // NİSA'YA GÜVEN VEYA ONU BİLDİR.`],
@@ -972,6 +981,7 @@ export function translateStoryText(value, language = "en") {
     [/^\[SEALED: (.+)\] (.+)$/, (_, reason, file) => `[MÜHÜRLÜ: ${translateRequirements(reason, language)}] ${file}`],
     [/^FINAL DECISION LOCKED \/\/ STILL REQUIRED: (.+)\.$/, (_, missing) => `SON KARAR KİLİTLİ // HÂLÂ GEREKLİ: ${translateRequirements(missing, language)}.`],
     [/^FINAL INVESTIGATION: (.+)$/, (_, requirements) => `SON ARAŞTIRMA: ${translateRequirements(requirements, language)}`],
+    [/^FINAL ROUTES LOCKED \/\/ REVIEW THE NISA, TRACE, AND FOOTAGE DECISIONS\.$/, () => "SON ROTALAR KİLİTLİ // NISA, TRACE VE GÖRÜNTÜ KARARLARINI GÖZDEN GEÇİR."],
     [/^(\d+) MORE CLUE\(S\)$/, (_, count) => `${count} İPUCU DAHA BUL`],
     [/^DISCOVER (\d+) MORE CLUE\(S\)$/, (_, count) => `${count} İPUCU DAHA BUL`],
     [/^VIEW CAMERA (\d+) AND CAMERA (\d+)$/, (_, first, second) => `CAMERA ${first} VE CAMERA ${second} KAYITLARINI İZLE`],

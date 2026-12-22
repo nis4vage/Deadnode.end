@@ -252,6 +252,23 @@ test("all three ending titles and their narrative lines are localized", () => {
   }
 });
 
+test("ending route blockers and availability remain understandable in Turkish", () => {
+  const ready = makeEndingReadyStoryState();
+  const status = processServerCommand(ready, "STATUS").lines.map(({ text }) => text).find((text) => text.startsWith("RESCUE NISA:"));
+  assert.ok(status);
+  const translatedStatus = translateStoryText(status, "tr");
+  assert.match(translatedStatus, /NİSA'YI KURTAR: HAZIR/);
+  assert.match(translatedStatus, /DÜĞÜMÜ KAPAT: KİLİTLİ/);
+  assert.equal(
+    translateStoryText("CHOOSE REPORT NISA · CHOOSE SEVER LINK", "tr"),
+    "SEÇ NİSA'YI BİLDİR · SEÇ BAĞLANTIYI KES",
+  );
+  assert.equal(
+    translateStoryText("Review the NISA, TRACE, and CAMERA 03 footage decisions to unlock a consistent ending.", "tr"),
+    "Tutarlı bir sona ulaşmak için NISA, TRACE ve CAMERA 03 görüntü kararlarını gözden geçir.",
+  );
+});
+
 test("ending cards, guidance, and static camera scare notices have complete translations", () => {
   for (const key of [
     "server.tutorial",

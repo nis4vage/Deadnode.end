@@ -441,7 +441,7 @@ export function getNextObjective(state) {
   if (!state.choices.evidence) return "Choose PRESERVE FOOTAGE or PURGE FOOTAGE for CAMERA 03.";
   const endings = getEndingActions(state).filter(({ disabled }) => !disabled).map(({ label }) => label);
   if (endings.length) return `Choose an ending: ${endings.join(" / ")}.`;
-  return "Revisit the three story files, CAMERA 03, or TRACE to review decisions and endings.";
+  return "Review the NISA, TRACE, and CAMERA 03 footage decisions to unlock a consistent ending.";
 }
 
 export function getInvestigationTasks(state) {
@@ -636,8 +636,28 @@ function endingReadiness(state) {
   for (const id of ["01", "02", "03"]) {
     if (!state.cameraDiscoveries.includes(id)) missing.push(`INSPECT CAMERA ${id}`);
   }
+  if (!state.choices.nisa) missing.push("CHOOSE TRUST NISA OR REPORT NISA");
   if (!state.traceVisited || !state.choices.signal) missing.push("RUN TRACE, THEN CHOOSE FOLLOW SIGNAL OR SEVER LINK");
+  if (!state.camera03ScarePlayed) missing.push("COMPLETE THE CAMERA 03 CONTACT EVENT");
+  if (!state.choices.evidence) missing.push("CHOOSE PRESERVE OR PURGE CAMERA 03 FOOTAGE");
   return { ready: missing.length === 0, missing };
+}
+
+function endingDecisionRequirements(state, ending) {
+  const required = {
+    "RESCUE NISA": { nisa: "trust", signal: "follow", evidence: "preserve" },
+    "SHUT DOWN NODE": { nisa: "report", signal: "sever" },
+    "PUBLISH EVIDENCE": { evidence: "preserve" },
+  }[ending];
+  if (!required) return [];
+  const choiceNames = {
+    nisa: { trust: "TRUST NISA", report: "REPORT NISA" },
+    signal: { follow: "FOLLOW SIGNAL", sever: "SEVER LINK" },
+    evidence: { preserve: "PRESERVE FOOTAGE", purge: "PURGE FOOTAGE" },
+  };
+  return Object.entries(required)
+    .filter(([key, value]) => state.choices[key] !== value)
+    .map(([key, value]) => `CHOOSE ${choiceNames[key][value]}`);
 }
 
 function getEndingActions(state) {
@@ -654,8 +674,10 @@ function getEndingActions(state) {
   return endings.map((label) => ({
     label,
     command: `CHOOSE ${label}`,
-    disabled: false,
-    reason: `Choose ${label}`,
+    disabled: endingDecisionRequirements(state, label).length > 0,
+    reason: endingDecisionRequirements(state, label).length
+      ? endingDecisionRequirements(state, label).join(" · ")
+      : `Choose ${label}`,
   }));
 }
 
@@ -667,14 +689,25 @@ function attachEndingActions(result) {
   }
   const readiness = endingReadiness(state);
   if (readiness.ready) {
-    result.lines.push(line("FINAL DECISION UNLOCKED // SELECT AN AVAILABLE ENDING.", "white"));
-    result.actions = [...result.actions, ...getEndingActions(state)];
+    const endingActions = getEndingActions(state);
+    const hasAvailableEnding = endingActions.some(({ disabled }) => !disabled);
+    result.lines.push(line(
+      hasAvailableEnding
+        ? "FINAL DECISION UNLOCKED // SELECT AN AVAILABLE ENDING."
+        : "FINAL ROUTES LOCKED // REVIEW THE NISA, TRACE, AND FOOTAGE DECISIONS.",
+      hasAvailableEnding ? "white" : "dim",
+    ));
+    result.actions = [...result.actions, ...endingActions];
   }
 }
 
-function endingPrerequisiteMessage(state) {
+function endingPrerequisiteMessage(state, ending) {
   const readiness = endingReadiness(state);
   if (!readiness.ready) return `ENDING LOCKED // ${readiness.missing.join(" · ")}.`;
+  const decisionRequirements = endingDecisionRequirements(state, ending);
+  if (decisionRequirements.length) {
+    return `ENDING LOCKED // ${decisionRequirements.join(" · ")}.`;
+  }
   return null;
 }
 
@@ -845,11 +878,15 @@ export function processServerCommand(previousState, rawCommand) {
     result.lines.push(line(`NISA: ${state.choices.nisa?.toUpperCase() ?? "UNDECIDED"} // CAMERA 03 FOOTAGE: ${state.choices.evidence?.toUpperCase() ?? "UNDECIDED"}`, "dim"));
     result.lines.push(line(`CLUES: ${state.storyClues.length}/6 // TRACE: ${state.choices.signal?.toUpperCase() ?? "UNRESOLVED"} // ENDING: ${state.ending ?? "NONE"}`, "dim"));
     result.lines.push(line(`FINAL INVESTIGATION: ${readiness.ready ? "COMPLETE" : readiness.missing.join(" · ")}`, readiness.ready ? "ok" : "red"));
-    const endingAvailability = (label, priorRequirements) => state.ending
-      ? state.ending === label ? "SELECTED" : "DISABLED"
-      : readiness.ready ? "READY" : priorRequirements;
+    const actionsByEnding = new Map(getEndingActions(state).map((action) => [action.label, action]));
+    const endingAvailability = (label) => {
+      if (state.ending) return state.ending === label ? "SELECTED" : "DISABLED";
+      if (!readiness.ready) return "INCOMPLETE";
+      const action = actionsByEnding.get(label);
+      return action?.disabled ? `LOCKED // ${action.reason}` : "READY";
+    };
     result.lines.push(line(
-      `RESCUE NISA: ${endingAvailability("RESCUE NISA", "TRUST + FOLLOW + PRESERVE")} // SHUT DOWN NODE: ${endingAvailability("SHUT DOWN NODE", "REPORT + SEVER")} // PUBLISH EVIDENCE: ${endingAvailability("PUBLISH EVIDENCE", "PRESERVE + 3 STORY FILES")}${readiness.ready ? "" : " + COMPLETE INVESTIGATION"}`,
+      `RESCUE NISA: ${endingAvailability("RESCUE NISA")} // SHUT DOWN NODE: ${endingAvailability("SHUT DOWN NODE")} // PUBLISH EVIDENCE: ${endingAvailability("PUBLISH EVIDENCE")}${readiness.ready ? "" : " + COMPLETE INVESTIGATION"}`,
       "dim",
     ));
     result.lines.push(line("03:17:08 — POWER LOSS RECORDED; CURRENT DRAW CONTINUES.", "dim"));
@@ -1024,8 +1061,15 @@ export function processServerCommand(previousState, rawCommand) {
       }
       const readiness = endingReadiness(state);
       if (readiness.ready) {
-        result.lines.push(line("FINAL DECISION UNLOCKED // SELECT AN AVAILABLE ENDING.", "white"));
-        result.actions = getEndingActions(state);
+        const endingActions = getEndingActions(state);
+        const hasAvailableEnding = endingActions.some(({ disabled }) => !disabled);
+        result.lines.push(line(
+          hasAvailableEnding
+            ? "FINAL DECISION UNLOCKED // SELECT AN AVAILABLE ENDING."
+            : "FINAL ROUTES LOCKED // REVIEW THE NISA, TRACE, AND FOOTAGE DECISIONS.",
+          hasAvailableEnding ? "white" : "dim",
+        ));
+        result.actions = endingActions;
       } else {
         result.lines.push(line(`FINAL DECISION LOCKED // STILL REQUIRED: ${readiness.missing.join(" · ")}.`, "dim"));
       }
@@ -1040,7 +1084,7 @@ export function processServerCommand(previousState, rawCommand) {
       "PUBLISH EVIDENCE": "PUBLISH EVIDENCE",
     }[choice];
     if (ending) {
-      const lockedReason = endingPrerequisiteMessage(state);
+      const lockedReason = endingPrerequisiteMessage(state, ending);
       if (lockedReason) {
         result.lines.push(line(`! ${lockedReason}`, "red"));
         result.actions = getEndingActions(state);

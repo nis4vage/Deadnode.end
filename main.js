@@ -974,7 +974,8 @@ function relocateWorkspaceElements() {
     transmissionTerminalPanel,
     serverPrivacyPanel,
   );
-  transmissionTerminalPanel?.append(serverTerminal, serverQuickCommands, serverStoryChoices, serverTerminalForm);
+  serverWorkspaceNav?.after(serverStoryChoices);
+  transmissionTerminalPanel?.append(serverTerminal, serverQuickCommands, serverTerminalForm);
 }
 
 function setWorkspaceTab(name, { focus = false, resumeCamera = true } = {}) {
@@ -2296,6 +2297,10 @@ function handleCameraScarePhase({ cameraId, phase, timestamp }) {
       appendServerTerminalLine(translateStoryText("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", currentLanguage), "red");
     }
     renderStoryProgress();
+    if (serverStoryState.choices.evidence && !archiveVisible) {
+      const endingActions = processServerCommand(serverStoryState, "STATUS").actions;
+      if (endingActions.length) renderServerChoices(endingActions);
+    }
     return;
   }
   if (phase === "done") {
