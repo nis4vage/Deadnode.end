@@ -68,6 +68,37 @@ export function getCameraVisitAnomalies(cameraId, visitCount) {
   return table[tier] ?? [];
 }
 
+const clampUnit = (value) => Math.max(0, Math.min(0.999999, Number(value) || 0));
+
+/**
+ * Reorders known events and shifts their reveal times per recording. Event
+ * identities and camera restrictions stay fixed, while replay timing varies.
+ */
+export function createAnomalySchedule(events, randomFn = Math.random) {
+  if (!Array.isArray(events) || events.length === 0) return [];
+  const ordered = [...events];
+  for (let index = ordered.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(clampUnit(randomFn()) * (index + 1));
+    [ordered[index], ordered[swapIndex]] = [ordered[swapIndex], ordered[index]];
+  }
+
+  const cycleLengthSeconds = 24;
+  const firstStart = 2;
+  const lastStart = Math.max(firstStart, 18 - Math.min(1, ordered.length * 0.15));
+  const interval = ordered.length > 1 ? (lastStart - firstStart) / (ordered.length - 1) : 0;
+  return ordered.map((event, index) => {
+    const jitterLimit = Math.min(0.85, interval * 0.18);
+    const jitter = (clampUnit(randomFn()) * 2 - 1) * jitterLimit;
+    const startSec = Math.max(firstStart, Math.min(lastStart, firstStart + interval * index + jitter));
+    return {
+      ...event,
+      startSec,
+      endSec: startSec + 2,
+      cycleLengthSeconds,
+    };
+  }).sort((a, b) => a.startSec - b.startSec);
+}
+
 export const CAMERA_PROFILES = {
   "01": {
     id: "01",
@@ -133,6 +164,7 @@ export function createCctvAnimator({
   let visitCount = 1;
   let escalation = getCameraEscalation(1);
   let activeAnomalies = [];
+  let anomalyCycleSeconds = 24;
   let activeAnomalyId = null;
   let triggeredAnomalyIds = new Set();
   let scarePending = false;
@@ -192,8 +224,7 @@ export function createCctvAnimator({
 
   function evaluateTimedAnomalies(sec) {
     if (!cameraId || !activeAnomalies.length) return;
-    // Loop recording anomaly cycle every 12 seconds so players can inspect repeated passes
-    const cycleSec = sec % 12;
+    const cycleSec = sec % anomalyCycleSeconds;
     const match = activeAnomalies.find((ev) => cycleSec >= ev.startSec && cycleSec < ev.endSec) ?? null;
     const nextId = match ? match.id : null;
     if (nextId === activeAnomalyId) return;
@@ -368,7 +399,8 @@ export function createCctvAnimator({
     stage = Math.max(1, Math.min(2, Number(nextStage) || 1));
     visitCount = Math.max(1, Number(nextVisitCount) || stage);
     escalation = getCameraEscalation(visitCount);
-    activeAnomalies = getCameraVisitAnomalies(id, visitCount);
+    activeAnomalies = createAnomalySchedule(getCameraVisitAnomalies(id, visitCount), randomFn);
+    anomalyCycleSeconds = activeAnomalies[0]?.cycleLengthSeconds ?? 24;
     activeAnomalyId = null;
     triggeredAnomalyIds = new Set();
     scarePending = Boolean(scare && id === "03" && stage === 2);
@@ -419,6 +451,7 @@ export function createCctvAnimator({
     paused = false;
     cameraId = null;
     activeAnomalies = [];
+    anomalyCycleSeconds = 24;
     activeAnomalyId = null;
     triggeredAnomalyIds = new Set();
     scarePending = false;

@@ -54,4 +54,19 @@ test("opening and Camera 03 scare images are contained in their CCTV monitor/fee
 
   assert.ok(openingMonitor >= 0 && openingFeed > openingMonitor && openingImage > openingFeed);
   assert.ok(cameraStage >= 0 && camera03Overlay > cameraStage && cameraCaption > camera03Overlay);
+  assert.match(main, /playSfx\("openingJumpscare", \{ allowWhileSilenced: true/);
+  assert.match(main, /onImpact: \(\) => \{[\s\S]*?playSfx\("openingJumpscare"/);
+  assert.match(main, /stopSfx\(\[[\s\S]*?"systemAlert"[\s\S]*?\]\);\s+soundtrack\.playSfx\("camera03Jumpscare"/);
+  assert.match(main, /soundtrack\.playSfx\("camera03Jumpscare", \{ allowWhileSilenced: true/);
+});
+
+test("camera switches stop transient sounds and progress events persist for the hidden camera", () => {
+  assert.match(main, /soundtrack\.stopSfx\(\[[\s\S]*?"camera03Jumpscare"[\s\S]*?"anomalyRadioWhisper"/);
+  assert.match(main, /offCameraEventsSeen\.has\(`CAM\$\{id\}:off-camera-visit-\$\{serverStoryState\.cameraVisitCounts\[id\]\}`\)/);
+  assert.match(main, /const eventId = `CAM\$\{backgroundId\}:off-camera-visit-\$\{visit\}`/);
+  assert.match(main, /appendAnomalyLog\(backgroundId, message,[\s\S]*?`off-camera-visit-\$\{visit\}`\)/);
+  assert.match(main, /elapsedSeconds >= 24/);
+  assert.match(main, /document\.body\.classList\.add\("server-camera-open"\)/);
+  assert.match(main, /document\.body\.classList\.remove\("server-camera-open"\)/);
+  assert.match(readFileSync(new URL("../style.css", import.meta.url), "utf8"), /\.server-camera-open \.analytics-consent\s*\{\s*position:\s*relative/);
 });

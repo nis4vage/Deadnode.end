@@ -4355,6 +4355,15 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
   display: none;
 }
 
+/* Keep the consent card from covering CCTV playback controls. */
+.server-camera-open .analytics-consent {
+  position: relative;
+  inset: auto;
+  width: min(620px, calc(100% - 24px));
+  max-height: none;
+  margin: 14px auto 20px;
+}
+
 .analytics-consent__copy h2 {
   margin: 0 0 7px;
   color: var(--ok);

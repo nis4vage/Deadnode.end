@@ -24,6 +24,7 @@ import { createHorrorAudioSystem } from "./audio-system.js";
 import { CAMERA_ANOMALY_SFX, createSoundtrackManager } from "./soundtrack-manager.js";
 import { createOpeningSequence } from "./opening-sequence.js";
 import { CAMERA_PROFILES, createCctvAnimator, getCameraEscalation } from "./cctv-animator.js";
+import { getCameraArtwork } from "./camera-artwork.js";
 import {
   getSavedLanguage,
   localizeDom,
@@ -50,15 +51,9 @@ import {
   updateSignalTuning,
 } from "./console-systems.js";
 
-const cameraImage = (name, widths) => ({
-  src: `/media/${name}-${widths.at(-1)}.webp`,
-  srcSet: widths.map((width) => `/media/${name}-${width}.webp ${width}w`).join(", "),
-  sizes: "(max-width: 640px) calc(100vw - 56px), (max-width: 1200px) calc(100vw - 96px), 960px",
-});
-
-const cameraOneScene = cameraImage("dead-node-cam01-service-corridor", [960]);
-const cameraTwoScene = cameraImage("dead-node-cam02-server-room", [960]);
-const cameraThreeScene = cameraImage("dead-node-cam03-warehouse", [640, 1200]);
+const cameraOneScene = getCameraArtwork("01");
+const cameraTwoScene = getCameraArtwork("02");
+const cameraThreeScene = getCameraArtwork("03");
 
 /* ------------------------------------------------------------
    DEAD NODE — homepage simulation
@@ -884,6 +879,10 @@ let storySaveCorrupted = loadedStory.corrupted;
 const loadedConsole = loadConsoleState();
 let consoleState = loadedConsole.state;
 let consoleSaveAvailable = loadedConsole.available;
+consoleState.anomalies
+  .map((event) => event.id)
+  .filter((id) => /^CAM0[123]:off-camera-visit-[12]$/.test(id))
+  .forEach((id) => offCameraEventsSeen.add(id));
 let analyticsTaskStates = new Map(
   getInvestigationTasks(serverStoryState).map((task) => [task.id, task.status]),
 );
@@ -1442,12 +1441,15 @@ function updateCameraBankStatus() {
 
 function scheduleOffCameraAlert(activeCameraId) {
   if (offCameraAlertTimer !== null) window.clearTimeout(offCameraAlertTimer);
-  const backgroundId = ["01", "02", "03"].find((id) =>
+  const candidates = ["01", "02", "03"].filter((id) =>
     id !== activeCameraId
     && serverStoryState.cameraVisitCounts[id] > 0
-    && !offCameraEventsSeen.has(id),
+    && !offCameraEventsSeen.has(`CAM${id}:off-camera-visit-${serverStoryState.cameraVisitCounts[id]}`),
   );
-  if (!backgroundId) return;
+  if (!candidates.length) return;
+  const backgroundId = candidates[Math.floor(Math.random() * candidates.length)];
+  const visit = serverStoryState.cameraVisitCounts[backgroundId];
+  const eventId = `CAM${backgroundId}:off-camera-visit-${visit}`;
   const messages = {
     "01": "BACKGROUND MOTION // SERVICE DOOR POSITION CHANGED WHILE THE FEED WAS UNOBSERVED.",
     "02": "BACKGROUND ALERT // SERVER RACK LIGHTS DROPPED OUT WHILE THE FEED WAS UNOBSERVED.",
@@ -1457,9 +1459,9 @@ function scheduleOffCameraAlert(activeCameraId) {
   offCameraAlertTimer = window.setTimeout(() => {
     offCameraAlertTimer = null;
     if (!activeCameraFeed || activeCameraFeed.id !== activeCameraId || serverCamera.hidden || activeWorkspaceTab !== "cameras") return;
-    offCameraEventsSeen.add(backgroundId);
+    offCameraEventsSeen.add(eventId);
     const message = messages[backgroundId];
-    appendAnomalyLog(backgroundId, message, serverCameraTimestamp?.textContent ?? "--:--:--");
+    appendAnomalyLog(backgroundId, message, serverCameraTimestamp?.textContent ?? "--:--:--", `off-camera-visit-${visit}`);
     appendServerTerminalLine(message, "red");
     soundtrack.playSfx(sounds[backgroundId], { gain: 0.34, cooldownMs: 450 });
   }, 2200);
@@ -1890,6 +1892,13 @@ function handleCameraScarePhase({ cameraId, phase, timestamp }) {
     camera03ScareOverlay.hidden = false;
     camera03ScareOverlay.setAttribute("aria-hidden", "false");
     camera03ScareOverlay.dataset.phase = "reveal";
+    soundtrack.stopSfx([
+      "cameraMalfunction",
+      "anomalyFootsteps",
+      "anomalyMetallic",
+      "anomalyRadioWhisper",
+      "systemAlert",
+    ]);
     soundtrack.playSfx("camera03Jumpscare", { allowWhileSilenced: true, gain: 0.84, cooldownMs: 0 });
     setLocalizedText(serverCameraAlert, scene.scareAlert);
     appendServerTerminalLine(scene.scareAlert, "red");
@@ -1915,6 +1924,15 @@ function renderCameraFeed(feed) {
     cameraReturnTab = activeWorkspaceTab === "cameras" ? null : activeWorkspaceTab;
   }
   cctvAnimator.stop();
+  soundtrack.stopSfx([
+    "cameraSwitch",
+    "cameraMalfunction",
+    "camera03Jumpscare",
+    "anomalyFootsteps",
+    "anomalyMetallic",
+    "anomalyRadioWhisper",
+    "systemAlert",
+  ]);
   setWorkspaceTab("cameras", { resumeCamera: false });
   clearCameraStageTransientClasses();
   hideCamera03ScareOverlay();
@@ -1922,6 +1940,7 @@ function renderCameraFeed(feed) {
   const scene = CAMERA_SCENES[feed.id];
   const imageAsset = scene.image;
   serverCamera.hidden = false;
+  document.body.classList.add("server-camera-open");
   const visitLevel = feed.stage === 1 ? "SUSPICIOUS" : "CRITICAL";
   analytics.trackEvent("camera_opened", {
     camera_id: feed.id,
@@ -1934,6 +1953,8 @@ function renderCameraFeed(feed) {
   serverCameraImage.sizes = imageAsset.sizes;
   serverCameraImage.srcset = imageAsset.srcSet;
   serverCameraImage.src = imageAsset.src;
+  serverCameraImage.dataset.artworkSlot = imageAsset.incomingAsset;
+  serverCameraImage.dataset.awaitingUserArtwork = String(!imageAsset.incomingArtworkReceived);
   serverCameraImage.alt = translateStoryText(scene.alt, currentLanguage);
   serverCameraTimestamp.textContent = scene.timestamp;
   updateCameraVisitHud(feed);
@@ -1975,7 +1996,7 @@ function renderCameraFeed(feed) {
     onTick: ({ timestamp, frame, elapsedSeconds }) => {
       serverCameraTimestamp.textContent = timestamp;
       setLocalizedText(serverCameraFrame, `FRAME ${String(frame).padStart(4, "0")}`);
-      if (!cameraVisitCompletionSent && elapsedSeconds >= 12) {
+      if (!cameraVisitCompletionSent && elapsedSeconds >= 24) {
         cameraVisitCompletionSent = true;
         analytics.trackEvent("camera_visit_completed", {
           camera_id: feed.id,
@@ -2065,6 +2086,7 @@ function closeCameraFeed() {
   clearCameraStageTransientClasses();
   activeCameraFeed = null;
   serverCamera.hidden = true;
+  document.body.classList.remove("server-camera-open");
   cameraResumeAfterTabReturn = false;
   cameraReturnTab = null;
   serverCameraStage?.removeAttribute("data-tuner-state");

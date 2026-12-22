@@ -4,12 +4,14 @@ import { readFileSync } from "node:fs";
 import {
   CAMERA_PROFILES,
   CAMERA_VISIT_ANOMALIES,
+  createAnomalySchedule,
   createCctvAnimator,
   formatTimestampSeconds,
   getCameraEscalation,
   getCameraVisitAnomalies,
   parseTimestampSeconds,
 } from "../cctv-animator.js";
+import { getCameraArtwork } from "../camera-artwork.js";
 import { t, translateStoryText } from "../i18n.js";
 
 test("Camera 03 scare uses the supplied lower-panel crop asset at its natural aspect ratio", () => {
@@ -27,11 +29,11 @@ test("Camera 03 scare uses the supplied lower-panel crop asset at its natural as
 });
 
 test("Camera 02 uses the real, camera-specific server-room image", () => {
-  const source = readFileSync(new URL("../main.js", import.meta.url), "utf8");
+  const scene = getCameraArtwork("02");
   const image = readFileSync(new URL("../public/media/dead-node-cam02-server-room-960.webp", import.meta.url));
   const report = readFileSync(new URL("../public/documents/CAMERA_02_SERVER_ANALYSIS.pdf", import.meta.url));
-  assert.match(source, /cameraImage\("dead-node-cam02-server-room", \[960\]\)/);
-  assert.match(source, /CAM_02 \/\/ SERVER ROOM/);
+  assert.equal(scene.src, "/media/dead-node-cam02-server-room-960.webp");
+  assert.equal(scene.cameraId, "02");
   assert.equal(image.toString("ascii", 0, 4), "RIFF");
   assert.equal(image.toString("ascii", 8, 12), "WEBP");
   assert.ok(report.includes(Buffer.from("public/media/dead-node-cam02-server-room-960.webp")));
@@ -39,11 +41,26 @@ test("Camera 02 uses the real, camera-specific server-room image", () => {
 });
 
 test("Camera 01 uses the 960px service-corridor WebP asset", () => {
-  const source = readFileSync(new URL("../main.js", import.meta.url), "utf8");
+  const scene = getCameraArtwork("01");
   const image = readFileSync(new URL("../public/media/dead-node-cam01-service-corridor-960.webp", import.meta.url));
-  assert.match(source, /cameraImage\("dead-node-cam01-service-corridor", \[960\]\)/);
+  assert.equal(scene.src, "/media/dead-node-cam01-service-corridor-960.webp");
   assert.equal(image.toString("ascii", 0, 4), "RIFF");
   assert.equal(image.toString("ascii", 8, 12), "WEBP");
+});
+
+test("each recording gets its own shuffled, timed anomaly schedule without changing event identities", () => {
+  const events = getCameraVisitAnomalies("02", 2);
+  const first = createAnomalySchedule(events, () => 0.1);
+  const second = createAnomalySchedule(events, () => 0.9);
+  assert.deepEqual(first.map(({ id }) => id).sort(), events.map(({ id }) => id).sort());
+  assert.deepEqual(second.map(({ id }) => id).sort(), events.map(({ id }) => id).sort());
+  assert.notDeepEqual(first.map(({ id }) => id), second.map(({ id }) => id));
+  assert.ok(first.every((event) => event.endSec > event.startSec && event.cycleLengthSeconds === 24));
+  for (const schedule of [first, second]) {
+    for (let index = 1; index < schedule.length; index += 1) {
+      assert.ok(schedule[index].startSec >= schedule[index - 1].endSec);
+    }
+  }
 });
 
 function createFakeTimers() {
@@ -293,7 +310,7 @@ test("within-recording anomalies appear at controlled seconds for both visits; r
         },
       });
       assert.equal(seenAnomalies.length, 0);
-      for (let sec = 1; sec <= 10; sec += 1) timers.tickIntervals();
+      for (let sec = 1; sec <= 21; sec += 1) timers.tickIntervals();
       const expectedIds = CAMERA_VISIT_ANOMALIES[camId][visit].map((ev) => ev.id);
       for (const expectedId of expectedIds) {
         assert.ok(seenAnomalies.includes(expectedId), `Camera ${camId} Visit ${visit} triggered ${expectedId}`);
