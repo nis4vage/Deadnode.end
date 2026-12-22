@@ -709,6 +709,18 @@ body {
   animation: rec-blink 1.4s ease-in-out infinite;
 }
 
+@media (min-width: 641px) and (max-width: 860px) {
+  .topbar {
+    gap: 10px;
+    padding-right: 16px;
+    padding-left: 16px;
+    flex-wrap: wrap;
+  }
+
+  .nav { gap: 12px; }
+  .topbar__clock { margin-left: auto; }
+}
+
 @keyframes rec-blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.15; }
