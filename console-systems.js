@@ -6,9 +6,46 @@ export const SIGNAL_CHANNELS = Object.freeze({
   "03": { target: 57, anomalyId: "signal-entity-return", reveal: ["ENTITY REPLY DETECTED IN THE RETURN TONE", "GERİ DÖNÜŞ TONUNDA VARLIK YANITI SAPTANDI"] },
 });
 export const AUDIO_RECORDINGS = Object.freeze([
-  { id: "corridor-step", title: "CAM_01 // FLOOR MIC // R-01", source: "anomalyFootsteps", cameraId: "01", timestamp: "03:51:10", date: "2026-11-04" },
-  { id: "rack-impact", title: "CAM_02 // RACK BUS // R-02", source: "anomalyMetallic", cameraId: "02", timestamp: "03:14:32", date: "2026-11-04" },
-  { id: "return-whisper", title: "CAM_03 // RETURN CHANNEL // R-03", source: "anomalyRadioWhisper", cameraId: "03", timestamp: "03:22:52", date: "2026-11-04" },
+  {
+    id: "REC-001",
+    title: "UNLISTED INTERCOM",
+    source: "SERVICE LEVEL // WALL TERMINAL",
+    src: "/audio/recordings/rec-001-service-channel.mp3",
+    timestamp: "03:51:12",
+    date: "2026-11-04",
+    durationSeconds: 7.71,
+    unlockCondition: "game-started",
+  },
+  {
+    id: "REC-002",
+    title: "RACK C DISPATCH",
+    source: "SECURITY DESK // HANDSET BUFFER",
+    src: "/audio/recordings/rec-002-dispatch-handset.mp3",
+    timestamp: "03:14:32",
+    date: "2026-11-04",
+    durationSeconds: 10.4,
+    unlockCondition: "cam01-visited",
+  },
+  {
+    id: "REC-003",
+    title: "THE REFLECTION STAYED",
+    source: "MAINTENANCE OFFICE // VOICE NOTE",
+    src: "/audio/recordings/rec-003-technician-note.mp3",
+    timestamp: "03:15:06",
+    date: "2026-11-04",
+    durationSeconds: 10.48,
+    unlockCondition: "cam02-reflection",
+  },
+  {
+    id: "REC-004",
+    title: "TWO BREATHS",
+    source: "UNASSIGNED BUFFER // POST-CONTACT",
+    src: "/audio/recordings/rec-004-unassigned-buffer.mp3",
+    timestamp: "03:22:52",
+    date: "2026-11-04",
+    durationSeconds: 7.31,
+    unlockCondition: "cam03-contact",
+  },
 ]);
 const FILE_VIEWER_APPLICATIONS = Object.freeze({
   PDF: "PERSONNEL RECORDS",
@@ -19,6 +56,7 @@ const FILE_VIEWER_APPLICATIONS = Object.freeze({
 });
 
 const cameraIdSet = new Set(CONSOLE_CAMERA_IDS);
+const audioRecordingIdSet = new Set(AUDIO_RECORDINGS.map(({ id }) => id));
 const transmissionIdSet = new Set([
   "node-buffer",
   "corridor-echo",
@@ -35,6 +73,7 @@ export function createConsoleState() {
     anomalies: [],
     signalFindings: [],
     readTransmissions: [],
+    playedAudioRecordings: [],
     signalTuning: { cameraId: "01", frequency: 480, gain: 62 },
   };
 }
@@ -66,13 +105,17 @@ export function normalizeConsoleState(value) {
     (Array.isArray(state.readTransmissions) ? state.readTransmissions : [])
       .filter((id) => transmissionIdSet.has(id)),
   )];
+  const playedAudioRecordings = [...new Set(
+    (Array.isArray(state.playedAudioRecordings) ? state.playedAudioRecordings : [])
+      .filter((id) => audioRecordingIdSet.has(id)),
+  )];
   const tuning = state.signalTuning && typeof state.signalTuning === "object" ? state.signalTuning : {};
   const signalTuning = {
     cameraId: cameraIdSet.has(tuning.cameraId) ? tuning.cameraId : "01",
     frequency: Number.isFinite(Number(tuning.frequency)) ? Math.max(0, Math.min(1000, Math.round(Number(tuning.frequency)))) : 480,
     gain: Number.isFinite(Number(tuning.gain)) ? Math.max(0, Math.min(100, Math.round(Number(tuning.gain)))) : 62,
   };
-  return { anomalies, signalFindings, readTransmissions, signalTuning };
+  return { anomalies, signalFindings, readTransmissions, playedAudioRecordings, signalTuning };
 }
 
 export function loadConsoleState(storage = globalThis.localStorage) {
@@ -128,6 +171,39 @@ export function recordTransmissionRead(previousState, transmissionId) {
     state.readTransmissions.push(transmissionId);
   }
   return state;
+}
+
+export function recordAudioRecordingPlayed(previousState, recordingId) {
+  const state = normalizeConsoleState(previousState);
+  if (audioRecordingIdSet.has(recordingId) && !state.playedAudioRecordings.includes(recordingId)) {
+    state.playedAudioRecordings.push(recordingId);
+  }
+  return normalizeConsoleState(state);
+}
+
+export function isAudioRecordingUnlocked(recording, storyState) {
+  if (!recording || !storyState) return false;
+  switch (recording.unlockCondition) {
+    case "game-started":
+      return Boolean(storyState.gameStarted);
+    case "cam01-visited":
+      return Array.isArray(storyState.cameraViews) && storyState.cameraViews.includes("01");
+    case "cam02-reflection":
+      return Array.isArray(storyState.cameraEvidence) && storyState.cameraEvidence.includes("CAM02_FALSE_REFLECTION");
+    case "cam03-contact":
+      return Array.isArray(storyState.cameraEvidence) && storyState.cameraEvidence.includes("CAM03_ENTITY_CONTACT");
+    default:
+      return false;
+  }
+}
+
+export function getAvailableAudioRecordings(storyState, consoleState) {
+  const state = normalizeConsoleState(consoleState);
+  return AUDIO_RECORDINGS.map((recording) => ({
+    ...recording,
+    unlocked: isAudioRecordingUnlocked(recording, storyState),
+    listened: state.playedAudioRecordings.includes(recording.id),
+  }));
 }
 
 export function updateSignalTuning(previousState, values) {

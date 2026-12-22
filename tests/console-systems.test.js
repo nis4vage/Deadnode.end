@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  AUDIO_RECORDINGS,
   CONSOLE_STORAGE_KEY,
   createConsoleState,
+  getAvailableAudioRecordings,
   formatLogRows,
   getFileManagerEntries,
   getFileViewerApplication,
@@ -12,6 +14,7 @@ import {
   loadConsoleState,
   normalizeConsoleState,
   recordConsoleAnomaly,
+  recordAudioRecordingPlayed,
   recordSignalFinding,
   recordTransmissionRead,
   saveConsoleState,
@@ -74,6 +77,43 @@ test("anomaly and transmission records are idempotent and bounded", () => {
   assert.equal(second.anomalies.length, 1);
   assert.equal(recordTransmissionRead(second, "node-buffer").readTransmissions.length, 1);
   assert.deepEqual(recordTransmissionRead(second, "untrusted-id").readTransmissions, []);
+});
+
+test("archive recordings are unique, real media files with staged unlocks and persisted listen state", () => {
+  assert.equal(AUDIO_RECORDINGS.length, 4);
+  assert.equal(new Set(AUDIO_RECORDINGS.map(({ src }) => src)).size, 4);
+  assert.ok(AUDIO_RECORDINGS.every(({ src, source }) => src.startsWith("/audio/recordings/") && !/CAM_0[123].*(MIC|AMBIENCE)/i.test(source)));
+
+  const earlyStory = { gameStarted: true, cameraViews: [], cameraEvidence: [] };
+  const early = getAvailableAudioRecordings(earlyStory, createConsoleState());
+  assert.deepEqual(early.filter(({ unlocked }) => unlocked).map(({ id }) => id), ["REC-001"]);
+
+  const afterCamera01 = getAvailableAudioRecordings({ ...earlyStory, cameraViews: ["01"] }, createConsoleState());
+  assert.deepEqual(afterCamera01.filter(({ unlocked }) => unlocked).map(({ id }) => id), ["REC-001", "REC-002"]);
+  const afterReflection = getAvailableAudioRecordings({
+    ...earlyStory,
+    cameraViews: ["01", "02"],
+    cameraEvidence: ["CAM02_FALSE_REFLECTION"],
+  }, createConsoleState());
+  assert.ok(afterReflection.find(({ id }) => id === "REC-003").unlocked);
+  assert.equal(afterReflection.find(({ id }) => id === "REC-004").unlocked, false);
+  const afterContact = getAvailableAudioRecordings({
+    ...earlyStory,
+    cameraViews: ["01", "02", "03"],
+    cameraEvidence: ["CAM02_FALSE_REFLECTION", "CAM03_ENTITY_CONTACT"],
+  }, createConsoleState());
+  assert.ok(afterContact.find(({ id }) => id === "REC-004").unlocked);
+
+  const listened = recordAudioRecordingPlayed(createConsoleState(), "REC-001");
+  const repeated = recordAudioRecordingPlayed(listened, "REC-001");
+  assert.deepEqual(repeated.playedAudioRecordings, ["REC-001"]);
+  const storage = storageWith(JSON.stringify(listened));
+  assert.deepEqual(loadConsoleState(storage).state.playedAudioRecordings, ["REC-001"]);
+  assert.deepEqual(
+    normalizeConsoleState({ readTransmissions: ["node-buffer"] }).playedAudioRecordings,
+    [],
+    "older console saves remain valid without archive listen fields",
+  );
 });
 
 test("file manager lists only immediate folders and files and supports search", () => {

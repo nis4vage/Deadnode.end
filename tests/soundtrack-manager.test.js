@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { AUDIO_TRACKS, CAMERA_ANOMALY_SFX, SCENE_AUDIO_MAP, SFX_TRACKS, createSoundtrackManager } from "../soundtrack-manager.js";
+import { AUDIO_RECORDINGS } from "../console-systems.js";
 
 function createFakeAudioEnv() {
   const created = [];
@@ -15,10 +17,13 @@ function createFakeAudioEnv() {
       loop: false,
       volume: 0,
       paused: true,
+      ended: false,
+      currentTime: 0,
       playCount: 0,
       pauseCount: 0,
       play() {
         this.paused = false;
+        this.ended = false;
         this.playCount += 1;
         return Promise.resolve();
       },
@@ -61,6 +66,24 @@ test("all eight original soundtrack and ambient MP3 assets exist in public/audio
     assert.ok(fs.existsSync(diskPath), `missing audio file: ${diskPath}`);
     const stat = fs.statSync(diskPath);
     assert.ok(stat.size > 50_000, `audio file unexpectedly small: ${diskPath} (${stat.size} bytes)`);
+  }
+});
+
+test("each archive recording has a distinct playable MP3 file", () => {
+  assert.equal(AUDIO_RECORDINGS.length, 4);
+  const sources = new Set();
+  const digests = new Set();
+  for (const recording of AUDIO_RECORDINGS) {
+    assert.ok(recording.src.endsWith(".mp3"));
+    assert.ok(!sources.has(recording.src), `duplicate archive source: ${recording.src}`);
+    sources.add(recording.src);
+    const diskPath = path.join(process.cwd(), "public", recording.src.replace(/^\//, ""));
+    assert.ok(fs.existsSync(diskPath), `missing archive recording: ${diskPath}`);
+    const bytes = fs.readFileSync(diskPath);
+    assert.ok(bytes.length > 10_000, `archive recording is unexpectedly small: ${diskPath}`);
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    assert.ok(!digests.has(digest), `archive recording content is duplicated: ${recording.src}`);
+    digests.add(digest);
   }
 });
 
@@ -259,5 +282,34 @@ test("audio recording playback uses real SFX assets and stops before another eff
 
   mgr.setSilenced(true);
   assert.equal(mgr.playRecording("anomalyFootsteps"), false);
+  mgr.dispose();
+});
+
+test("archive playback supports pause, resume, replay, stop, and dedicated audio sources", () => {
+  const env = createFakeAudioEnv();
+  const mgr = createSoundtrackManager({
+    isEnabled: () => true,
+    createAudio: env.createAudio,
+    setIntervalFn: env.setIntervalFn,
+    clearIntervalFn: env.clearIntervalFn,
+  });
+  mgr.unlock();
+  mgr.setScene("chapter-1");
+  env.flushFades();
+  const audio = mgr.playRecording("REC-001", {
+    src: "/audio/recordings/rec-001-service-channel.mp3",
+    gain: 0.58,
+  });
+  assert.ok(audio);
+  assert.equal(audio.src, "/audio/recordings/rec-001-service-channel.mp3");
+  assert.equal(mgr.pauseRecording("REC-001"), true);
+  assert.equal(audio.paused, true);
+  assert.equal(mgr.resumeRecording("REC-001"), true);
+  assert.equal(audio.paused, false);
+  assert.equal(mgr.replayRecording("REC-001", { gain: 0.58 }), true);
+  assert.equal(audio.currentTime, 0);
+  assert.equal(mgr.stopRecording("REC-001", { resumeScene: false }), true);
+  assert.equal(audio.paused, true);
+  assert.equal(mgr.getState().activeRecordingKey, null);
   mgr.dispose();
 });

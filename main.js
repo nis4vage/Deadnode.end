@@ -40,11 +40,13 @@ import {
   formatLogRows,
   getFileManagerEntries,
   getFileViewerApplication,
+  getAvailableAudioRecordings,
   getSignalNoise,
   getTransmissionMessages,
   isSignalCarrierLocked,
   loadConsoleState,
   recordConsoleAnomaly,
+  recordAudioRecordingPlayed,
   recordSignalFinding,
   recordTransmissionRead,
   saveConsoleState,
@@ -824,6 +826,8 @@ let archiveViewerLoadToken = 0;
 let openTransmissionId = null;
 let cameraReturnTab = null;
 let activeRecordingPlayback = null;
+let archiveSoundscapeSuspended = false;
+let audioRecordingErrorId = null;
 let cameraResumeAfterTabReturn = false;
 let offCameraAlertTimer = null;
 const offCameraEventsSeen = new Set();
@@ -899,7 +903,7 @@ const SIGNAL_LABELS = {
   "03": ["A VOICE ANSWERS FROM THE UNASSIGNED BUFFER.", "KAYITSIZ ÖNBELLEKTEN BİR SES YANIT VERİYOR."],
 };
 const SIGNAL_TIMES = { "01": "03:51:12", "02": "03:14:32", "03": "03:22:52" };
-const AUDIO_RECORDING_KEYS = AUDIO_RECORDINGS.map(({ source }) => source);
+const AUDIO_RECORDING_KEYS = AUDIO_RECORDINGS.map(({ id }) => id);
 
 function persistConsoleState() {
   consoleSaveAvailable = saveConsoleState(consoleState);
@@ -1202,14 +1206,28 @@ function renderRecordingList() {
   renderAudioRecordingList();
 }
 
-function stopAudioRecordingPlayback() {
-  if (activeRecordingPlayback?.audio) {
-    activeRecordingPlayback.audio.removeEventListener("ended", activeRecordingPlayback.onEnded);
-    activeRecordingPlayback.audio.removeEventListener("error", activeRecordingPlayback.onError);
+function resumeArchiveSoundscape() {
+  if (!archiveSoundscapeSuspended) return;
+  archiveSoundscapeSuspended = false;
+  if (!soundEnabled) return;
+  const scene = serverInterface.hidden
+    ? (connecting ? "connecting" : "opening")
+    : ENDING_AUDIO_SCENES[serverStoryState.ending] ?? `chapter-${getCurrentChapter(serverStoryState).number}`;
+  horrorAudio.setScene(scene === "connecting" ? "opening" : scene);
+  horrorAudio.resume();
+}
+
+function stopAudioRecordingPlayback({ resumeSoundscape = true } = {}) {
+  const playback = activeRecordingPlayback;
+  if (playback?.audio && playback.listeners) {
+    for (const [eventName, listener] of Object.entries(playback.listeners)) {
+      playback.audio.removeEventListener(eventName, listener);
+    }
   }
-  soundtrack.stopRecording();
+  soundtrack.stopRecording(playback?.id ?? null, { resumeScene: resumeSoundscape });
   soundtrack.stopSfx(AUDIO_RECORDING_KEYS);
   activeRecordingPlayback = null;
+  if (resumeSoundscape) resumeArchiveSoundscape();
   if (audioRecordingList) renderAudioRecordingList();
 }
 
@@ -1369,61 +1387,176 @@ function lockSignalCarrier() {
 function renderAudioRecordingList() {
   if (!audioRecordingList) return;
   audioRecordingList.replaceChildren();
-  AUDIO_RECORDINGS.forEach((recording) => {
-    const unlocked = recording.cameraId === "03"
-      ? serverStoryState.cameraEvidence.includes("CAM03_ENTITY_CONTACT")
-      : serverStoryState.cameraViews.includes(recording.cameraId);
+  const recordings = getAvailableAudioRecordings(serverStoryState, consoleState);
+  recordings.forEach((recording) => {
+    const isActive = activeRecordingPlayback?.id === recording.id;
     const card = document.createElement("article");
     card.className = "server-audio-recording";
     card.dataset.recording = recording.id;
+    card.dataset.locked = String(!recording.unlocked);
     const heading = document.createElement("h4");
     heading.textContent = recording.title;
     const meta = document.createElement("p");
-    meta.textContent = `${recording.date} ${recording.timestamp} // SOURCE CAM_${recording.cameraId}`;
+    meta.textContent = `${recording.source} // ${recording.date} ${recording.timestamp}`;
     const status = document.createElement("span");
     status.className = "server-audio-recording__status";
-    status.textContent = unlocked ? "RECOVERED // AUDIO AVAILABLE" : "SEALED // REVIEW SOURCE CAMERA";
-    const play = document.createElement("button");
-    play.type = "button";
-    play.className = "btn btn--ghost";
-    play.dataset.audioRecording = recording.source;
-    play.disabled = !unlocked;
-    play.textContent = activeRecordingPlayback?.source === recording.source ? "STOP PLAYBACK" : "PLAY RECORDING";
-    card.append(heading, meta, status, play);
+    if (!recording.unlocked) {
+      status.textContent = "SEALED // STORY EVENT REQUIRED";
+    } else if (audioRecordingErrorId === recording.id) {
+      status.textContent = "MEDIA ERROR // FILE UNAVAILABLE";
+    } else if (isActive) {
+      status.textContent = activeRecordingPlayback.status === "paused" ? "PAUSED // BUFFER HELD" : "PLAYING // LIVE BUFFER";
+    } else {
+      status.textContent = recording.listened ? "LISTENED // REPLAY AVAILABLE" : "RECOVERED // UNPLAYED";
+    }
+
+    const top = document.createElement("div");
+    top.className = "server-audio-recording__top";
+    const identity = document.createElement("span");
+    identity.className = "server-audio-recording__identity";
+    identity.textContent = recording.id;
+    top.append(identity, status);
+
+    const duration = document.createElement("span");
+    duration.className = "server-audio-recording__duration";
+    duration.textContent = `${formatAudioTime(recording.durationSeconds)} // MONO MP3`;
+
+    const progress = document.createElement("progress");
+    progress.className = "server-audio-recording__progress";
+    progress.max = recording.durationSeconds;
+    progress.value = isActive ? Math.min(activeRecordingPlayback.audio.currentTime || 0, recording.durationSeconds) : 0;
+    progress.dataset.audioProgress = recording.id;
+    progress.setAttribute("aria-label", `${recording.id} playback progress`);
+
+    const timer = document.createElement("span");
+    timer.className = "server-audio-recording__timer";
+    timer.dataset.audioTimer = recording.id;
+    timer.textContent = `${formatAudioTime(isActive ? activeRecordingPlayback.audio.currentTime : 0)} / ${formatAudioTime(recording.durationSeconds)}`;
+
+    const controls = document.createElement("div");
+    controls.className = "server-audio-recording__controls";
+    const makeControl = (action, label, disabled = false) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn btn--ghost";
+      button.dataset.audioRecording = recording.id;
+      button.dataset.audioAction = action;
+      button.disabled = !recording.unlocked || disabled;
+      button.textContent = label;
+      return button;
+    };
+    controls.append(
+      makeControl("play", isActive && activeRecordingPlayback.status === "paused" ? "RESUME" : "PLAY", isActive && activeRecordingPlayback.status === "playing"),
+      makeControl("pause", "PAUSE", !isActive || activeRecordingPlayback.status !== "playing"),
+      makeControl("stop", "STOP", !isActive),
+      makeControl("replay", "REPLAY"),
+    );
+
+    card.append(top, heading, meta, duration, progress, timer, controls);
     audioRecordingList.appendChild(card);
   });
 }
 
-function handleAudioRecording(source) {
-  if (activeRecordingPlayback?.source === source) {
-    stopAudioRecordingPlayback();
-    return;
-  }
+function formatAudioTime(value) {
+  const seconds = Math.max(0, Math.floor(Number(value) || 0));
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function startAudioRecordingPlayback(recording) {
+  archiveSoundscapeSuspended = true;
+  horrorAudio.suspend();
   if (!soundEnabled) setSoundEnabled(true, { feedback: false });
-  stopAudioRecordingPlayback();
-  const audio = soundtrack.playRecording(source, { gain: 0.64 });
+  audioRecordingErrorId = null;
+  const audio = soundtrack.playRecording(recording.id, { src: recording.src, gain: 0.58 });
   if (!audio) {
-    if (signalStatus) signalStatus.textContent = "AUDIO CHANNEL UNAVAILABLE";
-    return;
-  }
-  const recording = AUDIO_RECORDINGS.find((entry) => entry.source === source);
-  const onEnded = () => {
-    if (activeRecordingPlayback?.source !== source) return;
-    activeRecordingPlayback = null;
+    audioRecordingErrorId = recording.id;
+    resumeArchiveSoundscape();
     renderAudioRecordingList();
+    return false;
+  }
+
+  const playback = { id: recording.id, audio, status: "playing", listeners: {} };
+  const onPlaying = () => {
+    if (activeRecordingPlayback !== playback) return;
+    playback.status = "playing";
+    if (!consoleState.playedAudioRecordings.includes(recording.id)) {
+      consoleState = recordAudioRecordingPlayed(consoleState, recording.id);
+      persistConsoleState();
+      analytics.trackEvent("audio_recording_played", { recording_id: recording.id });
+    }
+    renderAudioRecordingList();
+  };
+  const onPause = () => {
+    if (activeRecordingPlayback !== playback || audio.ended) return;
+    playback.status = "paused";
+    renderAudioRecordingList();
+  };
+  const onTimeUpdate = () => {
+    if (activeRecordingPlayback !== playback) return;
+    const progress = audioRecordingList?.querySelector(`[data-audio-progress="${recording.id}"]`);
+    const timer = audioRecordingList?.querySelector(`[data-audio-timer="${recording.id}"]`);
+    const current = audio.currentTime || 0;
+    if (progress) progress.value = Math.min(current, recording.durationSeconds);
+    if (timer) timer.textContent = `${formatAudioTime(current)} / ${formatAudioTime(recording.durationSeconds)}`;
+  };
+  const onEnded = () => {
+    if (activeRecordingPlayback !== playback) return;
+    stopAudioRecordingPlayback();
   };
   const onError = () => {
-    if (activeRecordingPlayback?.source !== source) return;
-    soundtrack.stopRecording();
-    activeRecordingPlayback = null;
-    if (signalStatus) signalStatus.textContent = "AUDIO FILE UNAVAILABLE // CHECK ARCHIVE MEDIA";
+    if (activeRecordingPlayback !== playback) return;
+    audioRecordingErrorId = recording.id;
+    stopAudioRecordingPlayback();
     renderAudioRecordingList();
   };
-  audio.addEventListener("ended", onEnded, { once: true });
-  audio.addEventListener("error", onError, { once: true });
-  activeRecordingPlayback = { source, audio, onEnded, onError };
+  playback.listeners = { playing: onPlaying, pause: onPause, timeupdate: onTimeUpdate, ended: onEnded, error: onError };
+  for (const [eventName, listener] of Object.entries(playback.listeners)) {
+    audio.addEventListener(eventName, listener);
+  }
+  activeRecordingPlayback = playback;
   renderAudioRecordingList();
-  analytics.trackEvent("audio_recording_played", { recording_id: recording?.id ?? "unknown" });
+  return true;
+}
+
+function handleAudioRecording(recordingId, action) {
+  const recording = getAvailableAudioRecordings(serverStoryState, consoleState)
+    .find((entry) => entry.id === recordingId);
+  if (!recording?.unlocked) return;
+
+  if (action === "pause") {
+    if (activeRecordingPlayback?.id !== recordingId) return;
+    if (soundtrack.pauseRecording(recordingId)) {
+      activeRecordingPlayback.status = "paused";
+      renderAudioRecordingList();
+    }
+    return;
+  }
+
+  if (action === "stop") {
+    if (activeRecordingPlayback?.id === recordingId) stopAudioRecordingPlayback();
+    return;
+  }
+
+  if (action === "play" && activeRecordingPlayback?.id === recordingId) {
+    if (activeRecordingPlayback.status === "paused" && soundtrack.resumeRecording(recordingId)) {
+      activeRecordingPlayback.status = "playing";
+      renderAudioRecordingList();
+    }
+    return;
+  }
+
+  if (action === "replay" && activeRecordingPlayback?.id === recordingId) {
+    if (soundtrack.replayRecording(recordingId, { src: recording.src, gain: 0.58 })) {
+      activeRecordingPlayback.status = "playing";
+      renderAudioRecordingList();
+    }
+    return;
+  }
+
+  if (activeRecordingPlayback) {
+    stopAudioRecordingPlayback({ resumeSoundscape: false });
+  }
+  startAudioRecordingPlayback(recording);
 }
 function updateCameraBankStatus() {
   for (const id of ["01", "02", "03"]) {
@@ -3067,9 +3200,9 @@ if (signalCameraSelect && signalFrequency && signalGain) {
 serverInterface.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
-  const audioButton = target.closest("[data-audio-recording]");
+  const audioButton = target.closest("[data-audio-recording][data-audio-action]");
   if (audioButton) {
-    handleAudioRecording(audioButton.dataset.audioRecording);
+    handleAudioRecording(audioButton.dataset.audioRecording, audioButton.dataset.audioAction);
     return;
   }
   const openCameraButton = target.closest("[data-open-camera]");
@@ -3435,6 +3568,10 @@ function setSoundEnabled(enabled, { feedback = true } = {}) {
     audioGestureUnlocked = true;
     window.removeEventListener("pointerdown", unlockAudioOnGesture);
     window.removeEventListener("keydown", unlockAudioOnGesture);
+    if (archiveSoundscapeSuspended) {
+      horrorAudio.suspend();
+      return;
+    }
     if (feedback) horrorAudio.playRelayConfirm();
   });
 }

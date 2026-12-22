@@ -39,6 +39,11 @@ test("secondary workstations connect to persisted discoveries and playable sourc
   assert.match(main, /recordSignalFinding/);
   assert.match(main, /data-audio-recording/);
   assert.match(main, /soundtrack\.playRecording/);
+  assert.match(main, /data-audio-action/);
+  assert.match(main, /soundtrack\.pauseRecording/);
+  assert.match(main, /soundtrack\.resumeRecording/);
+  assert.match(main, /soundtrack\.replayRecording/);
+  assert.match(main, /recordAudioRecordingPlayed/);
   assert.match(main, /function renderTransmissionList\(/);
   assert.match(main, /recordTransmissionRead/);
   assert.doesNotMatch(html, /data-terminal-command="HELP"/);
