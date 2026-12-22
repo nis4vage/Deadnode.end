@@ -28,24 +28,25 @@ test("Camera 03 scare uses the supplied lower-panel crop asset at its natural as
   assert.match(html, /id="camera03-scare-image"[^>]*width="1375" height="588"/);
 });
 
-test("Camera 02 uses the real, camera-specific server-room image", () => {
+test("Camera 02 uses the selected original image and retains the legacy analysis document", () => {
   const scene = getCameraArtwork("02");
-  const image = readFileSync(new URL("../public/media/dead-node-cam02-server-room-960.webp", import.meta.url));
+  const image = readFileSync(new URL("../public/media/dead-node-cam02-selected-original.jpg", import.meta.url));
   const report = readFileSync(new URL("../public/documents/CAMERA_02_SERVER_ANALYSIS.pdf", import.meta.url));
-  assert.equal(scene.src, "/media/dead-node-cam02-server-room-960.webp");
+  assert.equal(scene.src, "/media/dead-node-cam02-selected-original.jpg");
   assert.equal(scene.cameraId, "02");
-  assert.equal(image.toString("ascii", 0, 4), "RIFF");
-  assert.equal(image.toString("ascii", 8, 12), "WEBP");
+  assert.equal(image.readUInt16BE(0), 0xffd8);
+  assert.equal(scene.width, 1599);
+  assert.equal(scene.height, 1200);
   assert.ok(report.includes(Buffer.from("public/media/dead-node-cam02-server-room-960.webp")));
-  assert.equal(report.includes(Buffer.from("dead-node-cam02-stairwell-1200.webp")), false);
 });
 
-test("Camera 01 uses the 960px service-corridor WebP asset", () => {
+test("Camera 01 uses the selected original image without changing its source ratio", () => {
   const scene = getCameraArtwork("01");
-  const image = readFileSync(new URL("../public/media/dead-node-cam01-service-corridor-960.webp", import.meta.url));
-  assert.equal(scene.src, "/media/dead-node-cam01-service-corridor-960.webp");
-  assert.equal(image.toString("ascii", 0, 4), "RIFF");
-  assert.equal(image.toString("ascii", 8, 12), "WEBP");
+  const image = readFileSync(new URL("../public/media/dead-node-cam01-selected-original.jpg", import.meta.url));
+  assert.equal(scene.src, "/media/dead-node-cam01-selected-original.jpg");
+  assert.equal(image.readUInt16BE(0), 0xffd8);
+  assert.equal(scene.width, 1376);
+  assert.equal(scene.height, 768);
 });
 
 test("each recording gets its own shuffled, timed anomaly schedule without changing event identities", () => {

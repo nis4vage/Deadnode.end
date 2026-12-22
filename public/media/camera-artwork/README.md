@@ -1,13 +1,13 @@
-# Incoming DEAD NODE camera artwork
+# DEAD NODE camera artwork
 
-No replacement artwork has been supplied yet. Do not treat the current camera
-images as newly supplied replacement art.
+CAMERA 01 and CAMERA 02 selected uploads are now used by their feeds.
+Their original files remain unchanged in `attached_assets`; public copies are
+served from `public/media/dead-node-cam01-selected-original.jpg` and
+`public/media/dead-node-cam02-selected-original.jpg`. The embedded CAM 4 / CAM 04
+tokens are masked in the CCTV presentation without cropping or stretching the
+images.
 
-When the user supplies the new images, place the approved files at these paths:
+CAMERA 03 replacement artwork has not been supplied yet. Do not replace its
+approved entity design.
 
-- `cam01-service-corridor.webp` — Camera 01, service corridor
-- `cam02-server-room.webp` — Camera 02, server room
-- `cam03-unknown-entity.webp` — Camera 03, preserve the approved entity design
-
-The live feeds continue to use their current, existing camera-specific images
-until the corresponding replacement is actually received and reviewed.
+If new CAMERA 03 art is supplied, `cam03-unknown-entity.webp` must preserve the approved entity design.

@@ -2050,6 +2050,31 @@ main {
   user-select: none;
 }
 
+.cctv-osd-mask {
+  position: absolute;
+  z-index: 3;
+  display: none;
+  pointer-events: none;
+  background: rgba(1, 4, 3, 0.96);
+  box-shadow: 0 0 3px rgba(1, 4, 3, 0.9);
+}
+
+.cctv-stage[data-camera="01"] .cctv-osd-mask--01 {
+  display: block;
+  left: 2.8%;
+  bottom: 1.8%;
+  width: 8%;
+  height: 4.6%;
+}
+
+.cctv-stage[data-camera="02"] .cctv-osd-mask--02 {
+  display: block;
+  left: 2.7%;
+  top: 1.8%;
+  width: 17%;
+  height: 5.8%;
+}
+
 .cctv-layers {
   position: absolute;
   z-index: 1;
@@ -4638,21 +4663,39 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
   margin-top: 12px;
 }
 
-.server-interface__camera-screen,
+.server-interface__camera-screen {
+  width: 100%;
+}
+
 .cctv-stage {
   width: 100%;
   aspect-ratio: 4 / 3;
 }
 
-.cctv-stage[data-camera="01"],
-.cctv-stage[data-camera="02"],
+.cctv-stage[data-camera="01"] {
+  max-width: min(100%, 960px);
+  margin-inline: auto;
+  aspect-ratio: 1376 / 768;
+}
+
+.cctv-stage[data-camera="02"] {
+  max-width: min(100%, 740px);
+  margin-inline: auto;
+  aspect-ratio: 1599 / 1200;
+}
+
 .cctv-stage[data-camera="03"] {
   max-width: min(100%, 960px);
   margin-inline: auto;
   aspect-ratio: 4 / 3;
 }
 
-.cctv-stage__image {
+.cctv-stage[data-camera="01"] .cctv-stage__image,
+.cctv-stage[data-camera="02"] .cctv-stage__image {
+  object-fit: contain;
+}
+
+.cctv-stage[data-camera="03"] .cctv-stage__image {
   object-fit: cover;
 }
 

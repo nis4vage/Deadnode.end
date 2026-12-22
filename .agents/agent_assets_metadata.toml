@@ -144,3 +144,59 @@ type = "audio"
 title = "dead node warm personal chime"
 description = "Generated sound effect: Warm gentle minimalist electronic chime, soft calm peaceful confirmation tone with subtle airy decay, comforting and delicate, not horror"
 logical_id = "0efcb426-6251-4611-a8f3-a2c47ef856cf"
+
+[[outputs]]
+id = "GHV7jfyUW_BrXglobz1_B"
+uri = "file://generated-artifacts/camera-review/cam01-desktop.jpg"
+type = "image"
+title = "CAMERA 01 — Desktop"
+description = "Chromium production-preview capture. Source image: public/media/dead-node-cam01-selected-original.jpg."
+logical_id = "a6abfbee-bd65-4cd3-ae94-5a4d528009ee"
+content_hash = "sha256:bbced02ce0d77aead1da2ffe00a6a0966d6430df87101719c88f76584494348f"
+size = 171857
+mtime_ms = 1797956309413
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/a6abfbee-bd65-4cd3-ae94-5a4d528009ee/208d9900-db52-4b3c-9155-55e04ffbafcd"
+storage_version_token = "1797956348852446"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "xeqSlCkOOZk3rx_shqUWy"
+uri = "file://generated-artifacts/camera-review/cam01-mobile-402.jpg"
+type = "image"
+title = "CAMERA 01 — 402 px mobile"
+description = "Chromium production-preview capture. Source image: public/media/dead-node-cam01-selected-original.jpg."
+logical_id = "2cb4a4ba-d250-4e8f-97fe-33165e921f2e"
+content_hash = "sha256:faf197d662839da307279114d93b7bc3dc86b351ccf6be5695dcb2613058d4de"
+size = 54200
+mtime_ms = 1797956309885
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/2cb4a4ba-d250-4e8f-97fe-33165e921f2e/432203ee-b877-47a8-a8d8-2853413e1368"
+storage_version_token = "1797956350220257"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "Vd2-zbK2PUKQEswhgyg20"
+uri = "file://generated-artifacts/camera-review/cam02-desktop.jpg"
+type = "image"
+title = "CAMERA 02 — Desktop"
+description = "Chromium production-preview capture. Source image: public/media/dead-node-cam02-selected-original.jpg."
+logical_id = "e3043154-b8cf-4c47-99e6-1b12fd4c39c1"
+content_hash = "sha256:0d01866f010a9a13db3f320e39d5ad222628c61f43889d42e94099c8d9947b0e"
+size = 162440
+mtime_ms = 1797956310813
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/e3043154-b8cf-4c47-99e6-1b12fd4c39c1/d091980f-0ea2-4467-86b6-28363797dd9f"
+storage_version_token = "1797956351494191"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "U2prBfW4GmUP1KxFpGqia"
+uri = "file://generated-artifacts/camera-review/cam02-mobile-402.jpg"
+type = "image"
+title = "CAMERA 02 — 402 px mobile"
+description = "Chromium production-preview capture. Source image: public/media/dead-node-cam02-selected-original.jpg."
+logical_id = "ed880202-3330-456d-90d0-18256d243b55"
+content_hash = "sha256:54a0b08d6287b94822719894918fd333cd5cb9cb53747b6f17b5be915ed557f3"
+size = 59526
+mtime_ms = 1797956311245
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/ed880202-3330-456d-90d0-18256d243b55/615b4f90-48b3-48b9-a0f5-407a237fc4fb"
+storage_version_token = "1797956352735528"
+content_type = "image/jpeg"
