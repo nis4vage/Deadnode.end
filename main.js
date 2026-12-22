@@ -837,7 +837,6 @@ const offCameraEventsSeen = new Set();
 let anomalyEventCount = 0;
 const serverCameraTitle = $("#server-camera-title");
 const serverCameraVisit = $("#server-camera-visit");
-const serverCameraLevel = $("#server-camera-level");
 const serverCameraStage = $("#server-camera-stage");
 const serverCameraImage = $("#server-camera-image");
 const serverCameraGlitchBar = $("#server-camera-glitch-bar");
@@ -847,13 +846,9 @@ const cameraLayerGroups = {
   "03": $("#cctv-layers-03"),
 };
 const serverCameraMediaStatus = $("#server-camera-media-status");
-const serverCameraSourceNotice = $("#server-camera-source-notice");
 const serverCameraTimestamp = $("#server-camera-timestamp");
 const serverCameraSignal = $("#server-camera-signal");
-const serverCameraAlert = $("#server-camera-alert");
-const serverCameraCaption = $("#server-camera-caption");
 const serverCameraFrame = $("#server-camera-frame");
-const serverCameraEvidence = $("#server-camera-evidence");
 const camera03ScareOverlay = $("#camera03-scare-overlay");
 const camera03ScareImage = $("#camera03-scare-image");
 const serverCameraScreen = $("#server-camera-screen");
@@ -1061,7 +1056,7 @@ function renderAnomalyRegister() {
   if (!events.length) {
     const empty = document.createElement("li");
     empty.className = "server-anomaly-log__empty";
-    empty.textContent = "NO ANOMALIES ARCHIVED // REVIEW A RECORDING OR LOCK A CARRIER";
+    empty.textContent = "NO EVENTS RECORDED";
     anomalyLog.appendChild(empty);
     return;
   }
@@ -1132,7 +1127,7 @@ function renderTrackingPanel() {
   if (!visible.length) {
     const empty = document.createElement("p");
     empty.className = "tracking-empty";
-    empty.textContent = "NO SIGNATURES TRACKED // OPEN A CAMERA RECORDING";
+    empty.textContent = "NO TRACKED SIGNATURES";
     serverTrackingPanel.appendChild(empty);
   }
   visible.forEach((entity) => {
@@ -1153,7 +1148,7 @@ function renderTrackingPanel() {
     const lastSignal = document.createElement("p");
     lastSignal.textContent = event
       ? `SIGNAL // ${event.source === "signal" ? "CARRIER RECOVERED" : "ANOMALY RECORDED"}`
-      : `VISIT // ${serverStoryState.cameraVisitCounts[entity.cameraId] === 1 ? "SUSPICIOUS" : "CRITICAL"}`;
+      : `VISIT // ${serverStoryState.cameraVisitCounts[entity.cameraId]}/02`;
     const open = document.createElement("button");
     open.type = "button";
     open.className = "btn btn--ghost";
@@ -1182,7 +1177,7 @@ function renderRecordingList() {
     const title = document.createElement("h3");
     title.textContent = `CAM_${id}`;
     const status = document.createElement("span");
-    status.textContent = locked ? "SEALED" : visits === 0 ? "UNVIEWED" : visits === 1 ? "SUSPICIOUS" : "CRITICAL";
+    status.textContent = locked ? "SEALED" : `VISITS ${visits}/02`;
     header.append(title, status);
     const place = document.createElement("p");
     place.textContent = cameraNames[id];
@@ -1571,7 +1566,7 @@ function updateCameraBankStatus() {
         ? "SEALED"
         : count === 0
           ? "NOT VISITED"
-          : `VISIT 0${count} // ${count === 1 ? "SUSPICIOUS" : "CRITICAL"}`;
+          : `VISIT 0${count}`;
     }
   }
 }
@@ -1607,10 +1602,6 @@ function scheduleOffCameraAlert(activeCameraId) {
 relocateWorkspaceElements();
 setWorkspaceTab("cameras");
 
-const CAMERA_STAGE_LABELS = [
-  "VISIT 01 // SUSPICIOUS",
-  "VISIT 02 // CRITICAL",
-];
 const CAMERA_SCENES = {
   "01": {
     displayTitle: "CAM_01 // SERVICE CORRIDOR",
@@ -1622,10 +1613,6 @@ const CAMERA_SCENES = {
     timestamp: "03:51:02",
     signal: "61%",
     clue: "MOTION ALERT // THE FIGURE IS CLOSER THAN THE LAST FRAME.",
-    stages: [
-      "VISIT 01 // A fluorescent tube flickers; motion at the far corridor edge remains unresolved.",
-      "VISIT 02 // A shadow crosses, a cart changes position, then a silhouette holds at the distant door.",
-    ],
   },
   "02": {
     displayTitle: "CAM_02 // SERVER ROOM",
@@ -1637,10 +1624,6 @@ const CAMERA_SCENES = {
     timestamp: "03:14:27",
     signal: "38%",
     clue: "FRAME CORRUPTION // EVERY MONITOR SHOWS THE SAME FACE.",
-    stages: [
-      "VISIT 01 // Status lights desynchronize; a short electrical interference interrupts the feed.",
-      "VISIT 02 // A rack shifts, its reflection moves independently, and something crosses the aisle.",
-    ],
   },
   "03": {
     displayTitle: "CAM_03 // WAREHOUSE YARD",
@@ -1652,10 +1635,6 @@ const CAMERA_SCENES = {
     timestamp: "03:22:45",
     signal: "14%",
     clue: "UNASSIGNED SOURCE // ONE OF THE FACES IS MOUTHING YOUR LAST CHOICE.",
-    stages: [
-      "VISIT 01 // A distant figure appears briefly beyond the hanging chains. No sudden event.",
-      "VISIT 02 // The pale entity moves closer, the signal breaks, then its position changes.",
-    ],
   },
 };
 
@@ -1779,7 +1758,6 @@ function setLanguage(language) {
   updateLocalizedDynamicText();
   updateCamera03Access();
   if (archiveVisible) renderDocumentArchive();
-  if (activeCameraFeed) updateCameraEvidenceStatus(activeCameraFeed.id);
 }
 
 document.addEventListener("click", (event) => {
@@ -1890,31 +1868,9 @@ function updateCameraVisitHud(feed) {
   if (serverCameraVisit) {
     serverCameraVisit.textContent = `${t("server.cameraVisit", currentLanguage)} ${feed.id} — ${t("server.visitWord", currentLanguage)} ${visitPadded}`;
   }
-  if (serverCameraLevel) {
-    serverCameraLevel.dataset.level = String(esc.level);
-    serverCameraLevel.textContent = t(`server.level.${esc.level}`, currentLanguage);
-  }
   const baseSignal = CAMERA_PROFILES[feed.id]?.baseSignal ?? 50;
   const adjustedSignal = Math.max(6, baseSignal + esc.signalDelta);
   setLocalizedText(serverCameraSignal, `SIGNAL ${adjustedSignal}%`);
-}
-
-function updateCameraEvidenceStatus(cameraId) {
-  if (!serverCameraEvidence) return;
-  const details = CAMERA_EVIDENCE_DETAILS[cameraId];
-  if (!details) {
-    serverCameraEvidence.hidden = true;
-    return;
-  }
-  serverCameraEvidence.hidden = false;
-  const contactFound = details.contactEvidenceId
-    && serverStoryState.cameraEvidence.includes(details.contactEvidenceId);
-  setLocalizedKey(
-    serverCameraEvidence,
-    contactFound
-      ? details.contactFoundKey
-      : serverStoryState.cameraEvidence.includes(details.evidenceId) ? details.foundKey : details.taskKey,
-  );
 }
 
 function refreshCameraLanguage() {
@@ -1924,23 +1880,6 @@ function refreshCameraLanguage() {
   setLocalizedText(serverCameraTitle, scene.displayTitle);
   serverCameraImage.alt = translateStoryText(scene.alt, currentLanguage);
   updateCameraVisitHud(feed);
-  updateCameraEvidenceStatus(feed.id);
-  const state = cctvAnimator.getState();
-  setLocalizedText(
-    serverCameraCaption,
-    state.paused
-      ? "FEED PAUSED // PRESS RESUME TO CONTINUE ANIMATED SCENE."
-      : CAMERA_STAGE_LABELS[feed.stage - 1] ?? CAMERA_STAGE_LABELS[0],
-  );
-  setLocalizedText(
-    serverCameraAlert,
-    feed.scareTriggered
-      ? scene.scareAlert
-      : feed.anomaly ?? scene.stages[feed.stage - 1] ?? scene.stages[2],
-  );
-  if (serverCameraSourceNotice) {
-    serverCameraSourceNotice.textContent = t("server.animatedSceneNotice", currentLanguage);
-  }
   updateCameraPlaybackControls();
 }
 
@@ -2040,7 +1979,6 @@ function handleCameraScarePhase({ cameraId, phase, timestamp }) {
       "systemAlert",
     ]);
     soundtrack.playSfx("camera03Jumpscare", { allowWhileSilenced: true, gain: 0.84, cooldownMs: 0 });
-    setLocalizedText(serverCameraAlert, scene.scareAlert);
     appendServerTerminalLine(scene.scareAlert, "red");
     appendServerTerminalLine(scene.clue, "red");
     appendServerTerminalLine("EVIDENCE ARCHIVED // CAMERA 03 CONTACT EVENT.", "ok");
@@ -2098,12 +2036,6 @@ function renderCameraFeed(feed) {
   serverCameraImage.alt = translateStoryText(scene.alt, currentLanguage);
   serverCameraTimestamp.textContent = scene.timestamp;
   updateCameraVisitHud(feed);
-  updateCameraEvidenceStatus(feed.id);
-  setLocalizedText(serverCameraCaption, CAMERA_STAGE_LABELS[feed.stage - 1] ?? CAMERA_STAGE_LABELS[0]);
-  setLocalizedText(serverCameraAlert, feed.anomaly ?? scene.stages[feed.stage - 1] ?? scene.stages[2]);
-  if (serverCameraSourceNotice) {
-    serverCameraSourceNotice.textContent = t("server.animatedSceneNotice", currentLanguage);
-  }
   setLocalizedText(serverCameraFrame, "FRAME 0000");
 
   if (serverCameraStage) {
@@ -2160,7 +2092,6 @@ function renderCameraFeed(feed) {
             visit_level: visitLevel,
           });
           appendAnomalyLog(feed.id, label ?? anomalyId, timestamp, anomalyId);
-          setLocalizedText(serverCameraAlert, label ?? scene.stages[feed.stage - 1]);
           const anomalySfx = CAMERA_EVENT_SFX[feed.id]?.[kind] ?? CAMERA_ANOMALY_SFX[feed.id];
           if (anomalySfx) soundtrack.playSfx(anomalySfx, { gain: 0.38, cooldownMs: 420 });
         }
@@ -2173,7 +2104,6 @@ function renderCameraFeed(feed) {
               camera_id: feed.id,
               evidence_id: evidenceId,
             });
-            updateCameraEvidenceStatus(feed.id);
             appendServerTerminalLine(t(details.foundKey, currentLanguage), "ok");
             appendServerTerminalLine(t(details.taskKey, currentLanguage), "red");
             if (!storyPersistenceAvailable) {
@@ -2198,10 +2128,6 @@ function playCameraPlayback() {
   if (!activeCameraFeed) return;
   cctvAnimator.resume();
   soundtrack.setCameraAmbience(activeCameraFeed.id);
-  setLocalizedText(
-    serverCameraCaption,
-    CAMERA_STAGE_LABELS[activeCameraFeed.stage - 1] ?? CAMERA_STAGE_LABELS[0],
-  );
   updateCameraPlaybackControls();
 }
 
@@ -2210,7 +2136,6 @@ function pauseCameraPlayback() {
   cctvAnimator.pause();
   soundtrack.setCameraAmbience(null);
   soundtrack.stopSfx(["cameraMalfunction", "anomalyFootsteps", "anomalyMetallic", "anomalyRadioWhisper"]);
-  setLocalizedText(serverCameraCaption, "FEED PAUSED // PRESS RESUME TO CONTINUE ANIMATED SCENE.");
   updateCameraPlaybackControls();
 }
 

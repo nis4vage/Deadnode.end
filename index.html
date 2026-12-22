@@ -73,58 +73,6 @@
     <div class="cyber-entity" aria-hidden="true"></div>
     <div class="horror-apparition horror-apparition--left" aria-hidden="true"></div>
     <div class="horror-apparition horror-apparition--right" aria-hidden="true"></div>
-    <div class="cyber-code-layer" aria-hidden="true">
-      <div class="cyber-code cyber-code--left">
-        <div class="cyber-code__track">
-          <span data-i18n="cyber.rackTemp">0x57F0 // RACK_04_TEMP: 11.2C</span>
-          <span data-i18n="cyber.mount">tty0: mount /dev/node57 --ro</span>
-          <span data-i18n="cyber.crtSync">[OK] CRT_FEED_01 :: SYNC 60Hz</span>
-          <span class="cyber-code__corrupt" data-i18n="cyber.behindRack">! ERR: SOMETHING IS BEHIND RACK 04</span>
-          <span data-i18n="cyber.packetLoss">0x00A4 // PACKET_LOSS: 39.4%</span>
-          <span data-i18n="cyber.motionDelta">cam_57: motion_delta = 0.004</span>
-          <span data-i18n="cyber.unknownSession">ssh_d: unknown session 57 active</span>
-          <span class="cyber-code__corrupt" data-i18n="cyber.insideNode">&gt; NODE_57: WE ARE INSIDE THE SERVER</span>
-          <span data-i18n="cyber.arpTable">0x91C2 // ARP_TABLE CORRUPTED</span>
-          <span data-i18n="cyber.memoryDump">mem_dump: 0x0057 0xDEAD 0x0000</span>
-          <span class="cyber-code__corrupt" data-i18n="cyber.eyesDetected">! CAM_02: EYES DETECTED ON CRT</span>
-          <span data-i18n="cyber.rackTemp">0x57F0 // RACK_04_TEMP: 11.2C</span>
-          <span data-i18n="cyber.mount">tty0: mount /dev/node57 --ro</span>
-          <span data-i18n="cyber.crtSync">[OK] CRT_FEED_01 :: SYNC 60Hz</span>
-          <span class="cyber-code__corrupt" data-i18n="cyber.behindRack">! ERR: SOMETHING IS BEHIND RACK 04</span>
-          <span data-i18n="cyber.packetLoss">0x00A4 // PACKET_LOSS: 39.4%</span>
-          <span data-i18n="cyber.motionDelta">cam_57: motion_delta = 0.004</span>
-          <span data-i18n="cyber.unknownSession">ssh_d: unknown session 57 active</span>
-          <span class="cyber-code__corrupt" data-i18n="cyber.insideNode">&gt; NODE_57: WE ARE INSIDE THE SERVER</span>
-          <span data-i18n="cyber.arpTable">0x91C2 // ARP_TABLE CORRUPTED</span>
-          <span data-i18n="cyber.memoryDump">mem_dump: 0x0057 0xDEAD 0x0000</span>
-          <span class="cyber-code__corrupt" data-i18n="cyber.eyesDetected">! CAM_02: EYES DETECTED ON CRT</span>
-        </div>
-      </div>
-      <div class="cyber-code cyber-code--right">
-        <div class="cyber-code__track">
-          <span data-i18n="cyber.heartbeat">relay_57 :: heartbeat 412B</span>
-          <span data-i18n="cyber.vhsSync">vhs_sync: tracking_err 0x57</span>
-          <span class="cyber-code__corrupt" data-i18n="cyber.corners">! DO NOT LOOK AT THE CORNERS</span>
-          <span data-i18n="cyber.signalNoise">crt_03: signal_noise = 94%</span>
-          <span data-i18n="cyber.portListening">0x44B1 // PORT 57 LISTENING</span>
-          <span data-i18n="cyber.authLog">auth_log: 0 users, 3 shadows</span>
-          <span class="cyber-code__corrupt" data-i18n="cyber.neverDisconnected">&gt; SHE WAS NEVER DISCONNECTED</span>
-          <span data-i18n="cyber.mirrorFailed">0x7E09 // MIRROR_SEG_7 FAILED</span>
-          <span data-i18n="cyber.lensProximity">cam_57: lens_proximity = 0.3m</span>
-          <span class="cyber-code__corrupt" data-i18n="cyber.facesOverlap">! MONITOR_04: FACES OVERLAPPING</span>
-          <span data-i18n="cyber.heartbeat">relay_57 :: heartbeat 412B</span>
-          <span data-i18n="cyber.vhsSync">vhs_sync: tracking_err 0x57</span>
-          <span class="cyber-code__corrupt" data-i18n="cyber.corners">! DO NOT LOOK AT THE CORNERS</span>
-          <span data-i18n="cyber.signalNoise">crt_03: signal_noise = 94%</span>
-          <span data-i18n="cyber.portListening">0x44B1 // PORT 57 LISTENING</span>
-          <span data-i18n="cyber.authLog">auth_log: 0 users, 3 shadows</span>
-          <span class="cyber-code__corrupt" data-i18n="cyber.neverDisconnected">&gt; SHE WAS NEVER DISCONNECTED</span>
-          <span data-i18n="cyber.mirrorFailed">0x7E09 // MIRROR_SEG_7 FAILED</span>
-          <span data-i18n="cyber.lensProximity">cam_57: lens_proximity = 0.3m</span>
-          <span class="cyber-code__corrupt" data-i18n="cyber.facesOverlap">! MONITOR_04: FACES OVERLAPPING</span>
-        </div>
-      </div>
-    </div>
     <div class="horror-vhs" aria-hidden="true"></div>
 
     <!-- ============ OPENING JUMPSCARE (ONCE PER LAUNCH) ============ -->
@@ -214,9 +162,6 @@
     <main id="app">
       <!-- ============ HERO ============ -->
       <section class="hero" aria-labelledby="hero-title">
-        <p class="hero__kicker glitch-text" data-i18n-data-text="home.heroKicker" data-text="SİNYAL YAKALANDI // PAYLAŞMA" data-i18n="home.heroKicker">
-          SİNYAL YAKALANDI // PAYLAŞMA
-        </p>
         <h1 id="hero-title" class="hero__title glitch-text" data-text="DEAD NODE">
           <span class="hero__title-text">DEAD NODE</span>
         </h1>
@@ -476,7 +421,7 @@
             </nav>
             <div class="server-workspace__panels">
               <section id="workspace-cameras" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-cameras" data-workspace-panel="cameras">
-                <header class="server-workspace__panel-head"><h2>CAMERA MONITORING</h2><span>LIVE / LOCAL FEED</span></header>
+                <header class="server-workspace__panel-head"><h2>CAMERAS</h2></header>
                 <div id="server-camera-bank" class="server-camera-bank" role="group" aria-label="Select a CCTV camera">
                   <button class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 01"><span>CAM 01</span><small>SERVICE CORRIDOR</small><b id="camera-bank-status-01">NOT VISITED</b></button>
                   <button class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 02"><span>CAM 02</span><small>SERVER ROOM</small><b id="camera-bank-status-02">NOT VISITED</b></button>
@@ -488,7 +433,7 @@
                 <ol id="workspace-anomaly-log" class="server-anomaly-log" aria-live="polite"></ol>
               </section>
               <section id="workspace-files" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-files" data-workspace-panel="files" hidden>
-                <header class="server-workspace__panel-head"><h2>LOCAL DISK // EVIDENCE</h2><span>ARCHIVE FILES // READ-ONLY MEDIA</span></header>
+                <header class="server-workspace__panel-head"><h2>FILES</h2></header>
               </section>
               <section id="workspace-tracking" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-tracking" data-workspace-panel="tracking" hidden>
                 <header class="server-workspace__panel-head"><h2>ENTITY TRACKING</h2><span id="workspace-progress-status">LOCAL SAVE</span></header>
@@ -496,7 +441,7 @@
                 <div id="server-tracking-panel"></div>
               </section>
               <section id="workspace-recordings" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-recordings" data-workspace-panel="recordings" hidden>
-                <header class="server-workspace__panel-head"><h2>RECORDING INDEX</h2><span>VIDEO + AUDIO // LOCAL ARCHIVE</span></header>
+                <header class="server-workspace__panel-head"><h2>RECORDINGS</h2></header>
                 <section class="recordings-group" aria-labelledby="video-recordings-title">
                   <h3 id="video-recordings-title">VIDEO RECORDINGS</h3>
                   <div id="server-recording-list" class="server-recording-list"></div>
@@ -529,7 +474,7 @@
                 </details>
               </section>
               <section id="workspace-signal" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-signal" data-workspace-panel="signal" hidden>
-                <header class="server-workspace__panel-head"><h2>RECEIVER TUNING</h2><span>ADJUST THE CARRIER // RECOVER A FRAME</span></header>
+                <header class="server-workspace__panel-head"><h2>SIGNAL</h2></header>
                 <div class="signal-console">
                   <div class="signal-console__controls">
                     <label>CHANNEL
@@ -557,7 +502,7 @@
                 </div>
               </section>
               <section id="workspace-transmissions" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-transmissions" data-workspace-panel="transmissions" hidden>
-                <header class="server-workspace__panel-head"><h2>INCOMING TRANSMISSIONS</h2><span>UNKNOWN SOURCE // LOCAL CACHE</span></header>
+                <header class="server-workspace__panel-head"><h2>TRANSMISSIONS</h2></header>
                 <div class="transmission-console">
                   <ol id="transmission-list" class="transmission-list" aria-live="polite"></ol>
                   <article id="transmission-detail" class="transmission-detail" hidden></article>
@@ -617,7 +562,6 @@
               <header class="file-manager__titlebar">
                 <div class="file-manager__app-mark" aria-hidden="true">DN</div>
                 <div class="file-manager__title-group">
-                  <p class="server-interface__camera-label">LOCAL DISK // READ-ONLY EVIDENCE</p>
                   <h2 id="document-archive-title">FILE EXPLORER</h2>
                 </div>
                 <button id="document-archive-close" class="file-manager__window-close" type="button" aria-label="Close file manager">×</button>
@@ -642,11 +586,9 @@
           <section id="server-camera" class="server-interface__camera" data-i18n-aria="server.cameraSection" aria-label="Kurmaca CCTV kaydı" hidden>
               <header class="server-interface__camera-header">
                 <div>
-                  <p class="server-interface__camera-label" data-i18n="server.cctvBuffer">KURMACA CCTV // KAYIT ÖNBELLEĞİ</p>
                   <h2 id="server-camera-title">CAM_01</h2>
                   <p class="server-interface__camera-visit-bar">
                     <span id="server-camera-visit" class="server-interface__camera-visit">CAMERA 01 — VISIT 01</span>
-                    <span id="server-camera-level" class="server-interface__camera-level" data-level="1">LEVEL 1 // NORMAL</span>
                   </p>
                 </div>
                 <span class="server-interface__camera-rec"><span></span><span id="server-camera-media-status" data-i18n="server.mediaStaticStatus">STATİK KARE</span></span>
@@ -723,17 +665,11 @@
                   <div id="server-camera-glitch-bar" class="cctv-glitch-bar" aria-hidden="true"></div>
                   <span id="server-camera-timestamp" class="server-interface__camera-timestamp">03:51:02</span>
                   <span id="server-camera-signal" class="server-interface__camera-signal">SİNYAL 61%</span>
-                  <p id="server-camera-alert" class="server-interface__camera-alert" aria-live="polite"></p>
                 </div>
               </div>
               <div class="server-interface__camera-meta">
-                <span id="server-camera-caption" data-i18n="server.bufferReady">ÖNBELLEK HAZIR</span>
-                <span id="server-camera-frame">KARE 0000</span>
+                <span id="server-camera-frame">FRAME 0000</span>
               </div>
-              <p id="server-camera-evidence" class="server-interface__camera-evidence" aria-live="polite" hidden></p>
-              <p id="server-camera-source-notice" class="server-interface__camera-source" data-i18n="server.animatedSceneNotice">
-                CODE-DRIVEN ANIMATED CCTV SCENE // REFERENCE IMAGE WITH SIMULATED EFFECTS (NOT AN MP4 VIDEO)
-              </p>
               <div class="server-interface__camera-controls" role="group" data-i18n-aria="server.cameraControls" aria-label="CCTV oynatma kontrolleri">
                 <button id="camera-play-btn" class="btn btn--ghost" type="button" data-i18n="server.play">OYNAT</button>
                 <button id="camera-pause-btn" class="btn btn--ghost" type="button" data-i18n="server.pause">DURAKLAT</button>

@@ -64,10 +64,12 @@ test("opening and Camera 03 scare images are contained in their CCTV monitor/fee
   const openingImage = html.indexOf('id="intro-scare-image"', openingFeed);
   const cameraStage = html.indexOf('id="server-camera-stage"');
   const camera03Overlay = html.indexOf('id="camera03-scare-overlay"', cameraStage);
-  const cameraCaption = html.indexOf('id="server-camera-caption"', camera03Overlay);
+  const cameraTimestamp = html.indexOf('id="server-camera-timestamp"', camera03Overlay);
+  const cameraSignal = html.indexOf('id="server-camera-signal"', cameraTimestamp);
 
   assert.ok(openingMonitor >= 0 && openingFeed > openingMonitor && openingImage > openingFeed);
-  assert.ok(cameraStage >= 0 && camera03Overlay > cameraStage && cameraCaption > camera03Overlay);
+  assert.ok(cameraStage >= 0 && camera03Overlay > cameraStage && cameraTimestamp > camera03Overlay && cameraSignal > cameraTimestamp);
+  assert.doesNotMatch(html, /id="server-camera-(?:alert|caption|evidence|source-notice|level)"/);
   assert.match(main, /playSfx\("openingJumpscare", \{ allowWhileSilenced: true/);
   assert.match(main, /onImpact: \(\) => \{[\s\S]*?playSfx\("openingJumpscare"/);
   assert.match(main, /stopSfx\(\[[\s\S]*?"systemAlert"[\s\S]*?\]\);\s+soundtrack\.playSfx\("camera03Jumpscare"/);
