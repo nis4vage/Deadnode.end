@@ -25,4 +25,4 @@ The second-visit anomalies are separate: no CAM_03 source image appears in eithe
 The incident reports and review notes are consolidated here; replay does not duplicate evidence.
 
 NEXT ACTION
-Open INCIDENT_57 and compare the corridor and server-room event order with the operator account.
+Run TRACE, choose the route that matches the personnel record, then open MIRROR_MAP.txt to continue.

@@ -8,6 +8,6 @@ The route does not leave the archive. Each successful trace loops to the session
 
 Routing note: FOLLOW SIGNAL preserves the unresolved voice channel. SEVER LINK isolates the relay but destroys the path back to the source. Neither option establishes that Nisa is physically present.
 
-The route's final hop points back to the first person who opened BOOT.LOG.
+The route's final hop points back to the operator who began this investigation.
 
-Cross-reference: UNKNOWN_SIGNAL.html, LAST_PACKET.txt.
+Cross-reference: SURVEILLANCE_LOG_004.log and the unassigned CAMERA 03 feed.

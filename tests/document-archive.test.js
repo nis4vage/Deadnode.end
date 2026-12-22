@@ -18,13 +18,16 @@ import {
   recordCamera03ScarePlayed,
   recordCameraEvidence,
   saveStoryState,
-  SECRET_FILES,
   STORY_STORAGE_KEY,
 } from "../server-story.js";
 
-test("FILES exposes every registered real document while Nisahmet remains separate", () => {
-  assert.deepEqual(VISIBLE_ARCHIVE_DOCUMENT_IDS, ARCHIVE_DOCUMENTS.map(({ id }) => id));
-  assert.equal(VISIBLE_ARCHIVE_DOCUMENT_IDS.length, ARCHIVE_DOCUMENTS.length);
+test("FILES exposes exactly the three selected story documents while Nisahmet remains separate", () => {
+  assert.deepEqual(VISIBLE_ARCHIVE_DOCUMENT_IDS, [
+    "personnel-disappearance",
+    "surveillance-log-004",
+    "mirror-map",
+  ]);
+  assert.equal(VISIBLE_ARCHIVE_DOCUMENT_IDS.length, 3);
   assert.ok(!VISIBLE_ARCHIVE_DOCUMENT_IDS.includes("personal-photo"));
 });
 
@@ -52,11 +55,11 @@ test("every archive card points to a real, non-empty local document with matchin
   }
 });
 
-test("story records and all task document references resolve through the single physical archive registry", () => {
-  for (const file of SECRET_FILES) {
-    const document = getArchiveDocumentForStoryFile(file.id);
-    assert.ok(document, `${file.id} must map to a catalogued file`);
-    assert.ok(VISIBLE_ARCHIVE_DOCUMENT_IDS.includes(document.id));
+test("visible documents and every task reference resolve to real files in the central archive registry", () => {
+  for (const id of VISIBLE_ARCHIVE_DOCUMENT_IDS) {
+    const document = getArchiveDocument(id);
+    assert.ok(document, `${id} must be catalogued`);
+    assert.ok(document.date, `${document.fileName} needs visible date metadata`);
     assert.ok(fs.existsSync(path.join(process.cwd(), "public", document.path.replace(/^\//, ""))));
   }
   const taskDocumentIds = getInvestigationTasks(createStoryState())
@@ -65,97 +68,89 @@ test("story records and all task document references resolve through the single 
     assert.ok(getArchiveDocument(id), `task references unregistered archive id: ${id}`);
     assert.ok(VISIBLE_ARCHIVE_DOCUMENT_IDS.includes(id), `task references hidden archive id: ${id}`);
   }
+  assert.deepEqual([...new Set(taskDocumentIds)].sort(), [...VISIBLE_ARCHIVE_DOCUMENT_IDS].sort());
+});
+
+test("visible story documents reference only the selected archive loop", () => {
+  const personnel = fs.readFileSync(path.join(process.cwd(), "public/documents/PERSONNEL_DISAPPEARANCE.pdf")).toString("utf8");
+  const log = fs.readFileSync(path.join(process.cwd(), "public/documents/SURVEILLANCE_LOG_004.log"), "utf8");
+  const map = fs.readFileSync(path.join(process.cwd(), "public/documents/MIRROR_MAP.txt"), "utf8");
+  assert.match(personnel, /author of private notes/);
+  assert.doesNotMatch(personnel, /NISA\.MEMO\.txt/);
+  assert.match(log, /CAM01_RELOCATED_SHADOW/);
+  assert.match(log, /CAM02_FALSE_REFLECTION/);
+  assert.match(log, /MIRROR_MAP\.txt/);
+  assert.doesNotMatch(log, /INCIDENT_57|CAM_INDEX\.html|CAMERA_01_INCIDENT_REPORT|UNKNOWN_SIGNAL_REPORT/);
+  assert.match(map, /SURVEILLANCE_LOG_004\.log/);
+  assert.match(map, /CAMERA 03/);
+  assert.doesNotMatch(map, /BOOT\.LOG|UNKNOWN_SIGNAL\.html|LAST_PACKET\.txt|CLASSIFIED_03\.pdf/);
 });
 
 test("archive lock conditions follow story and camera progress and explain why files remain locked", () => {
   const fresh = createStoryState();
-  const boot = ARCHIVE_DOCUMENTS.find((doc) => doc.id === "boot-log");
-  const log = ARCHIVE_DOCUMENTS.find((doc) => doc.id === "server-log-008");
-  const nisaMemo = ARCHIVE_DOCUMENTS.find((doc) => doc.id === "nisa-memo");
-  const personnel = ARCHIVE_DOCUMENTS.find((doc) => doc.id === "personnel-001");
-  const cameraIndex = ARCHIVE_DOCUMENTS.find((doc) => doc.id === "cam-index");
-  const classified = ARCHIVE_DOCUMENTS.find((doc) => doc.id === "classified-03");
-
-  assert.equal(getArchiveDocumentStatus(boot, fresh).locked, true);
-  assert.match(getArchiveDocumentStatus(boot, fresh).reason, /START INVESTIGATION/);
-  assert.equal(getArchiveDocumentStatus(log, { ...fresh, gameStarted: true }).locked, false);
-  assert.match(getArchiveDocumentStatus(nisaMemo, { ...fresh, gameStarted: true }).reason, /BOOT.LOG.txt/);
-  assert.equal(getArchiveDocumentStatus(personnel, { ...fresh, readDocumentIds: ["nisa-memo"] }).locked, false);
-  assert.ok(getArchiveDocumentStatus(cameraIndex, { ...fresh, readDocumentIds: ["nisa-memo"], cameraViews: ["01"] }).locked);
-  assert.equal(getArchiveDocumentStatus(cameraIndex, { ...fresh, readDocumentIds: ["nisa-memo"], cameraViews: ["01", "02"] }).locked, false);
-  assert.ok(getArchiveDocumentStatus(classified, { ...fresh, traceVisited: true }).locked);
-  assert.equal(getArchiveDocumentStatus(classified, { ...fresh, traceVisited: true, readDocumentIds: ["mirror-map"] }).locked, false);
-});
-
-test("new evidence reports unlock in sequence and stay bound to their own camera events", () => {
-  const fresh = createStoryState();
-  const doc = (id) => ARCHIVE_DOCUMENTS.find((entry) => entry.id === id);
-  const cam01Report = doc("cam01-incident-report");
-  const cam02Report = doc("cam02-server-analysis");
-  const crossLog = doc("surveillance-log-004");
-  const personnel = doc("personnel-disappearance");
-  const contactLog = doc("cam03-contact-log");
-  const entityReport = doc("cam03-entity-report");
-  const signalReport = doc("unknown-signal-report");
-
-  assert.ok(getArchiveDocumentStatus(personnel, fresh).locked);
-  assert.equal(getArchiveDocumentStatus(personnel, { ...fresh, readDocumentIds: ["nisa-memo"] }).locked, false);
-  assert.ok(getArchiveDocumentStatus(cam01Report, fresh).locked);
-  assert.ok(getArchiveDocumentStatus(cam02Report, fresh).locked);
-  assert.ok(getArchiveDocumentStatus(crossLog, fresh).locked);
-
-  let state = recordCameraEvidence(fresh, "CAM01_RELOCATED_SHADOW");
-  assert.equal(getArchiveDocumentStatus(cam01Report, state).locked, false);
-  assert.ok(getArchiveDocumentStatus(cam02Report, state).locked);
-  state = recordCameraEvidence(state, "CAM02_FALSE_REFLECTION");
-  assert.equal(getArchiveDocumentStatus(cam02Report, state).locked, false);
-  assert.equal(getArchiveDocumentStatus(crossLog, state).locked, false);
-
-  assert.ok(getArchiveDocumentStatus(contactLog, fresh).locked);
-  state = normalizeWithCriticalCamera03(fresh);
-  state = recordCamera03ScarePlayed(state, { timestamp: "03:22:54" });
-  assert.equal(getArchiveDocumentStatus(contactLog, state).locked, false);
-  assert.ok(getArchiveDocumentStatus(entityReport, state).locked);
-  state = recordArchiveDocumentRead(state, "cam03-contact-log");
-  assert.equal(getArchiveDocumentStatus(entityReport, state).read, false);
-  assert.equal(getArchiveDocumentStatus(signalReport, state).read, false);
-  assert.equal(getArchiveDocumentStatus(entityReport, state).locked, false);
-  state = recordArchiveDocumentRead(state, "cam03-entity-report");
-  assert.equal(getArchiveDocumentStatus(signalReport, state).locked, false);
-});
-
-test("story-file locks no longer require discovery of the same file they control", () => {
-  const fresh = createStoryState();
-  const incident = getArchiveDocument("incident-57");
+  const personnel = getArchiveDocument("personnel-disappearance");
+  const surveillance = getArchiveDocument("surveillance-log-004");
   const map = getArchiveDocument("mirror-map");
-  const lastPacket = getArchiveDocument("last-packet");
-  const reportReady = {
+
+  assert.match(getArchiveDocumentStatus(personnel, fresh).reason, /START INVESTIGATION/);
+  assert.equal(getArchiveDocumentStatus(personnel, { ...fresh, gameStarted: true }).locked, false);
+  assert.ok(getArchiveDocumentStatus(surveillance, { ...fresh, gameStarted: true }).locked);
+  const evidenceReady = {
     ...fresh,
     gameStarted: true,
-    readDocumentIds: ["cam-index", "surveillance-log-004"],
-    storyClues: ["a", "b", "c", "d"],
     cameraEvidence: ["CAM01_RELOCATED_SHADOW", "CAM02_FALSE_REFLECTION"],
   };
-  assert.equal(getArchiveDocumentStatus(incident, reportReady).locked, false);
-  assert.match(incident.path, /\/documents\/INCIDENT_57\.txt$/);
+  assert.equal(getArchiveDocumentStatus(surveillance, evidenceReady).locked, false);
+  assert.ok(getArchiveDocumentStatus(map, { ...evidenceReady, readDocumentIds: ["surveillance-log-004"] }).locked);
   const mapReady = {
-    ...reportReady,
-    readDocumentIds: [...reportReady.readDocumentIds, "incident-57"],
+    ...evidenceReady,
+    readDocumentIds: ["personnel-disappearance", "surveillance-log-004"],
     traceVisited: true,
     choices: { nisa: "trust", signal: "follow", evidence: null },
   };
   assert.equal(getArchiveDocumentStatus(map, mapReady).locked, false);
-  assert.match(map.path, /\/documents\/MIRROR_MAP\.txt$/);
-  const packetReady = {
-    ...mapReady,
-    readDocumentIds: [...mapReady.readDocumentIds, "mirror-map", "cam03-contact-log", "cam03-entity-report", "unknown-signal-report"],
-    cameraViews: ["03"],
-    camera03ScarePlayed: true,
-    cameraEvidence: [...mapReady.cameraEvidence, "CAM03_ENTITY_CONTACT"],
-    choices: { ...mapReady.choices, evidence: "preserve" },
+  assert.match(getArchiveDocumentStatus(map, mapReady).reason ?? "", /^$/);
+});
+
+test("the selected surveillance and mirror documents unlock only after visible story prerequisites", () => {
+  const fresh = createStoryState();
+  const personnel = getArchiveDocument("personnel-disappearance");
+  const surveillance = getArchiveDocument("surveillance-log-004");
+  const map = getArchiveDocument("mirror-map");
+  assert.equal(getArchiveDocumentStatus(personnel, { ...fresh, gameStarted: true }).locked, false);
+  assert.ok(getArchiveDocumentStatus(surveillance, fresh).locked);
+  assert.ok(getArchiveDocumentStatus(map, fresh).locked);
+
+  let state = recordCameraEvidence(fresh, "CAM01_RELOCATED_SHADOW");
+  assert.ok(getArchiveDocumentStatus(surveillance, state).locked);
+  state = recordCameraEvidence(state, "CAM02_FALSE_REFLECTION");
+  assert.equal(getArchiveDocumentStatus(surveillance, state).locked, false);
+  state = recordArchiveDocumentRead(state, "surveillance-log-004");
+  assert.ok(getArchiveDocumentStatus(map, state).locked);
+
+  state = {
+    ...state,
+    traceVisited: true,
+    choices: { nisa: "trust", signal: "follow", evidence: null },
   };
-  assert.equal(getArchiveDocumentStatus(lastPacket, packetReady).locked, false);
-  assert.match(lastPacket.path, /\/documents\/LAST_PACKET\.txt$/);
+  assert.equal(getArchiveDocumentStatus(map, state).locked, false);
+});
+
+test("hidden legacy documents are not selectable and MIRROR_MAP no longer needs them", () => {
+  const fresh = createStoryState();
+  const map = getArchiveDocument("mirror-map");
+  const reportReady = {
+    ...fresh,
+    gameStarted: true,
+    readDocumentIds: ["surveillance-log-004"],
+    cameraEvidence: ["CAM01_RELOCATED_SHADOW", "CAM02_FALSE_REFLECTION"],
+    traceVisited: true,
+    choices: { nisa: "trust", signal: "follow", evidence: null },
+  };
+  assert.equal(getArchiveDocumentStatus(map, reportReady).locked, false);
+  assert.match(map.path, /\/documents\/MIRROR_MAP\.txt$/);
+  assert.ok(!VISIBLE_ARCHIVE_DOCUMENT_IDS.includes("incident-57"));
+  assert.ok(!VISIBLE_ARCHIVE_DOCUMENT_IDS.includes("last-packet"));
 });
 
 test("CAM03 contact log renders the saved event time and signal state", () => {

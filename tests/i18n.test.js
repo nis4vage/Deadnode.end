@@ -47,19 +47,15 @@ function makeEndingReadyStoryState({ ending } = {}) {
     : { nisa: "TRUST NISA", signal: "FOLLOW SIGNAL" };
   let state = createStoryState();
   state = run(state, "START INVESTIGATION");
-  state = openStoryFile(state, "BOOT.LOG");
-  state = openStoryFile(state, "NISA.MEMO");
+  state = readDocs(state, "personnel-disappearance");
   state = run(state, `CHOOSE ${route.nisa}`);
   state = run(state, "CAMERA 01");
   state = run(state, "CAMERA 02");
-  state = readDocs(state, "cam01-review", "cam02-review");
-  state = openStoryFile(state, "CAM_INDEX");
   state = run(state, "CAMERA 01");
   state = recordCameraEvidence(state, "CAM01_RELOCATED_SHADOW");
   state = run(state, "CAMERA 02");
   state = recordCameraEvidence(state, "CAM02_FALSE_REFLECTION");
-  state = readDocs(state, "cam01-incident-report", "cam02-server-analysis", "surveillance-log-004");
-  state = openStoryFile(state, "INCIDENT_57");
+  state = readDocs(state, "surveillance-log-004");
   state = run(state, "TRACE");
   state = run(state, `CHOOSE ${route.signal}`);
   state = openStoryFile(state, "MIRROR_MAP");
@@ -67,9 +63,7 @@ function makeEndingReadyStoryState({ ending } = {}) {
   state = run(state, "CAMERA 03");
   state = recordCameraEvidence(state, "CAM03_POSITION_SHIFT");
   state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
-  state = readDocs(state, "cam03-contact-log", "cam03-entity-report", "unknown-signal-report");
   state = run(state, "CHOOSE PRESERVE FOOTAGE");
-  state = openStoryFile(state, "LAST_PACKET");
   return ending ? processServerCommand(state, `CHOOSE ${ending}`) : state;
 }
 
@@ -198,13 +192,13 @@ test("Turkish commands normalize to the same language-independent story actions"
   );
 });
 
-test("dynamic story notices and all five chapter headings are translated", () => {
+test("dynamic story notices and all four chapter headings are translated", () => {
   const chapters = [
     ["CHAPTER 1 // CONNECTION", "BÖLÜM 1 // BAĞLANTI"],
-    ["CHAPTER 2 // NISA", "BÖLÜM 2 // NİSA"],
-    ["CHAPTER 3 // CAMERA ARCHIVE", "BÖLÜM 3 // KAMERA ARŞİVİ"],
-    ["CHAPTER 4 // TRACE", "BÖLÜM 4 // İZ SÜRME"],
-    ["CHAPTER 5 // LAST PACKET", "BÖLÜM 5 // SON PAKET"],
+    ["CHAPTER 2 // CAMERA ARCHIVE", "BÖLÜM 2 // KAMERA ARŞİVİ"],
+    ["CHAPTER 3 // TRACE", "BÖLÜM 3 // İZ SÜRME"],
+    ["CHAPTER 4 // CAMERA 03", "BÖLÜM 4 // CAMERA 03"],
+    ["CHAPTER 4 // ENDING", "BÖLÜM 4 // SON"],
   ];
   for (const [source, expected] of chapters) {
     assert.equal(translateStoryText(source, "tr"), expected);

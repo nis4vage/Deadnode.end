@@ -3,6 +3,7 @@ import {
   getArchiveDocument,
   getArchiveDocumentForStoryFile,
   getArchiveDocumentStatus,
+  VISIBLE_ARCHIVE_DOCUMENT_IDS,
 } from "./document-archive.js";
 
 export const SECRET_FILES = [
@@ -153,7 +154,7 @@ export const STORY_CLUES = [
 ];
 
 export const STORY_STORAGE_KEY = "dead-node-story-v1";
-export const FILE_EXPLORER_PROGRESS_VERSION = 1;
+export const FILE_EXPLORER_PROGRESS_VERSION = 2;
 const FILE_IDS = new Set(SECRET_FILES.map(({ id }) => id));
 const CAMERA_IDS = new Set(Object.keys(CAMERA_FEEDS));
 const CAMERA_EVIDENCE_IDS = new Set(CAMERA_EVIDENCE_BY_ID.keys());
@@ -169,6 +170,11 @@ const FILE_CLUES = {
   "BOOT.LOG": "BOOT_RECORD",
   "NISA.MEMO": "NISA_IDENTITY",
 };
+const ARCHIVE_DOCUMENT_CLUES = {
+  "personnel-disappearance": "NISA_IDENTITY",
+  "surveillance-log-004": "BOOT_RECORD",
+};
+const PLAYER_DOCUMENT_IDS = new Set(VISIBLE_ARCHIVE_DOCUMENT_IDS);
 
 const CAMERA_CLUES = {
   "01": "CORRIDOR_FIGURE",
@@ -280,6 +286,12 @@ export function normalizeStoryState(value) {
       const document = getArchiveDocumentForStoryFile(fileId);
       if (document && !readDocumentIds.includes(document.id)) readDocumentIds.push(document.id);
     }
+    if (
+      readDocumentIds.includes("nisa-memo")
+      && !readDocumentIds.includes("personnel-disappearance")
+    ) {
+      readDocumentIds.push("personnel-disappearance");
+    }
     if (readDocumentIds.includes("surveillance-log-004")) {
       for (const id of ["cam01-incident-report", "cam02-server-analysis"]) {
         if (!readDocumentIds.includes(id)) readDocumentIds.push(id);
@@ -319,6 +331,8 @@ export function recordArchiveDocumentRead(previousState, documentId) {
   if (ARCHIVE_DOCUMENT_IDS.has(documentId) && !state.readDocumentIds.includes(documentId)) {
     state.readDocumentIds.push(documentId);
   }
+  const clue = ARCHIVE_DOCUMENT_CLUES[documentId];
+  if (clue) addClue(state, clue);
   return normalizeStoryState(state);
 }
 
@@ -376,15 +390,10 @@ export function recordCameraEvidence(previousState, evidenceId, event = {}) {
 
 export function getCurrentChapter(state) {
   if (!state.gameStarted) return { number: 1, title: "CONNECTION" };
-  if (!hasArchiveDocumentBeenRead(state, "boot-log")) return { number: 1, title: "CONNECTION" };
-  if (!hasArchiveDocumentBeenRead(state, "nisa-memo")) {
-    return { number: 2, title: "NISA" };
-  }
-  if (!hasArchiveDocumentBeenRead(state, "cam-index") || !hasArchiveDocumentBeenRead(state, "incident-57")) {
-    return { number: 3, title: "CAMERA ARCHIVE" };
-  }
-  if (!hasArchiveDocumentBeenRead(state, "mirror-map")) return { number: 4, title: "TRACE" };
-  return { number: 5, title: state.ending ? "ENDING" : "LAST PACKET" };
+  if (!hasArchiveDocumentBeenRead(state, "personnel-disappearance")) return { number: 1, title: "PERSONNEL FILE" };
+  if (!hasArchiveDocumentBeenRead(state, "surveillance-log-004")) return { number: 2, title: "CAMERA ARCHIVE" };
+  if (!hasArchiveDocumentBeenRead(state, "mirror-map")) return { number: 3, title: "TRACE" };
+  return { number: 4, title: state.ending ? "ENDING" : "CAMERA 03" };
 }
 
 export function hasArchiveDocumentBeenRead(state, documentId) {
@@ -406,33 +415,22 @@ function storyFileName(storyFileId) {
 export function getNextObjective(state) {
   if (!state.gameStarted) return "Select START INVESTIGATION to begin the local story.";
   if (state.ending) return `ENDING RECORDED: ${state.ending}. Select NEW GAME to replay.`;
-  if (!hasArchiveDocumentBeenRead(state, "boot-log")) return `Open ${storyFileName("BOOT.LOG")} in FILES to learn why the server restarted.`;
-  if (!hasArchiveDocumentBeenRead(state, "nisa-memo")) return `Read ${storyFileName("NISA.MEMO")} in FILES and decide whether to trust her.`;
   if (!hasArchiveDocumentBeenRead(state, "personnel-disappearance")) {
     return `Read ${archiveFileName("personnel-disappearance")}; its time references identify the first camera checks.`;
   }
+  if (!state.choices.nisa) return "Choose whether to TRUST NISA or REPORT NISA after reviewing the personnel record.";
   if (!state.cameraViews.includes("01")) return "Review CAMERA 01 and find the moving corridor figure.";
   if (!state.cameraViews.includes("02")) return "Review CAMERA 02 and inspect the server rack monitors.";
-  if (!hasArchiveDocumentBeenRead(state, "cam01-review") || !hasArchiveDocumentBeenRead(state, "cam02-review")) {
-    return `Read ${archiveFileName("cam01-review")} and ${archiveFileName("cam02-review")} in FILES before replaying either feed.`;
-  }
-  if (!hasArchiveDocumentBeenRead(state, "cam-index")) {
-    return `Read ${storyFileName("CAM_INDEX")} in FILES to compare the recordings with the camera map.`;
-  }
   if (!state.cameraEvidence.includes("CAM01_RELOCATED_SHADOW")) {
     return "Replay CAMERA 01 and capture the shadow's critical-visit position change.";
   }
   if (!state.cameraEvidence.includes("CAM02_FALSE_REFLECTION")) {
     return "Replay CAMERA 02 and compare the rack reflection during the signal fault.";
   }
-  if (!["cam01-incident-report", "cam02-server-analysis", "surveillance-log-004"]
-    .every((id) => hasArchiveDocumentBeenRead(state, id))) {
-    return `Read ${archiveFileName("cam01-incident-report")}, ${archiveFileName("cam02-server-analysis")}, and ${archiveFileName("surveillance-log-004")} in FILES.`;
+  if (!hasArchiveDocumentBeenRead(state, "surveillance-log-004")) {
+    return `Read ${archiveFileName("surveillance-log-004")} to review the two critical camera events.`;
   }
-  if (!hasArchiveDocumentBeenRead(state, "incident-57")) {
-    return `Open ${storyFileName("INCIDENT_57")} in FILES now that the CCTV clues are collected.`;
-  }
-  if (!state.choices.signal) return "Run TRACE, then choose FOLLOW SIGNAL or SEVER LINK.";
+  if (!state.traceVisited || !state.choices.signal) return "Run TRACE, then choose FOLLOW SIGNAL or SEVER LINK.";
   if (!hasArchiveDocumentBeenRead(state, "mirror-map")) {
     if (state.choices.nisa === "trust" && state.choices.signal !== "follow") return "Change the trace decision to FOLLOW SIGNAL to honor Nisa's route.";
     if (state.choices.nisa === "report" && state.choices.signal !== "sever") return "Change the trace decision to SEVER LINK to quarantine the reported node.";
@@ -440,30 +438,22 @@ export function getNextObjective(state) {
   }
   if (!state.cameraViews.includes("03")) return "Open CAMERA 03 and inspect the unassigned source.";
   if (!state.camera03ScarePlayed) return "Replay CAMERA 03 to capture the second-visit entity contact event.";
-  if (!hasArchiveDocumentBeenRead(state, "cam03-contact-log")) return `Read ${archiveFileName("cam03-contact-log")} to verify the recorded contact event.`;
-  if (!hasArchiveDocumentBeenRead(state, "cam03-entity-report")) return `Read ${archiveFileName("cam03-entity-report")} and compare its frame analysis.`;
-  if (!hasArchiveDocumentBeenRead(state, "unknown-signal-report")) return `Read ${archiveFileName("unknown-signal-report")} to resolve the source mismatch.`;
   if (!state.choices.evidence) return "Choose PRESERVE FOOTAGE or PURGE FOOTAGE for CAMERA 03.";
-  if (!hasArchiveDocumentBeenRead(state, "last-packet")) return `Read ${storyFileName("LAST_PACKET")} in FILES to reveal the final message.`;
   const endings = getEndingActions(state).filter(({ disabled }) => !disabled).map(({ label }) => label);
   if (endings.length) return `Choose an ending: ${endings.join(" / ")}.`;
-  return "Revisit NISA.MEMO, CAMERA 03, or TRACE to change a decision and unlock an ending.";
+  return "Revisit the three story files, CAMERA 03, or TRACE to review decisions and endings.";
 }
 
 export function getInvestigationTasks(state) {
   const hasRead = (id) => hasArchiveDocumentBeenRead(state, id);
-  const hasAllReads = (ids) => ids.every(hasRead);
   const hasBothEarlyEvidence = ["CAM01_RELOCATED_SHADOW", "CAM02_FALSE_REFLECTION"]
     .every((id) => state.cameraEvidence.includes(id));
-  const reviewFiles = ["cam01-review", "cam02-review"];
-  const reportFiles = ["cam01-incident-report", "cam02-server-analysis", "surveillance-log-004"];
-  const entityFiles = ["cam03-contact-log", "cam03-entity-report", "unknown-signal-report"];
   const taskStates = [
     {
       id: "personnel",
       titleKey: "server.task.personnel",
       requiredDocumentIds: ["personnel-disappearance"],
-      unlocked: state.gameStarted && state.discoveredFiles.includes("NISA.MEMO"),
+      unlocked: state.gameStarted,
       complete: hasRead("personnel-disappearance"),
     },
     {
@@ -473,46 +463,31 @@ export function getInvestigationTasks(state) {
       complete: state.cameraViews.includes("01") && state.cameraViews.includes("02"),
     },
     {
-      id: "compare-reports",
-      titleKey: "server.task.compareReports",
-      requiredDocumentIds: reviewFiles,
-      unlocked: state.cameraViews.includes("01") && state.cameraViews.includes("02"),
-      complete: hasAllReads(reviewFiles),
-    },
-    {
       id: "critical-revisits",
       titleKey: "server.task.criticalRevisits",
-      requiredDocumentIds: reviewFiles,
-      unlocked: state.cameraViews.includes("01") && state.cameraViews.includes("02") && hasAllReads(reviewFiles),
+      unlocked: state.cameraViews.includes("01") && state.cameraViews.includes("02"),
       complete: hasBothEarlyEvidence,
     },
     {
       id: "camera-records",
       titleKey: "server.task.cameraRecords",
-      requiredDocumentIds: reportFiles,
+      requiredDocumentIds: ["surveillance-log-004"],
       unlocked: hasBothEarlyEvidence,
-      complete: hasAllReads(reportFiles),
+      complete: hasRead("surveillance-log-004"),
     },
     {
-      id: "incident-route",
+      id: "mirror-route",
       titleKey: "server.task.incidentRoute",
-      requiredDocumentIds: ["incident-57", "mirror-map"],
-      unlocked: hasAllReads(reportFiles),
-      complete: hasRead("incident-57") && hasRead("mirror-map"),
+      requiredDocumentIds: ["mirror-map"],
+      unlocked: hasRead("surveillance-log-004") && state.traceVisited && Boolean(state.choices.signal),
+      complete: hasRead("mirror-map"),
     },
     {
       id: "entity-contact",
       titleKey: "server.task.entityContact",
-      requiredDocumentIds: ["mirror-map"],
+      requiredDocumentIds: [],
       unlocked: hasRead("mirror-map"),
       complete: state.camera03ScarePlayed,
-    },
-    {
-      id: "entity-records",
-      titleKey: "server.task.entityRecords",
-      requiredDocumentIds: entityFiles,
-      unlocked: state.camera03ScarePlayed,
-      complete: hasAllReads(entityFiles),
     },
   ];
   return taskStates.map((task) => ({
@@ -654,13 +629,14 @@ function getFileLockReason(fileId, state) {
 
 function endingReadiness(state) {
   const missing = [];
-  for (const id of ["BOOT.LOG", "NISA.MEMO", "CAM_INDEX", "INCIDENT_57", "MIRROR_MAP", "LAST_PACKET"]) {
-    if (!state.discoveredFiles.includes(id)) missing.push(`READ ${id}`);
+  for (const id of VISIBLE_ARCHIVE_DOCUMENT_IDS) {
+    const document = getArchiveDocument(id);
+    if (!hasArchiveDocumentBeenRead(state, id)) missing.push(`READ ${document?.fileName ?? id}`);
   }
   for (const id of ["01", "02", "03"]) {
     if (!state.cameraDiscoveries.includes(id)) missing.push(`INSPECT CAMERA ${id}`);
   }
-  if (!state.choices.signal) missing.push("RUN TRACE, THEN CHOOSE FOLLOW SIGNAL OR SEVER LINK");
+  if (!state.traceVisited || !state.choices.signal) missing.push("RUN TRACE, THEN CHOOSE FOLLOW SIGNAL OR SEVER LINK");
   return { ready: missing.length === 0, missing };
 }
 
@@ -696,8 +672,11 @@ function endingPrerequisiteMessage(ending, state) {
   if (ending === "SHUT DOWN NODE" && (state.choices.nisa !== "report" || state.choices.signal !== "sever")) {
     return "SHUT DOWN NODE LOCKED // REPORT NISA AND CHOOSE SEVER LINK.";
   }
-  if (ending === "PUBLISH EVIDENCE" && (state.choices.evidence !== "preserve" || state.discoveredFiles.length < 4)) {
-    return "PUBLISH EVIDENCE LOCKED // PRESERVE CAMERA 03 FOOTAGE AND READ AT LEAST FOUR FILES.";
+  if (
+    ending === "PUBLISH EVIDENCE"
+    && (state.choices.evidence !== "preserve" || !VISIBLE_ARCHIVE_DOCUMENT_IDS.every((id) => hasArchiveDocumentBeenRead(state, id)))
+  ) {
+    return "PUBLISH EVIDENCE LOCKED // PRESERVE CAMERA 03 FOOTAGE AND READ ALL THREE STORY FILES.";
   }
   return null;
 }
@@ -757,23 +736,24 @@ export function processServerCommand(previousState, rawCommand) {
       result.lines.push(line("! ARCHIVE SEALED // SELECT START INVESTIGATION FIRST.", "red"));
       return result;
     }
-    result.lines.push(line("CLASSIFIED ARCHIVE // READABLE RECORDS AND UNLOCK CONDITIONS:", "white"));
-    for (const file of SECRET_FILES) {
-      const document = getArchiveDocumentForStoryFile(file.id);
+    result.lines.push(line("PLAYER ARCHIVE // THREE STORY FILES + ONE PERSONAL FILE:", "white"));
+    for (const id of VISIBLE_ARCHIVE_DOCUMENT_IDS) {
+      const document = getArchiveDocument(id);
       if (!document) continue;
-      const opened = state.readDocumentIds.includes(document.id);
-      const lockReason = getFileLockReason(file.id, state);
-      const status = opened ? "[OPEN]" : lockReason ? `[SEALED: ${lockReason}]` : "[AVAILABLE]";
-      result.lines.push(line(`${status} ${document.fileName} — ${file.title.split("//")[1].trim()}`, opened ? "ok" : lockReason ? "dim" : "white"));
-      result.actions.push({
-        label: `${opened ? "REOPEN" : lockReason ? "SEALED" : "OPEN"} ${document.fileName}`,
-        command: `READ ${file.id}`,
-        disabled: Boolean(lockReason),
-        reason: lockReason ? `UNLOCK: ${lockReason}` : `Open ${file.title}`,
-      });
+      const status = getArchiveDocumentStatus(document, state);
+      result.lines.push(line(
+        `${status.read ? "[READ]" : status.locked ? `[SEALED: ${status.reason}]` : "[AVAILABLE]"} ${document.fileName}`,
+        status.read ? "ok" : status.locked ? "dim" : "white",
+      ));
+    }
+    if (hasArchiveDocumentBeenRead(state, "personnel-disappearance")) {
+      result.actions = [
+        { label: "TRUST NISA", command: "CHOOSE TRUST NISA" },
+        { label: "REPORT NISA", command: "CHOOSE REPORT NISA" },
+      ];
     }
     result.showPersonalPhoto = true;
-    result.lines.push(line("OPEN A RECORD WITH: READ <FILE_ID> // SEALED RECORDS SHOW THEIR REQUIREMENTS.", "dim"));
+    result.lines.push(line("OPEN STORY FILES IN THE FILE EXPLORER. NISAHMET🤍 REMAINS A SEPARATE PERSONAL FILE.", "dim"));
     return result;
   }
 
@@ -789,14 +769,35 @@ export function processServerCommand(previousState, rawCommand) {
       result.personalPhoto = { name: "Nisahmet🤍", src: "/assets/nisahmet.jpg" };
       return result;
     }
-    const file = FILES_BY_ID.get(fileId);
+    const requestedDocument = VISIBLE_ARCHIVE_DOCUMENT_IDS
+      .map((id) => getArchiveDocument(id))
+      .find((document) => document && [document.id, document.fileName].some((name) => name.toUpperCase() === fileId));
+    const file = FILES_BY_ID.get(fileId)
+      ?? (requestedDocument?.storyFile ? FILES_BY_ID.get(requestedDocument.storyFile) : null);
     if (!file) {
-      result.lines.push(line("! FILE NOT FOUND // TYPE FILES TO LIST THE SIX ARCHIVED RECORDS.", "red"));
+      if (requestedDocument) {
+        const lockReason = getArchiveDocumentStatus(requestedDocument, state).reason;
+        result.lines.push(line(lockReason
+          ? `! ${requestedDocument.fileName} IS SEALED // REQUIREMENT: ${lockReason}.`
+          : `OPEN ${requestedDocument.fileName} IN THE FILE EXPLORER TO VERIFY AND RECORD THE FILE READ.`,
+        lockReason ? "red" : "white"));
+        return result;
+      }
+      result.lines.push(line("! FILE NOT FOUND // ONLY THE THREE STORY FILES AND NISAHMET🤍 ARE IN THE PLAYER ARCHIVE.", "red"));
+      return result;
+    }
+    const document = getArchiveDocumentForStoryFile(file.id);
+    if (!document || !PLAYER_DOCUMENT_IDS.has(document.id)) {
+      result.lines.push(line("! FILE NOT IN PLAYER ARCHIVE // OPEN FILES TO VIEW THE AVAILABLE STORY DOCUMENTS.", "red"));
       return result;
     }
     const lockReason = getFileLockReason(file.id, state);
     if (lockReason) {
       result.lines.push(line(`! ${file.id} IS SEALED // REQUIREMENT: ${lockReason}.`, "red"));
+      return result;
+    }
+    if (!document.storyFile) {
+      result.lines.push(line(`OPEN ${document.fileName} IN THE FILE EXPLORER TO VERIFY AND RECORD THE FILE READ.`, "white"));
       return result;
     }
     if (!state.discoveredFiles.includes(file.id)) state.discoveredFiles.push(file.id);
@@ -810,7 +811,8 @@ export function processServerCommand(previousState, rawCommand) {
       fileLines[0] = "The packet survives the purge as an echo in the terminal buffer.";
     }
     fileLines.forEach((text) => result.lines.push(line(text, "dim")));
-    result.lines.push(line(`ARCHIVE CLUES: ${state.storyClues.length}/6 // RECORDS OPENED: ${state.discoveredFiles.length}/6`, "ok"));
+    const visibleReads = VISIBLE_ARCHIVE_DOCUMENT_IDS.filter((id) => hasArchiveDocumentBeenRead(state, id)).length;
+    result.lines.push(line(`ARCHIVE CLUES: ${state.storyClues.length}/6 // STORY FILES OPENED: ${visibleReads}/3`, "ok"));
     if (file.id === "NISA.MEMO") {
       result.lines.push(line(`CURRENT DECISION: ${state.choices.nisa?.toUpperCase() ?? "UNDECIDED"} // TRUST OR REPORT NISA.`, "red"));
       result.actions = [
@@ -826,8 +828,9 @@ export function processServerCommand(previousState, rawCommand) {
     const readiness = endingReadiness(state);
     const chapter = getCurrentChapter(state);
     result.lines.push(line("NODE_57 // STATUS: CORRUPTED BUT RESPONSIVE", "red"));
-    result.lines.push(line(`CHAPTER ${chapter.number}/5 // ${chapter.title} // NEXT OBJECTIVE: ${getNextObjective(state)}`, "white"));
-    result.lines.push(line(`ARCHIVE MIRROR INTEGRITY: 61% // FIXED MIRROR CHECKSUM // RECORDS OPENED: ${state.discoveredFiles.length}/6`, "white"));
+    result.lines.push(line(`CHAPTER ${chapter.number}/4 // ${chapter.title} // NEXT OBJECTIVE: ${getNextObjective(state)}`, "white"));
+    const visibleReads = VISIBLE_ARCHIVE_DOCUMENT_IDS.filter((id) => hasArchiveDocumentBeenRead(state, id)).length;
+    result.lines.push(line(`ARCHIVE MIRROR INTEGRITY: 61% // FIXED MIRROR CHECKSUM // STORY FILES OPENED: ${visibleReads}/3`, "white"));
     result.lines.push(line(`CCTV RECORDINGS VIEWED: ${state.cameraDiscoveries.length}/3 (${state.cameraDiscoveries.map((id) => `CAM_${id}`).join(", ") || "NONE"}) // TOTAL VISITS: ${Object.values(state.cameraVisitCounts).reduce((sum, count) => sum + count, 0)}`, "dim"));
     const cameraStages = ["01", "02", "03"]
       .map((id) => {
@@ -844,9 +847,9 @@ export function processServerCommand(previousState, rawCommand) {
     result.lines.push(line(`FINAL INVESTIGATION: ${readiness.ready ? "COMPLETE" : readiness.missing.join(" · ")}`, readiness.ready ? "ok" : "red"));
     const rescueReady = readiness.ready && state.choices.nisa === "trust" && state.choices.signal === "follow" && state.choices.evidence === "preserve";
     const shutdownReady = readiness.ready && state.choices.nisa === "report" && state.choices.signal === "sever";
-    const publishReady = readiness.ready && state.choices.evidence === "preserve" && state.discoveredFiles.length >= 4;
+    const publishReady = readiness.ready && state.choices.evidence === "preserve";
     result.lines.push(line(
-      `RESCUE NISA: ${rescueReady ? "READY" : "TRUST + FOLLOW + PRESERVE"} // SHUT DOWN NODE: ${shutdownReady ? "READY" : "REPORT + SEVER"} // PUBLISH EVIDENCE: ${publishReady ? "READY" : "PRESERVE + 4 FILES"}${readiness.ready ? "" : " + COMPLETE INVESTIGATION"}`,
+      `RESCUE NISA: ${rescueReady ? "READY" : "TRUST + FOLLOW + PRESERVE"} // SHUT DOWN NODE: ${shutdownReady ? "READY" : "REPORT + SEVER"} // PUBLISH EVIDENCE: ${publishReady ? "READY" : "PRESERVE + 3 STORY FILES"}${readiness.ready ? "" : " + COMPLETE INVESTIGATION"}`,
       "dim",
     ));
     result.lines.push(line("03:17:08 — POWER LOSS RECORDED; CURRENT DRAW CONTINUES.", "dim"));
@@ -947,8 +950,8 @@ export function processServerCommand(previousState, rawCommand) {
   if (upper.startsWith("CHOOSE ")) {
     const choice = upper.slice(7).trim().replaceAll("_", " ");
     if (choice === "TRUST NISA" || choice === "REPORT NISA") {
-      if (!state.discoveredFiles.includes("NISA.MEMO")) {
-        result.lines.push(line("! DECISION UNAVAILABLE // READ NISA.MEMO FIRST.", "red"));
+      if (!hasArchiveDocumentBeenRead(state, "personnel-disappearance")) {
+        result.lines.push(line("! DECISION UNAVAILABLE // READ PERSONNEL_DISAPPEARANCE.pdf IN FILES FIRST.", "red"));
         return result;
       }
       const decision = choice === "TRUST NISA" ? "trust" : "report";
@@ -1058,7 +1061,7 @@ export function processServerCommand(previousState, rawCommand) {
         ],
         "PUBLISH EVIDENCE": [
           "ENDING 03 // PUBLIC SIGNAL",
-          "You release the preserved evidence and the six recovered files.",
+          "You release the preserved evidence and the three recovered files.",
           "Across the network, dormant screens wake at 03:17.",
           "The world believes the footage. Something in the mirrors does too.",
         ],

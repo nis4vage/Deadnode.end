@@ -2043,8 +2043,8 @@ function handleCameraScarePhase({ cameraId, phase, timestamp }) {
     setLocalizedText(serverCameraAlert, scene.scareAlert);
     appendServerTerminalLine(scene.scareAlert, "red");
     appendServerTerminalLine(scene.clue, "red");
-    appendServerTerminalLine("EVIDENCE ARCHIVED // CAM03_ENTITY_CONTACT.log // EVENT CAM03-ENTITY-CONTACT.", "ok");
-    appendServerTerminalLine("NEW ARCHIVE RECORDS UNLOCKED // OPEN FILES TO REVIEW THE CONTACT.", "red");
+    appendServerTerminalLine("EVIDENCE ARCHIVED // CAMERA 03 CONTACT EVENT.", "ok");
+    appendServerTerminalLine("EVIDENCE REGISTER UPDATED // THE CONTACT RECORD IS SAVED.", "red");
     if (!storyPersistenceAvailable) {
       appendServerTerminalLine(translateStoryText("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", currentLanguage), "red");
     }
@@ -2649,7 +2649,7 @@ function announceStoryProgress() {
     return;
   }
   const hasProgress = serverStoryState.gameStarted && (
-    serverStoryState.discoveredFiles.length > 0 ||
+    serverStoryState.readDocumentIds.some((id) => VISIBLE_ARCHIVE_DOCUMENT_IDS.includes(id)) ||
     serverStoryState.cameraViews.length > 0 ||
     serverStoryState.choices.nisa ||
     serverStoryState.choices.evidence ||
@@ -2658,7 +2658,7 @@ function announceStoryProgress() {
   );
   if (!hasProgress) return;
   appendServerTerminalLine(
-    `LOCAL STORY SAVE RESTORED // ${serverStoryState.discoveredFiles.length}/6 FILES · ${serverStoryState.cameraDiscoveries.length}/3 CAMERAS · ${serverStoryState.storyClues.length}/6 CLUES`,
+    `LOCAL STORY SAVE RESTORED // ${serverStoryState.readDocumentIds.filter((id) => VISIBLE_ARCHIVE_DOCUMENT_IDS.includes(id)).length}/3 STORY FILES · ${serverStoryState.cameraDiscoveries.length}/3 CAMERAS · ${serverStoryState.storyClues.length}/6 CLUES`,
     "ok",
   );
   if (serverStoryState.ending) {
@@ -2854,6 +2854,10 @@ async function openArchiveDocument(doc) {
     serverStoryState = recordArchiveDocumentRead(serverStoryState, doc.id);
     storyPersistenceAvailable = saveStoryState(serverStoryState);
     if (!doc.storyFile) appendServerTerminalLine(`ARCHIVE RECORD READ // ${doc.fileName}.`, "ok");
+    if (doc.id === "personnel-disappearance") {
+      const fileResult = processServerCommand(serverStoryState, "FILES");
+      renderServerChoices(fileResult.actions, { showPersonalPhoto: true });
+    }
     renderStoryProgress();
     renderDocumentArchive();
     analytics.trackEvent("file_opened", { file_format: doc.format });
@@ -3125,7 +3129,6 @@ function runServerCommand(rawCommand) {
   }
   if (openingArchive && result.showPersonalPhoto) {
     result.lines = [];
-    result.actions = [];
   }
   if (!wasGameStarted && serverStoryState.gameStarted) {
     analytics.trackEvent("game_started");
