@@ -53,11 +53,12 @@ export const ARCHIVE_DOCUMENTS_BY_ID = new Map(ARCHIVE_DOCUMENTS.map((document) 
 export const ARCHIVE_DOCUMENTS_BY_STORY_FILE = new Map(
   ARCHIVE_DOCUMENTS.filter((document) => document.storyFile).map((document) => [document.storyFile, document]),
 );
-export const VISIBLE_ARCHIVE_DOCUMENT_IDS = Object.freeze([
+export const CORE_STORY_DOCUMENT_IDS = Object.freeze([
   "personnel-disappearance",
   "surveillance-log-004",
   "mirror-map",
 ]);
+export const VISIBLE_ARCHIVE_DOCUMENT_IDS = Object.freeze(ARCHIVE_DOCUMENTS.map(({ id }) => id));
 
 export function getArchiveDocument(id) {
   return ARCHIVE_DOCUMENTS_BY_ID.get(id) ?? null;
@@ -68,19 +69,24 @@ export function getArchiveDocumentForStoryFile(storyFile) {
 }
 
 export function getArchiveDocumentStatus(document, state) {
-  const reason = document.unlock?.(state) ?? null;
   const read = Boolean(state.readDocumentIds?.includes(document.id));
+  const opened = Boolean(state.openedDocumentIds?.includes(document.id) || read);
   const openable = Boolean(
     document.path
     && ["PDF", "LOG", "TXT", "HTML", "IMAGE"].includes(document.format),
   );
   return {
-    locked: Boolean(reason),
-    reason,
+    locked: false,
+    reason: null,
     read,
+    opened,
     openable,
-    status: reason ? "LOCKED" : !openable ? "UNSUPPORTED" : read ? "READ" : "UNREAD",
+    status: !openable ? "UNSUPPORTED" : read ? "REVIEWED" : opened ? "OPENED" : "AVAILABLE",
   };
+}
+
+export function getArchiveReviewRequirement(document, state) {
+  return document?.unlock?.(state) ?? null;
 }
 
 export function getArchiveLoadErrorKey(error) {

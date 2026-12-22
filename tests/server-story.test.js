@@ -5,6 +5,7 @@ import {
   getInvestigationTasks,
   getNextObjective,
   getPendingSignalActions,
+  getPendingStoryActions,
   canOpenCamera03,
   loadStoryState,
   normalizeStoryState,
@@ -15,13 +16,18 @@ import {
   recordFinalScareCompleted,
   recordFinalScareReveal,
   recordFinalScareStarted,
+  recordArchiveDocumentOpened,
   recordArchiveDocumentRead,
   saveStoryState,
   SECRET_FILES,
   STORY_CLUES,
   STORY_STORAGE_KEY,
 } from "../server-story.js";
-import { getArchiveDocumentForStoryFile } from "../document-archive.js";
+import {
+  ARCHIVE_DOCUMENTS,
+  VISIBLE_ARCHIVE_DOCUMENT_IDS,
+  getArchiveDocumentForStoryFile,
+} from "../document-archive.js";
 
 function run(state, command) {
   return processServerCommand(state, command);
@@ -46,20 +52,17 @@ function startGame() {
 }
 
 function readArchiveDocuments(state, ...ids) {
-  return ids.reduce((current, id) => recordArchiveDocumentRead(current, id), state);
+  return ids.reduce((current, id) => {
+    const opened = recordArchiveDocumentOpened(current, id);
+    return recordArchiveDocumentRead(opened, id);
+  }, state);
 }
 
 function openStoryFile(state, storyFile) {
-  if (storyFile === "PERSONNEL_DISAPPEARANCE") {
-    return recordArchiveDocumentRead(state, "personnel-disappearance");
-  }
-  if (storyFile === "SURVEILLANCE_LOG_004") {
-    return recordArchiveDocumentRead(state, "surveillance-log-004");
-  }
   const document = getArchiveDocumentForStoryFile(storyFile);
-  const result = run(state, `READ ${storyFile}`);
-  if (!document || result.lines.some(({ text }) => text.startsWith("!"))) return result.state;
-  return recordArchiveDocumentRead(result.state, document.id);
+  if (!document) return state;
+  const opened = recordArchiveDocumentOpened(state, document.id);
+  return run(opened, `READ ${document.fileName}`).state;
 }
 
 function advanceToIncident(state) {
@@ -128,36 +131,36 @@ test("HELP and START explain and begin a fictional investigation", () => {
   assert.match(run(advanceToIncident(started.state), "HELP").lines.map(({ text }) => text).join(" "), /AVAILABLE:.*TRACE/);
 });
 
-test("FILES exposes exactly three story documents and keeps legacy archive records hidden", () => {
+test("FILES exposes the full document catalog without changing story progress", () => {
   assert.equal(SECRET_FILES.length, 6, "legacy record IDs remain available for save normalization");
   assert.equal(STORY_CLUES.length, 6);
   const state = startGame();
   const files = run(state, "FILES");
-  const text = files.lines.map(({ text: row }) => row).join(" ");
-  for (const name of ["PERSONNEL_DISAPPEARANCE.pdf", "SURVEILLANCE_LOG_004.log", "MIRROR_MAP.txt"]) {
-    assert.match(text, new RegExp(name.replace(/[.]/g, "\\.")));
+  assert.equal(files.openArchive, true);
+  assert.equal(files.showPersonalPhoto, undefined);
+  assert.equal(VISIBLE_ARCHIVE_DOCUMENT_IDS.length, ARCHIVE_DOCUMENTS.length);
+  assert.match(files.lines.map(({ text: row }) => row).join(" "), /ARCHIVE ACCESS ENABLED/);
+  for (const name of ["BOOT.LOG.txt", "NISA.MEMO.txt", "CAM_INDEX.html", "INCIDENT_57.txt", "LAST_PACKET.txt"]) {
+    assert.ok(VISIBLE_ARCHIVE_DOCUMENT_IDS.includes(getArchiveDocumentForStoryFile(name.replace(/\.[^.]+$/, ""))?.id)
+      || ARCHIVE_DOCUMENTS.some((document) => document.fileName === name));
+    assert.match(run(state, `READ ${name}`).lines[0].text, /OPEN .* FILE EXPLORER TO VERIFY/);
   }
-  for (const hiddenName of ["BOOT.LOG.txt", "NISA.MEMO.txt", "CAM_INDEX.html", "INCIDENT_57.txt", "LAST_PACKET.txt"]) {
-    assert.ok(!text.includes(hiddenName), `${hiddenName} must not be listed to the player`);
-  }
-  assert.equal(files.showPersonalPhoto, true);
-  assert.match(run(state, "READ INCIDENT_57").lines[0].text, /NOT IN PLAYER ARCHIVE/);
-  assert.match(run(state, "READ CAM_INDEX").lines[0].text, /NOT IN PLAYER ARCHIVE/);
+  assert.deepEqual(state.readDocumentIds, []);
+  assert.deepEqual(state.cameraDiscoveries, []);
   assert.match(getNextObjective(state), /PERSONNEL_DISAPPEARANCE\.pdf/);
 });
 
-test("only visible story documents can be requested and the map command honors its lock", () => {
+test("file access is available before story review, but MIRROR_MAP keeps its story prerequisite", () => {
   let state = startGame();
-  for (const hiddenId of ["BOOT.LOG", "NISA.MEMO", "CAM_INDEX", "INCIDENT_57", "LAST_PACKET"]) {
-    assert.match(run(state, `READ ${hiddenId}`).lines[0].text, /NOT IN PLAYER ARCHIVE/);
-  }
-  assert.match(run(state, "READ MIRROR_MAP").lines[0].text, /IS SEALED/);
-  state = advanceToIncident(state);
+  const openedMap = recordArchiveDocumentOpened(state, "mirror-map");
+  assert.equal(canOpenCamera03(openedMap), false, "opening the asset must not unlock CAMERA 03");
+  assert.match(run(state, "READ MIRROR_MAP").lines[0].text, /OPEN MIRROR_MAP\.txt IN THE FILE EXPLORER/);
+  assert.match(run(openedMap, "READ MIRROR_MAP").lines[0].text, /STORY REVIEW WAITS FOR: CAPTURE BOTH/);
+  state = advanceToIncident(openedMap);
   state = run(state, "TRACE").state;
   state = run(state, "CHOOSE FOLLOW SIGNAL").state;
   assert.match(run(state, "READ MIRROR_MAP").lines.map(({ text }) => text).join(" "), /MIRROR_MAP \/\/ ROUTE TABLE/);
-  assert.equal(canOpenCamera03(state), false, "terminal text alone does not count as an Explorer read");
-  state = openStoryFile(state, "MIRROR_MAP");
+  state = run(state, "READ MIRROR_MAP").state;
   assert.equal(canOpenCamera03(state), true);
 });
 
@@ -311,7 +314,9 @@ test("FILE EXPLORER tasks point to available, independently readable story docum
   state = recordCameraEvidence(state, "CAM02_FALSE_REFLECTION");
   objectives.push(getNextObjective(state));
   assert.match(getNextObjective(state), /SURVEILLANCE_LOG_004\.log/);
-  state = recordArchiveDocumentRead(state, "surveillance-log-004");
+  state = recordArchiveDocumentOpened(state, "surveillance-log-004");
+  assert.match(getNextObjective(state), /SURVEILLANCE_LOG_004\.log/, "opening a file alone must not complete the story task");
+  state = run(state, "READ SURVEILLANCE_LOG_004.log").state;
   objectives.push(getNextObjective(state));
   assert.match(getNextObjective(state), /Run TRACE/);
   state = run(state, "TRACE").state;
@@ -415,6 +420,39 @@ test("pending TRACE buttons stay distinct for each Nisa route and disappear afte
   assert.equal(severed.choices.signal, "sever");
   assert.deepEqual(getPendingSignalActions(severed), []);
   assert.ok(severed.choiceHistory.some(({ key, value }) => key === "signal" && value === "sever"));
+});
+
+test("story choices only become pending in their source scenes", () => {
+  let state = startGame();
+  assert.deepEqual(getPendingStoryActions(state), []);
+  state = recordArchiveDocumentOpened(state, "personnel-disappearance");
+  assert.deepEqual(getPendingStoryActions(state), [], "opening personnel evidence alone must not expose Nisa choices");
+  const personnelReview = run(state, "READ PERSONNEL_DISAPPEARANCE.pdf");
+  assert.deepEqual(personnelReview.actions.map(({ command }) => command), [
+    "CHOOSE TRUST NISA",
+    "CHOOSE REPORT NISA",
+  ]);
+  assert.deepEqual(getPendingStoryActions(personnelReview.state), personnelReview.actions);
+
+  state = run(personnelReview.state, "CHOOSE TRUST NISA").state;
+  state = advanceToIncident(state);
+  assert.deepEqual(getPendingStoryActions(state), [], "signal choices stay hidden until TRACE");
+  state = run(state, "TRACE").state;
+  assert.deepEqual(getPendingStoryActions(state).map(({ command }) => command), [
+    "CHOOSE FOLLOW SIGNAL",
+    "CHOOSE SEVER LINK",
+  ]);
+  state = run(state, "CHOOSE FOLLOW SIGNAL").state;
+  state = openStoryFile(state, "MIRROR_MAP");
+  state = run(state, "CAMERA 03").state;
+  const secondVisit = run(state, "CAMERA 03");
+  assert.equal(secondVisit.camera.scare, true);
+  assert.deepEqual(getPendingStoryActions(secondVisit.state), [], "footage decisions wait for the contact scene");
+  const contact = recordCamera03ScarePlayed(secondVisit.state, { timestamp: "03:14:00" });
+  assert.deepEqual(getPendingStoryActions(contact).map(({ command }) => command), [
+    "CHOOSE PRESERVE FOOTAGE",
+    "CHOOSE PURGE FOOTAGE",
+  ]);
 });
 
 test("choices require their source, can be changed, and do not duplicate repeated events", () => {
@@ -769,19 +807,18 @@ test("EXIT leaves the local game state intact and unknown commands fail explicit
   assert.match(run(state, "FORMAT C:").lines[0].text, /COMMAND NOT RECOGNIZED/);
 });
 
-test("FILES exposes optional Nisahmet🤍 personal photo without changing archive count or story state", () => {
+test("FILES opens the archive without adding a general Nisahmet decision button", () => {
   const state = startGame();
   const files = run(state, "FILES");
   assert.equal(SECRET_FILES.length, 6);
   assert.equal(files.actions.length, 0);
-  assert.equal(files.showPersonalPhoto, true);
+  assert.equal(files.openArchive, true);
+  assert.equal(files.showPersonalPhoto, undefined);
   assert.equal(files.personalPhoto, undefined);
-  assert.deepEqual(
-    files.lines.filter(({ text }) => /PERSONNEL_DISAPPEARANCE|SURVEILLANCE_LOG_004|MIRROR_MAP/.test(text)).length,
-    3,
-  );
+  assert.deepEqual(files.state.readDocumentIds, []);
 
   const opened = run(state, "READ Nisahmet🤍");
-  assert.deepEqual(opened.personalPhoto, { name: "Nisahmet🤍", src: "/assets/nisahmet.jpg" });
+  assert.equal(opened.personalPhoto, undefined);
+  assert.match(opened.lines[0].text, /OPEN NISAHMET🤍 FROM ITS PERSONAL FILE CARD IN FILES/);
   assert.deepEqual(opened.state, state);
 });

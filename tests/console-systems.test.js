@@ -82,41 +82,24 @@ test("anomaly and transmission records are idempotent and bounded", () => {
   assert.deepEqual(recordTransmissionRead(second, "untrusted-id").readTransmissions, []);
 });
 
-test("archive recordings are unique, real media files with staged unlocks and persisted listen state", () => {
+test("archive recordings are unique, real media files accessible from the start with persisted listen state", () => {
   assert.equal(AUDIO_RECORDINGS.length, 5);
   assert.equal(new Set(AUDIO_RECORDINGS.map(({ src }) => src)).size, AUDIO_RECORDINGS.length);
   assert.ok(AUDIO_RECORDINGS.every(({ src, source }) => src.startsWith("/audio/recordings/original/") && !/CAM_0[123].*(MIC|AMBIENCE)/i.test(source)));
 
-  const earlyStory = { gameStarted: true, cameraViews: [], cameraEvidence: [] };
-  const early = getAvailableAudioRecordings(earlyStory, createConsoleState());
-  assert.deepEqual(
-    early.filter(({ unlocked }) => unlocked).map(({ id }) => id),
-    ["ORIGINAL-AUD-001"],
-  );
-
-  const afterCamera01 = getAvailableAudioRecordings({ ...earlyStory, cameraViews: ["01"] }, createConsoleState());
-  assert.deepEqual(
-    afterCamera01.filter(({ unlocked }) => unlocked).map(({ id }) => id),
-    ["ORIGINAL-AUD-001", "ORIGINAL-AUD-002"],
-  );
-  const afterReflection = getAvailableAudioRecordings({
-    ...earlyStory,
-    cameraViews: ["01", "02"],
-    cameraEvidence: ["CAM02_FALSE_REFLECTION"],
-  }, createConsoleState());
-  assert.deepEqual(
-    afterReflection.filter(({ unlocked }) => unlocked).map(({ id }) => id),
-    ["ORIGINAL-AUD-001", "ORIGINAL-AUD-002", "ORIGINAL-AUD-003"],
-  );
-  const afterContact = getAvailableAudioRecordings({
-    ...earlyStory,
-    cameraViews: ["01", "02", "03"],
-    cameraEvidence: ["CAM02_FALSE_REFLECTION", "CAM03_ENTITY_CONTACT"],
-  }, createConsoleState());
-  assert.deepEqual(
-    afterContact.filter(({ unlocked }) => unlocked).map(({ id }) => id),
-    ["ORIGINAL-AUD-001", "ORIGINAL-AUD-002", "ORIGINAL-AUD-003", "ORIGINAL-AUD-004", "ORIGINAL-AUD-005"],
-  );
+  const allRecordingIds = AUDIO_RECORDINGS.map(({ id }) => id);
+  for (const storyState of [
+    { gameStarted: false, cameraViews: [], cameraEvidence: [] },
+    { gameStarted: true, cameraViews: [], cameraEvidence: [] },
+    { gameStarted: true, cameraViews: ["01"], cameraEvidence: [] },
+  ]) {
+    assert.deepEqual(
+      getAvailableAudioRecordings(storyState, createConsoleState())
+        .filter(({ unlocked }) => unlocked)
+        .map(({ id }) => id),
+      allRecordingIds,
+    );
+  }
 
   const listened = recordAudioRecordingPlayed(
     normalizeConsoleState({ playedAudioRecordings: ["REC-001", "REC-003"] }),

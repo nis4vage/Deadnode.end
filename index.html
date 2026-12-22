@@ -417,7 +417,6 @@
               <button id="workspace-tab-tracking" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="tracking" aria-controls="workspace-tracking" aria-selected="false">TRACKING</button>
               <button id="workspace-tab-recordings" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="recordings" aria-controls="workspace-recordings" aria-selected="false">RECORDINGS</button>
               <button id="workspace-tab-signal" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="signal" aria-controls="workspace-signal" aria-selected="false">SIGNAL</button>
-              <button id="workspace-tab-transmissions" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="transmissions" aria-controls="workspace-transmissions" aria-selected="false">TRANSMISSIONS<span id="transmission-unread-count" class="server-workspace__badge" hidden></span></button>
             </nav>
             <div class="server-workspace__panels">
               <section id="workspace-cameras" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-cameras" data-workspace-panel="cameras">
@@ -439,6 +438,12 @@
                 <header class="server-workspace__panel-head"><h2>ENTITY TRACKING</h2><span id="workspace-progress-status">LOCAL SAVE</span></header>
                 <dl id="workspace-system-readout" class="server-system-readout"></dl>
                 <div id="server-tracking-panel"></div>
+                <div id="server-system-panel">
+                  <button id="server-motion-toggle" class="btn btn--ghost" type="button" aria-pressed="false" data-i18n="server.motionReduce">HAREKETİ AZALT</button>
+                  <button id="server-new-game-btn" class="btn btn--ghost" type="button" data-i18n="server.newGame">YENİ OYUN / HİKÂYEYİ SIFIRLA</button>
+                  <button id="server-abort-btn" class="btn btn--ghost" type="button" data-i18n="server.abort">BAĞLANTIYI KES</button>
+                </div>
+                <div class="transmission-console__terminal"></div>
               </section>
               <section id="workspace-recordings" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-recordings" data-workspace-panel="recordings" hidden>
                 <header class="server-workspace__panel-head"><h2>RECORDINGS</h2></header>
@@ -502,7 +507,7 @@
                 </section>
               </section>
               <section id="workspace-signal" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-signal" data-workspace-panel="signal" hidden>
-                <header class="server-workspace__panel-head"><h2>SIGNAL</h2></header>
+                <header class="server-workspace__panel-head"><h2>SIGNAL</h2><span id="transmission-unread-count" class="server-workspace__badge" hidden></span></header>
                 <div class="signal-console">
                   <div class="signal-console__controls">
                     <label>CHANNEL
@@ -528,19 +533,10 @@
                     <p id="signal-preview-readout">SIGNAL SEARCH // 00.0 kHz</p>
                   </div>
                 </div>
-              </section>
-              <section id="workspace-transmissions" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-transmissions" data-workspace-panel="transmissions" hidden>
-                <header class="server-workspace__panel-head"><h2>TRANSMISSIONS</h2></header>
-                <div class="transmission-console">
+                <section class="transmission-console" aria-label="Signal message archive">
                   <ol id="transmission-list" class="transmission-list" aria-live="polite"></ol>
                   <article id="transmission-detail" class="transmission-detail" hidden></article>
-                </div>
-                <div id="server-system-panel">
-                  <button id="server-motion-toggle" class="btn btn--ghost" type="button" aria-pressed="false" data-i18n="server.motionReduce">HAREKETİ AZALT</button>
-                  <button id="server-new-game-btn" class="btn btn--ghost" type="button" data-i18n="server.newGame">YENİ OYUN / HİKÂYEYİ SIFIRLA</button>
-                  <button id="server-abort-btn" class="btn btn--ghost" type="button" data-i18n="server.abort">BAĞLANTIYI KES</button>
-                </div>
-                <div class="transmission-console__terminal"></div>
+                </section>
               </section>
             </div>
             <button id="workspace-back" class="workspace-back" type="button" aria-label="Back to previous screen" hidden>BACK</button>

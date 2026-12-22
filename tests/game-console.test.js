@@ -5,13 +5,18 @@ import { readFileSync } from "node:fs";
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const main = readFileSync(new URL("../main.js", import.meta.url), "utf8");
 
-test("seven requested workstation sections have panels and the ending has no separate scare overlay", () => {
-  const expected = ["cameras", "anomalies", "files", "tracking", "recordings", "signal", "transmissions"];
+test("six workstation sections have panels and the ending has no separate scare overlay", () => {
+  const expected = ["cameras", "anomalies", "files", "tracking", "recordings", "signal"];
   const tabs = [...html.matchAll(/data-workspace-tab="([^"]+)"/g)].map((match) => match[1]);
   const panels = [...html.matchAll(/data-workspace-panel="([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(tabs, expected);
   assert.deepEqual(panels, expected);
   assert.doesNotMatch(html, /data-workspace-tab="(?:audio|control|system)"/);
+  assert.doesNotMatch(html, /TRANSMISSIONS|workspace-transmissions|workspace-tab-transmissions/);
+  const signalStart = html.indexOf('data-workspace-panel="signal"');
+  assert.ok(signalStart >= 0);
+  assert.ok(html.indexOf('id="transmission-list"', signalStart) > signalStart);
+  assert.ok(html.includes('id="transmission-unread-count"'));
   assert.match(html, /id="workspace-back"/);
   assert.match(html, /id="server-audio-recording-list"/);
   assert.match(html, /id="server-video-recording-list"/);

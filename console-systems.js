@@ -14,7 +14,6 @@ export const AUDIO_RECORDINGS = Object.freeze([
     timestamp: "TIME UNKNOWN",
     date: "DATE UNKNOWN",
     durationSeconds: 8.646531,
-    unlockCondition: "game-started",
   },
   {
     id: "ORIGINAL-AUD-002",
@@ -24,7 +23,6 @@ export const AUDIO_RECORDINGS = Object.freeze([
     timestamp: "TIME UNKNOWN",
     date: "DATE UNKNOWN",
     durationSeconds: 41.482449,
-    unlockCondition: "cam01-visited",
   },
   {
     id: "ORIGINAL-AUD-003",
@@ -34,7 +32,6 @@ export const AUDIO_RECORDINGS = Object.freeze([
     timestamp: "TIME UNKNOWN",
     date: "DATE UNKNOWN",
     durationSeconds: 28.081633,
-    unlockCondition: "cam02-reflection",
   },
   {
     id: "ORIGINAL-AUD-004",
@@ -44,7 +41,6 @@ export const AUDIO_RECORDINGS = Object.freeze([
     timestamp: "TIME UNKNOWN",
     date: "DATE UNKNOWN",
     durationSeconds: 12.199184,
-    unlockCondition: "cam03-contact",
   },
   {
     id: "ORIGINAL-AUD-005",
@@ -54,7 +50,6 @@ export const AUDIO_RECORDINGS = Object.freeze([
     timestamp: "TIME UNKNOWN",
     date: "DATE UNKNOWN",
     durationSeconds: 10.553469,
-    unlockCondition: "cam03-contact",
   },
 ]);
 export const VIDEO_RECORDINGS = Object.freeze([
@@ -229,20 +224,8 @@ export function recordAudioRecordingPlayed(previousState, recordingId) {
   return normalizeConsoleState(state);
 }
 
-export function isAudioRecordingUnlocked(recording, storyState) {
-  if (!recording || !storyState) return false;
-  switch (recording.unlockCondition) {
-    case "game-started":
-      return Boolean(storyState.gameStarted);
-    case "cam01-visited":
-      return Array.isArray(storyState.cameraViews) && storyState.cameraViews.includes("01");
-    case "cam02-reflection":
-      return Array.isArray(storyState.cameraEvidence) && storyState.cameraEvidence.includes("CAM02_FALSE_REFLECTION");
-    case "cam03-contact":
-      return Array.isArray(storyState.cameraEvidence) && storyState.cameraEvidence.includes("CAM03_ENTITY_CONTACT");
-    default:
-      return false;
-  }
+export function isAudioRecordingUnlocked(recording) {
+  return Boolean(recording && audioRecordingIdSet.has(recording.id));
 }
 
 export function getAvailableAudioRecordings(storyState, consoleState) {

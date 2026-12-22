@@ -13,6 +13,7 @@ import {
   createStoryState,
   normalizeServerCommand,
   processServerCommand,
+  recordArchiveDocumentOpened,
   recordArchiveDocumentRead,
   recordCamera03ScarePlayed,
   recordCameraEvidence,
@@ -34,13 +35,15 @@ const memoryStorage = () => {
 
 function makeEndingReadyStoryState({ ending } = {}) {
   const run = (state, command) => processServerCommand(state, command).state;
-  const readDocs = (state, ...ids) => ids.reduce((current, id) => recordArchiveDocumentRead(current, id), state);
+  const readDocs = (state, ...ids) => ids.reduce((current, id) => {
+    const opened = recordArchiveDocumentOpened(current, id);
+    return recordArchiveDocumentRead(opened, id);
+  }, state);
   const openStoryFile = (state, fileId) => {
     const doc = getArchiveDocumentForStoryFile(fileId);
-    const opened = processServerCommand(state, `READ ${fileId}`);
-    return doc && !opened.lines.some(({ text }) => text.startsWith("!"))
-      ? recordArchiveDocumentRead(opened.state, doc.id)
-      : opened.state;
+    if (!doc) return state;
+    const opened = recordArchiveDocumentOpened(state, doc.id);
+    return processServerCommand(opened, `READ ${doc.fileName}`).state;
   };
   const route = ending === "SHUT DOWN NODE"
     ? { nisa: "REPORT NISA", signal: "SEVER LINK" }

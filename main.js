@@ -6,7 +6,7 @@ import {
   getCurrentChapter,
   getInvestigationTasks,
   getNextObjective,
-  getPendingSignalActions,
+  getPendingStoryActions,
   hasArchiveDocumentBeenRead,
   loadStoryState,
   normalizeServerCommand,
@@ -14,11 +14,12 @@ import {
   recordCamera03ScarePlayed,
   recordCameraEvidence,
   saveStoryState,
-  recordArchiveDocumentRead,
+  recordArchiveDocumentOpened,
   STORY_CLUES,
 } from "./server-story.js";
 import {
   ARCHIVE_DOCUMENTS,
+  CORE_STORY_DOCUMENT_IDS,
   VISIBLE_ARCHIVE_DOCUMENT_IDS,
   getArchiveLoadErrorKey,
   getArchiveDocumentStatus,
@@ -896,7 +897,6 @@ let connecting = false;
 let connected = false;
 let sequenceTimers = [];
 let currentStoryActions = [];
-let currentShowPersonalPhoto = false;
 let archiveVisible = false;
 let currentModalStatusKey = "modal.connecting";
 let connectionAudioStatusKey = null;
@@ -971,13 +971,12 @@ function relocateWorkspaceElements() {
     serverChoiceHistoryPanel,
     serverTraceMap,
   );
-  panel("transmissions")?.append(
+  panel("tracking")?.append(
     serverEnding,
     serverSystemPanel,
     transmissionTerminalPanel,
     serverPrivacyPanel,
   );
-  serverWorkspaceNav?.after(serverStoryChoices);
   transmissionTerminalPanel?.append(serverTerminal, serverQuickCommands, serverTerminalForm);
 }
 
@@ -1027,11 +1026,20 @@ function setWorkspaceTab(name, { focus = false, resumeCamera = true } = {}) {
     tab.setAttribute("aria-selected", String(selected));
     tab.tabIndex = selected ? 0 : -1;
   }
+  if (name === "files" && serverStoryState.gameStarted && !archiveVisible) {
+    archiveVisible = true;
+    archiveDocumentViewer.hidden = true;
+    documentArchive.hidden = false;
+    documentArchiveSearch.value = "";
+    fileManagerFolder = [];
+    selectedArchiveId = null;
+    renderDocumentArchive();
+  }
   if (name === "anomalies") renderAnomalyRegister();
   if (name === "tracking") renderTrackingPanel();
   if (name === "recordings") renderRecordingList();
   if (name === "signal") updateSignalConsole();
-  if (name === "transmissions") renderTransmissionList();
+  if (name === "signal") renderTransmissionList();
   updateWorkspaceBackButton();
   if (focus) {
     workspaceTabs.find((tab) => tab.dataset.workspaceTab === name)?.focus();
@@ -1069,7 +1077,7 @@ function navigateBack() {
   if (activeWorkspaceTab === "files" && archiveVisible && documentArchive && !documentArchive.hidden) {
     archiveVisible = false;
     documentArchive.hidden = true;
-    if (currentShowPersonalPhoto) renderServerChoices(currentStoryActions, { showPersonalPhoto: true });
+    renderServerChoices(currentStoryActions);
   }
   if (activeCameraFeed) {
     const returnTab = cameraReturnTab;
@@ -2053,7 +2061,7 @@ function updateLocalizedDynamicText() {
   updateSoundUi();
   updateMotionUi();
   renderStoryProgress();
-  renderServerChoices(currentStoryActions, { showPersonalPhoto: currentShowPersonalPhoto });
+  renderServerChoices(currentStoryActions);
   refreshCameraLanguage();
   updateAnalyticsConsentStatus();
 }
@@ -2169,7 +2177,7 @@ function renderEnding() {
   setLocalizedKey(endingAfterword, presentation.afterword);
   serverEnding.hidden = false;
   if (newlyShown) serverEnding.classList.add("server-interface__ending--arriving");
-  if (activeWorkspaceTab !== "transmissions") setWorkspaceTab("transmissions");
+  if (activeWorkspaceTab !== "tracking") setWorkspaceTab("tracking");
   if (newlyShown) serverEndingTitle.focus({ preventScroll: true });
 }
 
@@ -2304,10 +2312,7 @@ function handleCameraScarePhase({ cameraId, phase, timestamp }) {
       appendServerTerminalLine(translateStoryText("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", currentLanguage), "red");
     }
     renderStoryProgress();
-    if (serverStoryState.choices.evidence && !archiveVisible) {
-      const endingActions = processServerCommand(serverStoryState, "STATUS").actions;
-      if (endingActions.length) renderServerChoices(endingActions);
-    }
+    renderServerChoices(getPendingStoryActions(serverStoryState), { focusScene: true });
     return;
   }
   if (phase === "done") {
@@ -2591,8 +2596,8 @@ function showServerInterface() {
   serverInterface.hidden = false;
   window.location.hash = "unknown-server";
   analytics.trackPageView();
-  const pendingSignalActions = getPendingSignalActions(serverStoryState);
-  if (pendingSignalActions.length) renderServerChoices(pendingSignalActions);
+  const pendingStoryActions = getPendingStoryActions(serverStoryState);
+  if (pendingStoryActions.length) renderServerChoices(pendingStoryActions, { focusScene: true });
   renderStoryProgress();
   if (wasHidden) announceStoryProgress();
   window.setTimeout(() => {
@@ -2949,7 +2954,7 @@ function announceStoryProgress() {
     return;
   }
   const hasProgress = serverStoryState.gameStarted && (
-    serverStoryState.readDocumentIds.some((id) => VISIBLE_ARCHIVE_DOCUMENT_IDS.includes(id)) ||
+    serverStoryState.readDocumentIds.some((id) => CORE_STORY_DOCUMENT_IDS.includes(id)) ||
     serverStoryState.cameraViews.length > 0 ||
     serverStoryState.choices.nisa ||
     serverStoryState.choices.evidence ||
@@ -2958,7 +2963,7 @@ function announceStoryProgress() {
   );
   if (!hasProgress) return;
   appendServerTerminalLine(
-    `LOCAL STORY SAVE RESTORED // ${serverStoryState.readDocumentIds.filter((id) => VISIBLE_ARCHIVE_DOCUMENT_IDS.includes(id)).length}/3 STORY FILES · ${serverStoryState.cameraDiscoveries.length}/3 CAMERAS · ${serverStoryState.storyClues.length}/6 CLUES`,
+    `LOCAL STORY SAVE RESTORED // ${serverStoryState.readDocumentIds.filter((id) => CORE_STORY_DOCUMENT_IDS.includes(id)).length}/3 STORY FILES · ${serverStoryState.cameraDiscoveries.length}/3 CAMERAS · ${serverStoryState.storyClues.length}/6 CLUES`,
     "ok",
   );
   if (serverStoryState.ending) {
@@ -3057,7 +3062,7 @@ function renderDocumentArchive() {
     row.dataset.fileId = doc.id;
     row.dataset.locked = String(status.locked || !status.openable);
     row.dataset.openable = String(status.openable);
-    row.setAttribute("aria-label", `${doc.fileName}, ${doc.format}, ${doc.date}, ${status.locked ? `locked: ${status.reason}` : !status.openable ? "unsupported format" : status.read ? "read" : "unread"}`);
+    row.setAttribute("aria-label", `${doc.fileName}, ${doc.format}, ${doc.date}, ${!status.openable ? "unsupported format" : status.read ? "reviewed" : status.opened ? "opened" : "available"}`);
     const name = document.createElement("span");
     name.className = "file-manager__name";
     const icon = document.createElement("span");
@@ -3078,7 +3083,7 @@ function renderDocumentArchive() {
     size.textContent = Number.isFinite(bytes) ? `${bytes.toLocaleString()} B` : archiveSizeRequests.has(doc.id) ? "…" : "—";
     const access = document.createElement("span");
     access.className = status.locked || !status.openable ? "file-manager__access file-manager__access--locked" : "file-manager__access";
-    access.textContent = status.locked ? "LOCKED" : !status.openable ? "UNSUPPORTED" : status.read ? "READ" : "UNREAD";
+    access.textContent = !status.openable ? "UNSUPPORTED" : status.read ? "REVIEWED" : status.opened ? "OPENED" : "AVAILABLE";
     row.append(name, type, date, size, access);
     fileManagerItems.appendChild(row);
   });
@@ -3090,8 +3095,8 @@ function renderDocumentArchive() {
         : "DOUBLE-CLICK A FILE TO OPEN // DOUBLE-TAP ON TOUCH";
   }
   if (documentArchiveCount) {
-    const systemFiles = VISIBLE_ARCHIVE_DOCUMENT_IDS.length;
-    documentArchiveCount.textContent = `LOCAL DISK // ${systemFiles + 1} FILES // ${systemFiles} SYSTEM DOCUMENTS + NISAHMET🤍`;
+    const documentCount = visibleArchiveDocuments.length;
+    documentArchiveCount.textContent = `LOCAL DISK // ${documentCount + 1} FILES // ${documentCount} DOCUMENTS + NISAHMET🤍`;
   }
 
   // Nisahmet🤍 remains the original special card and click handler, outside the ordinary file rows.
@@ -3150,14 +3155,8 @@ async function openArchiveDocument(doc) {
   const recordSuccessfulOpen = () => {
     if (readRecorded || loadToken !== archiveViewerLoadToken || archiveDocumentViewer.hidden) return;
     readRecorded = true;
-    if (doc.storyFile) runServerCommand(`READ ${doc.storyFile}`);
-    serverStoryState = recordArchiveDocumentRead(serverStoryState, doc.id);
+    serverStoryState = recordArchiveDocumentOpened(serverStoryState, doc.id);
     storyPersistenceAvailable = saveStoryState(serverStoryState);
-    if (!doc.storyFile) appendServerTerminalLine(`ARCHIVE RECORD READ // ${doc.fileName}.`, "ok");
-    if (doc.id === "personnel-disappearance") {
-      const fileResult = processServerCommand(serverStoryState, "FILES");
-      renderServerChoices(fileResult.actions, { showPersonalPhoto: true });
-    }
     renderStoryProgress();
     renderDocumentArchive();
     analytics.trackEvent("file_opened", { file_format: doc.format });
@@ -3274,7 +3273,7 @@ function closeDocumentArchive() {
   }
   archiveVisible = false;
   documentArchive.hidden = true;
-  if (currentShowPersonalPhoto) renderServerChoices(currentStoryActions, { showPersonalPhoto: true });
+  renderServerChoices(currentStoryActions);
   const previous = workspaceHistory.pop();
   setWorkspaceTab(previous && workspacePanels.has(previous) ? previous : "cameras");
 }
@@ -3345,12 +3344,26 @@ function initializeDocumentArchiveFilters() {
 
 initializeDocumentArchiveFilters();
 
-function renderServerChoices(actions, { showPersonalPhoto = false } = {}) {
-  const visibleActions = actions.length ? actions : getPendingSignalActions(serverStoryState);
+function renderServerChoices(actions, { focusScene = false } = {}) {
+  const availableActions = actions?.length ? actions : getPendingStoryActions(serverStoryState);
+  const choiceGroups = [
+    { tab: "files", matches: (command) => ["CHOOSE TRUST NISA", "CHOOSE REPORT NISA"].includes(command) },
+    { tab: "signal", matches: (command) => ["CHOOSE FOLLOW SIGNAL", "CHOOSE SEVER LINK"].includes(command) },
+    { tab: "cameras", matches: (command) => ["CHOOSE PRESERVE FOOTAGE", "CHOOSE PURGE FOOTAGE"].includes(command) },
+    { tab: "cameras", matches: (command) => /^CAMERA(?:\s|$)/.test(command) },
+    { tab: "tracking", matches: (command) => command.startsWith("CHOOSE ") },
+  ];
+  const selectedGroup = choiceGroups.find((group) =>
+    availableActions.some(({ command }) => group.matches(command)),
+  );
+  const context = selectedGroup?.tab ?? "tracking";
+  const visibleActions = selectedGroup
+    ? availableActions.filter(({ command }) => selectedGroup.matches(command))
+    : [];
   currentStoryActions = visibleActions;
-  currentShowPersonalPhoto = Boolean(showPersonalPhoto);
+  workspacePanels.get(context)?.append(serverStoryChoices);
   serverStoryChoices.replaceChildren();
-  serverStoryChoices.hidden = visibleActions.length === 0 && !currentShowPersonalPhoto;
+  serverStoryChoices.hidden = visibleActions.length === 0;
   visibleActions.forEach((action) => {
     const button = document.createElement("button");
     button.className = `btn btn--ghost${action.disabled ? " server-interface__choice--sealed" : ""}`;
@@ -3364,36 +3377,12 @@ function renderServerChoices(actions, { showPersonalPhoto = false } = {}) {
     }
     serverStoryChoices.appendChild(button);
   });
-  if (currentShowPersonalPhoto) {
-    const personalBtn = document.createElement("button");
-    personalBtn.className = "btn btn--ghost server-interface__choice--personal";
-    personalBtn.type = "button";
-    personalBtn.dataset.personalPhoto = "true";
-    personalBtn.textContent = "Nisahmet🤍";
-    const openLabel = t("server.personalPhotoOpen", currentLanguage);
-    personalBtn.title = openLabel;
-    personalBtn.setAttribute("aria-label", openLabel);
-    personalBtn.addEventListener("click", openPersonalPhotoViewer);
-    serverStoryChoices.appendChild(personalBtn);
-  }
-  const choicesRect = serverStoryChoices.getBoundingClientRect();
-  const navRect = serverWorkspaceNav.getBoundingClientRect();
-  const needsViewportReveal = visibleActions.length > 0
-    && !serverStoryChoices.hidden
-    && (
-      choicesRect.top < 0
-      || choicesRect.top >= window.innerHeight
-      || choicesRect.bottom > window.innerHeight
-      || navRect.top < 0
-      || navRect.bottom > window.innerHeight
-      || choicesRect.bottom <= navRect.bottom
-      || choicesRect.top < navRect.bottom
-    );
-  if (needsViewportReveal) {
+  if (focusScene && visibleActions.length) {
+    setWorkspaceTab(context);
     window.requestAnimationFrame(() => {
       if (!serverStoryChoices.hidden) {
-        serverWorkspaceNav.scrollIntoView({
-          block: "start",
+        serverStoryChoices.scrollIntoView({
+          block: "nearest",
           behavior: motionReduced ? "auto" : "smooth",
         });
       }
@@ -3422,7 +3411,7 @@ function resetServerTerminal() {
     serverTerminal.removeChild(serverTerminal.lastElementChild);
   }
   serverTerminal.scrollTop = serverTerminal.scrollHeight;
-  renderServerChoices([], { showPersonalPhoto: false });
+  renderServerChoices([]);
   renderStoryProgress();
   const chapterScene = `chapter-${getCurrentChapter(serverStoryState).number}`;
   horrorAudio.setScene(chapterScene);
@@ -3454,9 +3443,9 @@ function runServerCommand(rawCommand) {
   const result = processServerCommand(serverStoryState, command);
   serverStoryState = result.state;
   if (!wasGameStarted && serverStoryState.gameStarted) {
-    navigateWorkspaceTab("transmissions");
+    navigateWorkspaceTab("tracking");
   }
-  if (openingArchive && result.showPersonalPhoto) {
+  if (openingArchive && result.openArchive) {
     result.lines = [];
   }
   if (!wasGameStarted && serverStoryState.gameStarted) {
@@ -3498,18 +3487,14 @@ function runServerCommand(rawCommand) {
     appendServerTerminalLine("! STORY SAVE FAILED // CHECK BROWSER STORAGE PERMISSIONS.", "red");
     horrorAudio.playInteractionCue("error");
   }
-  if (result.personalPhoto) {
-    openPersonalPhotoViewer();
-    return;
-  }
-  if (canonicalCommand === "FILES" && result.showPersonalPhoto) {
+  if (canonicalCommand === "FILES" && result.openArchive) {
     openDocumentArchive();
   } else if (!canonicalCommand.startsWith("READ ")) {
     archiveVisible = false;
     documentArchive.hidden = true;
     archiveDocumentViewer.hidden = true;
   }
-  renderServerChoices(result.actions, { showPersonalPhoto: Boolean(result.showPersonalPhoto) });
+  renderServerChoices(result.actions, { focusScene: Boolean(result.actions.length) });
   if (archiveVisible && !documentArchive.hidden) renderDocumentArchive();
   renderCameraFeed(result.camera);
   const nextScene = getStoryAudioScene();
@@ -4242,4 +4227,8 @@ function runOpeningIntro() {
   });
 }
 
+renderStoryProgress();
+const restoredStoryActions = getPendingStoryActions(serverStoryState);
+renderServerChoices(restoredStoryActions, { focusScene: restoredStoryActions.length > 0 });
+if (serverStoryState.ending) renderEnding();
 runOpeningIntro();
