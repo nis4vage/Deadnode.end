@@ -7,46 +7,6 @@ export const SIGNAL_CHANNELS = Object.freeze({
 });
 export const AUDIO_RECORDINGS = Object.freeze([
   {
-    id: "REC-001",
-    title: "UNLISTED INTERCOM",
-    source: "SERVICE LEVEL // WALL TERMINAL",
-    src: "/audio/recordings/rec-001-service-channel.mp3",
-    timestamp: "03:51:12",
-    date: "2026-11-04",
-    durationSeconds: 7.71,
-    unlockCondition: "game-started",
-  },
-  {
-    id: "REC-002",
-    title: "RACK C DISPATCH",
-    source: "SECURITY DESK // HANDSET BUFFER",
-    src: "/audio/recordings/rec-002-dispatch-handset.mp3",
-    timestamp: "03:14:32",
-    date: "2026-11-04",
-    durationSeconds: 10.4,
-    unlockCondition: "cam01-visited",
-  },
-  {
-    id: "REC-003",
-    title: "THE REFLECTION STAYED",
-    source: "MAINTENANCE OFFICE // VOICE NOTE",
-    src: "/audio/recordings/rec-003-technician-note.mp3",
-    timestamp: "03:15:06",
-    date: "2026-11-04",
-    durationSeconds: 10.48,
-    unlockCondition: "cam02-reflection",
-  },
-  {
-    id: "REC-004",
-    title: "TWO BREATHS",
-    source: "UNASSIGNED BUFFER // POST-CONTACT",
-    src: "/audio/recordings/rec-004-unassigned-buffer.mp3",
-    timestamp: "03:22:52",
-    date: "2026-11-04",
-    durationSeconds: 7.31,
-    unlockCondition: "cam03-contact",
-  },
-  {
     id: "ORIGINAL-AUD-001",
     title: "MIDNIGHT HOUR BROADCAST",
     source: "USER-SUPPLIED ORIGINAL // SOURCE DATE UNKNOWN",
@@ -64,7 +24,7 @@ export const AUDIO_RECORDINGS = Object.freeze([
     timestamp: "TIME UNKNOWN",
     date: "DATE UNKNOWN",
     durationSeconds: 41.482449,
-    unlockCondition: "game-started",
+    unlockCondition: "cam01-visited",
   },
   {
     id: "ORIGINAL-AUD-003",
@@ -74,7 +34,7 @@ export const AUDIO_RECORDINGS = Object.freeze([
     timestamp: "TIME UNKNOWN",
     date: "DATE UNKNOWN",
     durationSeconds: 28.081633,
-    unlockCondition: "game-started",
+    unlockCondition: "cam02-reflection",
   },
   {
     id: "ORIGINAL-AUD-004",
@@ -84,7 +44,7 @@ export const AUDIO_RECORDINGS = Object.freeze([
     timestamp: "TIME UNKNOWN",
     date: "DATE UNKNOWN",
     durationSeconds: 12.199184,
-    unlockCondition: "game-started",
+    unlockCondition: "cam03-contact",
   },
   {
     id: "ORIGINAL-AUD-005",
@@ -94,7 +54,7 @@ export const AUDIO_RECORDINGS = Object.freeze([
     timestamp: "TIME UNKNOWN",
     date: "DATE UNKNOWN",
     durationSeconds: 10.553469,
-    unlockCondition: "game-started",
+    unlockCondition: "cam03-contact",
   },
 ]);
 export const VIDEO_RECORDINGS = Object.freeze([
@@ -140,7 +100,11 @@ const FILE_VIEWER_APPLICATIONS = Object.freeze({
 });
 
 const cameraIdSet = new Set(CONSOLE_CAMERA_IDS);
-const audioRecordingIdSet = new Set(AUDIO_RECORDINGS.map(({ id }) => id));
+const LEGACY_AUDIO_RECORDING_IDS = Object.freeze(["REC-001", "REC-002", "REC-003", "REC-004"]);
+const audioRecordingIdSet = new Set([
+  ...AUDIO_RECORDINGS.map(({ id }) => id),
+  ...LEGACY_AUDIO_RECORDING_IDS,
+]);
 const transmissionIdSet = new Set([
   "node-buffer",
   "corridor-echo",

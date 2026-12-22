@@ -83,42 +83,50 @@ test("anomaly and transmission records are idempotent and bounded", () => {
 });
 
 test("archive recordings are unique, real media files with staged unlocks and persisted listen state", () => {
-  assert.equal(AUDIO_RECORDINGS.length, 9);
+  assert.equal(AUDIO_RECORDINGS.length, 5);
   assert.equal(new Set(AUDIO_RECORDINGS.map(({ src }) => src)).size, AUDIO_RECORDINGS.length);
-  assert.ok(AUDIO_RECORDINGS.every(({ src, source }) => src.startsWith("/audio/recordings/") && !/CAM_0[123].*(MIC|AMBIENCE)/i.test(source)));
+  assert.ok(AUDIO_RECORDINGS.every(({ src, source }) => src.startsWith("/audio/recordings/original/") && !/CAM_0[123].*(MIC|AMBIENCE)/i.test(source)));
 
   const earlyStory = { gameStarted: true, cameraViews: [], cameraEvidence: [] };
   const early = getAvailableAudioRecordings(earlyStory, createConsoleState());
   assert.deepEqual(
     early.filter(({ unlocked }) => unlocked).map(({ id }) => id),
-    ["REC-001", "ORIGINAL-AUD-001", "ORIGINAL-AUD-002", "ORIGINAL-AUD-003", "ORIGINAL-AUD-004", "ORIGINAL-AUD-005"],
+    ["ORIGINAL-AUD-001"],
   );
 
   const afterCamera01 = getAvailableAudioRecordings({ ...earlyStory, cameraViews: ["01"] }, createConsoleState());
   assert.deepEqual(
     afterCamera01.filter(({ unlocked }) => unlocked).map(({ id }) => id),
-    ["REC-001", "REC-002", "ORIGINAL-AUD-001", "ORIGINAL-AUD-002", "ORIGINAL-AUD-003", "ORIGINAL-AUD-004", "ORIGINAL-AUD-005"],
+    ["ORIGINAL-AUD-001", "ORIGINAL-AUD-002"],
   );
   const afterReflection = getAvailableAudioRecordings({
     ...earlyStory,
     cameraViews: ["01", "02"],
     cameraEvidence: ["CAM02_FALSE_REFLECTION"],
   }, createConsoleState());
-  assert.ok(afterReflection.find(({ id }) => id === "REC-003").unlocked);
-  assert.equal(afterReflection.find(({ id }) => id === "REC-004").unlocked, false);
+  assert.deepEqual(
+    afterReflection.filter(({ unlocked }) => unlocked).map(({ id }) => id),
+    ["ORIGINAL-AUD-001", "ORIGINAL-AUD-002", "ORIGINAL-AUD-003"],
+  );
   const afterContact = getAvailableAudioRecordings({
     ...earlyStory,
     cameraViews: ["01", "02", "03"],
     cameraEvidence: ["CAM02_FALSE_REFLECTION", "CAM03_ENTITY_CONTACT"],
   }, createConsoleState());
-  assert.ok(afterContact.find(({ id }) => id === "REC-004").unlocked);
+  assert.deepEqual(
+    afterContact.filter(({ unlocked }) => unlocked).map(({ id }) => id),
+    ["ORIGINAL-AUD-001", "ORIGINAL-AUD-002", "ORIGINAL-AUD-003", "ORIGINAL-AUD-004", "ORIGINAL-AUD-005"],
+  );
 
-  const listened = recordAudioRecordingPlayed(createConsoleState(), "REC-001");
+  const listened = recordAudioRecordingPlayed(
+    normalizeConsoleState({ playedAudioRecordings: ["REC-001", "REC-003"] }),
+    "ORIGINAL-AUD-001",
+  );
   const withOriginal = recordAudioRecordingPlayed(listened, "ORIGINAL-AUD-001");
   const repeated = recordAudioRecordingPlayed(withOriginal, "ORIGINAL-AUD-001");
-  assert.deepEqual(repeated.playedAudioRecordings, ["REC-001", "ORIGINAL-AUD-001"]);
+  assert.deepEqual(repeated.playedAudioRecordings, ["REC-001", "REC-003", "ORIGINAL-AUD-001"]);
   const storage = storageWith(JSON.stringify(withOriginal));
-  assert.deepEqual(loadConsoleState(storage).state.playedAudioRecordings, ["REC-001", "ORIGINAL-AUD-001"]);
+  assert.deepEqual(loadConsoleState(storage).state.playedAudioRecordings, ["REC-001", "REC-003", "ORIGINAL-AUD-001"]);
   assert.deepEqual(
     normalizeConsoleState({ readTransmissions: ["node-buffer"] }).playedAudioRecordings,
     [],
@@ -127,8 +135,9 @@ test("archive recordings are unique, real media files with staged unlocks and pe
 });
 
 test("user-supplied audio and video catalogs point to distinct original media in public assets", () => {
-  const originalAudio = AUDIO_RECORDINGS.filter(({ id }) => id.startsWith("ORIGINAL-AUD-"));
+  const originalAudio = AUDIO_RECORDINGS;
   assert.equal(originalAudio.length, 5);
+  assert.ok(originalAudio.every(({ src }) => !/\/rec-00[1-4]-/.test(src)));
   assert.deepEqual(originalAudio.map(({ durationSeconds }) => Math.round(durationSeconds)), [9, 41, 28, 12, 11]);
   assert.equal(new Set(AUDIO_RECORDINGS.map(({ src }) => src)).size, AUDIO_RECORDINGS.length);
   for (const recording of originalAudio) {

@@ -1,4 +1,4 @@
 - [Mobile Lighthouse variance](lighthouse-mobile-variance.md) — compare repeated production-build mobile runs; TBT can vary while LCP and CLS stay steady.
 - [Archive voice recordings](archive-voice-recordings.md) — the standalone archive clips use original synthesized dialogue, not camera ambience or human performances.
-- [Supplied recordings](supplied-recordings.md) — add user-uploaded media with new IDs; preserve legacy audio IDs and mark unknown capture dates honestly.
+- [Supplied recordings](supplied-recordings.md) — show the five supplied MP3s; retain legacy IDs only for save compatibility and keep unknown dates honest.
 - [Archive read-state migration](archive-read-state-migration.md) — keep real file opens separate from story flags while migrating old saves without relocking prior progress.

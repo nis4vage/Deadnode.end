@@ -76,7 +76,7 @@ test("all eight original soundtrack and ambient MP3 assets exist in public/audio
 });
 
 test("each archive recording has a distinct playable MP3 file", () => {
-  assert.equal(AUDIO_RECORDINGS.length, 9);
+  assert.equal(AUDIO_RECORDINGS.length, 5);
   const sources = new Set();
   const digests = new Set();
   for (const recording of AUDIO_RECORDINGS) {
