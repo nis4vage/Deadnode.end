@@ -2204,14 +2204,14 @@ const CAMERA_EVENT_SFX = {
     light: "cameraMalfunction",
     shadow: "anomalyFootsteps",
     environment: "anomalyMetallic",
-    silhouette: "anomalyRadioWhisper",
+    silhouette: "anomalyFootsteps",
   },
   "02": {
     light: "systemAlert",
     signal: "cameraMalfunction",
-    environment: "anomalyMetallic",
-    reflection: "anomalyRadioWhisper",
-    silhouette: "anomalyFootsteps",
+    environment: "anomalyRadioWhisper",
+    reflection: "anomalyMetallic",
+    silhouette: "anomalyRadioWhisper",
   },
   "03": {
     environment: "cameraMalfunction",
@@ -2222,8 +2222,21 @@ const CAMERA_EVENT_SFX = {
 };
 const CAMERA_PEAK_JUMPSCARE_SFX = {
   "01": { anomalyId: "01-v2-silhouette", sfx: "anomalyFootsteps" },
-  "02": { anomalyId: "02-v2-silhouette", sfx: "anomalyMetallic" },
+  "02": { anomalyId: "02-v2-silhouette", sfx: "anomalyRadioWhisper" },
 };
+const CCTV_SFX_PRELOAD_KEYS = [...new Set([
+  ...Object.values(CAMERA_EVENT_SFX).flatMap((events) => Object.values(events)),
+  ...Object.values(CAMERA_PEAK_JUMPSCARE_SFX).map(({ sfx }) => sfx),
+  "camera03Jumpscare",
+])];
+
+function preloadCameraSoundEffects() {
+  return soundtrack.preloadSfx(CCTV_SFX_PRELOAD_KEYS).then((results) => {
+    const failed = results.filter((result) => !result.ok);
+    if (failed.length) console.error("CCTV audio failed to preload", failed);
+    return results;
+  });
+}
 
 const ENDING_PRESENTATIONS = {
   "RESCUE NISA": {
@@ -2725,10 +2738,30 @@ function applyCameraGlitch({ active, topPercent, heightPx, intensity }) {
 function handleCameraScarePhase({ cameraId, phase, timestamp }) {
   if (cameraId !== "03" || !activeCameraFeed || activeCameraFeed.id !== cameraId || !serverCameraStage) return;
   const scene = CAMERA_SCENES[cameraId];
+  if (phase === "tension") {
+    soundtrack.stopSfx([
+      "cameraMalfunction",
+      "anomalyFootsteps",
+      "anomalyMetallic",
+      "anomalyRadioWhisper",
+      "systemAlert",
+    ]);
+    soundtrack.playSfx("cameraMalfunction", { gain: 0.42, cooldownMs: 0 });
+    return;
+  }
+  if (phase === "cancelled") {
+    soundtrack.stopSfx([
+      "cameraMalfunction",
+      "anomalyFootsteps",
+      "anomalyMetallic",
+      "anomalyRadioWhisper",
+      "systemAlert",
+    ]);
+    return;
+  }
   if (phase === "blackout") {
     serverCameraStage.classList.remove("cctv-stage--scare-reveal");
     serverCameraStage.classList.add("cctv-stage--scare-blackout");
-    soundtrack.playSfx("cameraMalfunction", { gain: 0.74, cooldownMs: 300 });
     return;
   }
   if (phase === "reveal") {
@@ -2759,11 +2792,24 @@ function handleCameraScarePhase({ cameraId, phase, timestamp }) {
       "anomalyMetallic",
       "anomalyRadioWhisper",
       "systemAlert",
+      "camera03Jumpscare",
       "openingJumpscare",
       "endingJumpscare",
     ]);
     activeCameraJumpSfx = null;
-    soundtrack.playSfx("camera03Jumpscare", { allowWhileSilenced: true, gain: 0.84, cooldownMs: 0 });
+    soundtrack.playSfx("camera03Jumpscare", {
+      gain: 0.84,
+      cooldownMs: 0,
+      onEnded: () => {
+        if (
+          !activeCameraFeed
+          || activeCameraFeed.id !== "03"
+          || !activeCameraFeed.scareTriggered
+          || !serverStoryState.camera03ScarePlayed
+        ) return;
+        soundtrack.playSfx("anomalyRadioWhisper", { gain: 0.24, cooldownMs: 0 });
+      },
+    });
     appendServerTerminalLine(scene.scareAlert, "red");
     appendServerTerminalLine(scene.clue, "red");
     appendServerTerminalLine("EVIDENCE ARCHIVED // CAMERA 03 CONTACT EVENT.", "ok");
@@ -2776,7 +2822,6 @@ function handleCameraScarePhase({ cameraId, phase, timestamp }) {
     return;
   }
   if (phase === "done") {
-    soundtrack.stopSfx(["camera03Jumpscare"]);
     serverCameraStage.classList.remove("cctv-stage--scare-blackout", "cctv-stage--scare-reveal");
     camera03ScareOverlay.dataset.phase = "done";
     hideCamera03ScareOverlay();
@@ -2841,7 +2886,7 @@ function renderCameraFeed(feed) {
     if (group) group.hidden = id !== feed.id;
   }
 
-  horrorAudio.playCameraStageCue(feed.id, feed.stage === 1 ? 1 : 2);
+  void preloadCameraSoundEffects();
   soundtrack.setCameraAmbience(feed.id);
   soundtrack.playSfx("cameraSwitch", { gain: 0.62, cooldownMs: 120 });
   let cameraVisitCompletionSent = false;
@@ -2901,8 +2946,8 @@ function renderCameraFeed(feed) {
               "systemAlert",
             ]);
             activeCameraJumpSfx = peakScare.sfx;
-            soundtrack.playSfx(peakScare.sfx, { allowWhileSilenced: true, gain: 0.72, cooldownMs: 0 });
-          } else {
+            soundtrack.playSfx(peakScare.sfx, { gain: 0.72, cooldownMs: 0 });
+          } else if (!activeCameraFeed.scareTriggered) {
             const anomalySfx = CAMERA_EVENT_SFX[feed.id]?.[kind] ?? CAMERA_ANOMALY_SFX[feed.id];
             if (anomalySfx) soundtrack.playSfx(anomalySfx, { gain: 0.38, cooldownMs: 420 });
           }
@@ -2960,6 +3005,7 @@ function pauseCameraPlayback() {
     "anomalyFootsteps",
     "anomalyMetallic",
     "anomalyRadioWhisper",
+    "systemAlert",
   ]);
   activeCameraJumpSfx = null;
   updateCameraPlaybackControls();
@@ -3313,6 +3359,7 @@ connectBtn.addEventListener("click", () => {
   connecting = true;
   if (!soundEnabled) setSoundEnabled(true, { feedback: false });
   soundtrack.unlock();
+  void preloadCameraSoundEffects();
   horrorAudio.playInteractionCue("panelOpen");
   soundtrack.playSfx("serverStartup", { gain: 0.7, cooldownMs: 300 });
   soundtrack.setScene("connecting", { fadeMs: 650, tension: 0.05 });

@@ -22,6 +22,23 @@ function createFakeAudioEnv() {
       currentTime: 0,
       playCount: 0,
       pauseCount: 0,
+      readyState: 3,
+      preload: "none",
+      listeners: new Map(),
+      addEventListener(type, listener) {
+        const listeners = this.listeners.get(type) ?? new Set();
+        listeners.add(listener);
+        this.listeners.set(type, listeners);
+      },
+      removeEventListener(type, listener) {
+        this.listeners.get(type)?.delete(listener);
+      },
+      dispatch(type) {
+        for (const listener of [...(this.listeners.get(type) ?? [])]) listener();
+      },
+      load() {
+        this.loadCount = (this.loadCount ?? 0) + 1;
+      },
       play() {
         this.paused = false;
         this.ended = false;
@@ -294,6 +311,7 @@ test("SFX channel enforces independent volume, anti-overlap deduplication, jumps
   mgr.setSilenced(true);
   assert.equal(switchEl.paused, true);
   assert.equal(mgr.playSfx("systemAlert", { cooldownMs: 0 }), false);
+  assert.equal(mgr.playSfx("camera03Jumpscare", { cooldownMs: 0 }), false, "CCTV scares respect the mute setting");
   assert.equal(mgr.playSfx("openingJumpscare", { allowWhileSilenced: true, cooldownMs: 0 }), true);
   const openingEl = env.created.find((el) => el.src === SFX_TRACKS.openingJumpscare);
   assert.ok(openingEl && !openingEl.paused);
@@ -303,6 +321,42 @@ test("SFX channel enforces independent volume, anti-overlap deduplication, jumps
 
   mgr.dispose();
   assert.equal(env.intervals.size, 0);
+});
+
+test("CCTV MP3s preload before their event and aftermath callbacks are cancelled on stop", async () => {
+  const env = createFakeAudioEnv();
+  const mgr = createSoundtrackManager({
+    isEnabled: () => true,
+    createAudio: env.createAudio,
+    setIntervalFn: env.setIntervalFn,
+    clearIntervalFn: env.clearIntervalFn,
+  });
+  mgr.unlock();
+
+  const loaded = await mgr.preloadSfx(["cameraMalfunction", "camera03Jumpscare", "anomalyRadioWhisper"]);
+  assert.equal(loaded.length, 3);
+  assert.ok(loaded.every((item) => item.ok));
+  assert.ok(env.created
+    .filter((audio) => Object.values(SFX_TRACKS).includes(audio.src))
+    .every((audio) => audio.preload === "auto"));
+
+  let aftermathCount = 0;
+  assert.equal(mgr.playSfx("camera03Jumpscare", {
+    cooldownMs: 0,
+    onEnded: () => { aftermathCount += 1; },
+  }), true);
+  const scare = env.created.find((audio) => audio.src === SFX_TRACKS.camera03Jumpscare);
+  scare.dispatch("ended");
+  assert.equal(aftermathCount, 1, "the aftermath runs once after the real scare MP3 ends");
+
+  mgr.playSfx("camera03Jumpscare", {
+    cooldownMs: 0,
+    onEnded: () => { aftermathCount += 1; },
+  });
+  mgr.stopSfx(["camera03Jumpscare"]);
+  scare.dispatch("ended");
+  assert.equal(aftermathCount, 1, "stopping on camera change cancels the pending aftermath");
+  mgr.dispose();
 });
 
 test("audio recording playback uses real SFX assets and stops before another effect can overlap", () => {

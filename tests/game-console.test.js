@@ -106,23 +106,31 @@ test("opening and Camera 03 scare images are contained in their CCTV monitor/fee
   assert.match(main, /playSfx\("openingJumpscare", \{ allowWhileSilenced: true/);
   assert.match(main, /onImpact: \(\) => \{[\s\S]*?playSfx\("openingJumpscare"/);
   assert.match(main, /stopSfx\(\[[\s\S]*?"systemAlert"[\s\S]*?"openingJumpscare"[\s\S]*?"endingJumpscare"[\s\S]*?\]\);\s+activeCameraJumpSfx = null;\s+soundtrack\.playSfx\("camera03Jumpscare"/);
-  assert.match(main, /soundtrack\.playSfx\("camera03Jumpscare", \{ allowWhileSilenced: true/);
+  assert.match(main, /soundtrack\.playSfx\("camera03Jumpscare", \{[\s\S]*?onEnded:[\s\S]*?playSfx\("anomalyRadioWhisper"/);
+  assert.doesNotMatch(main, /playSfx\("camera03Jumpscare", \{ allowWhileSilenced: true/);
+  assert.doesNotMatch(main, /horrorAudio\.playCameraStageCue\(feed\.id/);
 });
 
-test("CAM01 and CAM02 peaks use distinct existing non-scream cues that stop with their events", () => {
+test("CAM01 and CAM02 peaks use distinct original non-scream MP3 cues that stop with their events", () => {
   const soundtrack = readFileSync(new URL("../soundtrack-manager.js", import.meta.url), "utf8");
   const styles = readFileSync(new URL("../style.css", import.meta.url), "utf8");
   assert.match(main, /"01": \{ anomalyId: "01-v2-silhouette", sfx: "anomalyFootsteps" \}/);
-  assert.match(main, /"02": \{ anomalyId: "02-v2-silhouette", sfx: "anomalyMetallic" \}/);
+  assert.match(main, /"02": \{ anomalyId: "02-v2-silhouette", sfx: "anomalyRadioWhisper" \}/);
   assert.match(soundtrack, /anomalyFootsteps: "\/audio\/sfx\/anomaly-footsteps\.mp3"/);
   assert.match(soundtrack, /anomalyMetallic: "\/audio\/sfx\/anomaly-metallic\.mp3"/);
+  assert.match(soundtrack, /anomalyRadioWhisper: "\/audio\/sfx\/anomaly-radio-whisper\.mp3"/);
   assert.doesNotMatch(
     main.match(/const CAMERA_PEAK_JUMPSCARE_SFX = \{[\s\S]*?\n\};/)?.[0] ?? "",
     /openingJumpscare|endingJumpscare/,
   );
   assert.match(main, /peakScare\?\.anomalyId === anomalyId[\s\S]*?playSfx\(peakScare\.sfx/);
+  assert.doesNotMatch(
+    main.match(/const CAMERA_PEAK_JUMPSCARE_SFX = \{[\s\S]*?\n\};[\s\S]*?onAnomalyChange:[\s\S]*?\n\s+\},\n\s+onStateChange/)?.[0] ?? "",
+    /allowWhileSilenced:\s*true/,
+  );
   assert.match(main, /if \(activeCameraJumpSfx\) \{\s+soundtrack\.stopSfx\(\[activeCameraJumpSfx\]\)/);
-  assert.match(main, /phase === "done"[\s\S]*?stopSfx\(\["camera03Jumpscare"\]\)/);
+  assert.match(main, /phase === "done"[\s\S]*?hideCamera03ScareOverlay\(\)/);
+  assert.doesNotMatch(main, /phase === "done"[\s\S]*?stopSfx\(\["camera03Jumpscare"\]\)/);
   for (const sound of ["openingJumpscare", "endingJumpscare", "camera03Jumpscare"]) {
     assert.match(soundtrack, new RegExp(`${sound}: \"/audio/sfx/[^\\\"]+\\.mp3\"`));
   }
@@ -130,6 +138,19 @@ test("CAM01 and CAM02 peaks use distinct existing non-scream cues that stop with
   assert.match(styles, /data-off-camera-reveal="corridor-door"/);
   assert.match(styles, /data-off-camera-reveal="landing-lights"/);
   assert.match(styles, /data-off-camera-reveal="yard-reflection"/);
+});
+
+test("Camera 03 has pre-roll, synchronized impact, non-overlapping aftermath, and real SFX preloading", () => {
+  const animator = readFileSync(new URL("../cctv-animator.js", import.meta.url), "utf8");
+  const soundtrack = readFileSync(new URL("../soundtrack-manager.js", import.meta.url), "utf8");
+  assert.match(animator, /tensionMs:\s*1100/);
+  assert.match(animator, /phase:\s*"tension"/);
+  assert.match(animator, /phase:\s*"cancelled"/);
+  assert.match(main, /phase === "tension"[\s\S]*?playSfx\("cameraMalfunction"/);
+  assert.match(main, /camera03ScareOverlay\.dataset\.phase = "reveal";[\s\S]*?playSfx\("camera03Jumpscare"/);
+  assert.match(soundtrack, /function preloadSfx\(keys/);
+  assert.match(soundtrack, /audio\.readyState >= 2/);
+  assert.match(soundtrack, /onEnded = null/);
 });
 
 test("camera switches stop transient sounds and progress events persist for the hidden camera", () => {

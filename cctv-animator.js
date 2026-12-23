@@ -128,6 +128,7 @@ export const CAMERA_PROFILES = {
     glitchInterval: { 1: [6000, 9200], 2: [2200, 4200] },
     scare: {
       delayMs: 7600,
+      tensionMs: 1100,
       blackoutMs: 160,
       revealMs: 1250,
     },
@@ -177,6 +178,7 @@ export function createCctvAnimator({
   let clockIntervalId = null;
   let glitchTimeoutId = null;
   let glitchClearTimeoutId = null;
+  let scareTensionTimeoutId = null;
   let scareDelayTimeoutId = null;
   let scareRevealTimeoutId = null;
   let scareFinishTimeoutId = null;
@@ -200,6 +202,10 @@ export function createCctvAnimator({
   }
 
   function clearScareTimers() {
+    if (scareTensionTimeoutId !== null) {
+      clearTimeoutFn(scareTensionTimeoutId);
+      scareTensionTimeoutId = null;
+    }
     if (scareDelayTimeoutId !== null) {
       clearTimeoutFn(scareDelayTimeoutId);
       scareDelayTimeoutId = null;
@@ -311,8 +317,26 @@ export function createCctvAnimator({
     if (!profile) return;
     const { delayMs, blackoutMs, revealMs } = profile.scare;
     const effectiveDelay = reducedMotion ? 900 : delayMs;
+    const effectiveTension = Math.min(
+      effectiveDelay,
+      Math.max(0, Math.floor(Number(profile.scare.tensionMs) || 0)),
+    );
     const effectiveBlackout = reducedMotion ? 320 : blackoutMs;
     const effectiveReveal = reducedMotion ? 900 : revealMs;
+
+    if (effectiveTension > 0) {
+      scareTensionTimeoutId = setTimeoutFn(() => {
+        scareTensionTimeoutId = null;
+        if (!isRunning() || !scarePending || scarePhase !== "idle") return;
+        scarePhase = "tension";
+        callbacks.onScarePhase?.({
+          cameraId,
+          phase: "tension",
+          timestamp: formatTimestampSeconds(baseSeconds + elapsedSeconds),
+          elapsedSeconds,
+        });
+      }, Math.max(0, effectiveDelay - effectiveTension));
+    }
 
     scareDelayTimeoutId = setTimeoutFn(() => {
       scareDelayTimeoutId = null;
@@ -362,7 +386,16 @@ export function createCctvAnimator({
     if (!isRunning()) {
       clearClock();
       clearGlitchTimers();
-      if (scarePhase === "idle") clearScareTimers();
+      if (scarePhase === "tension") {
+        clearScareTimers();
+        scarePhase = "idle";
+        callbacks.onScarePhase?.({
+          cameraId,
+          phase: "cancelled",
+          timestamp: formatTimestampSeconds(baseSeconds + elapsedSeconds),
+          elapsedSeconds,
+        });
+      } else if (scarePhase === "idle") clearScareTimers();
       callbacks.onGlitch?.({ cameraId, active: false });
       callbacks.onStateChange?.(getState());
       return;

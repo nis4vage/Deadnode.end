@@ -208,20 +208,28 @@ test("only Camera 03 visit 02 runs the one-time scare sequence", () => {
     onScarePhase: (evt) => phases.push(evt.phase),
   });
   assert.equal(animator.getState().scarePending, true);
-  assert.equal(timers.timeouts.size, 1);
+  assert.equal(timers.timeouts.size, 2, "the tension cue is scheduled ahead of the blackout");
   animator.pause();
-  assert.equal(timers.timeouts.size, 0, "pausing before the event clears its pending timer");
+  assert.equal(timers.timeouts.size, 0, "pausing before the event clears both pending scare timers");
   animator.resume();
-  assert.equal(timers.timeouts.size, 1, "resume schedules the pending event once");
+  assert.equal(timers.timeouts.size, 2, "resume schedules the pending event once");
   timers.flushNextTimeout();
-  assert.deepEqual(phases, ["blackout"]);
+  assert.deepEqual(phases, ["tension"]);
+  animator.pause();
+  assert.deepEqual(phases, ["tension", "cancelled"], "pausing during the build-up cancels its audio cue");
+  assert.equal(timers.timeouts.size, 0);
+  animator.resume();
   timers.flushNextTimeout();
-  assert.deepEqual(phases, ["blackout", "reveal"]);
+  assert.deepEqual(phases, ["tension", "cancelled", "tension"]);
   timers.flushNextTimeout();
-  assert.deepEqual(phases, ["blackout", "reveal", "done"]);
+  assert.deepEqual(phases, ["tension", "cancelled", "tension", "blackout"]);
+  timers.flushNextTimeout();
+  assert.deepEqual(phases, ["tension", "cancelled", "tension", "blackout", "reveal"]);
+  timers.flushNextTimeout();
+  assert.deepEqual(phases, ["tension", "cancelled", "tension", "blackout", "reveal", "done"]);
   animator.pause();
   animator.resume();
-  assert.deepEqual(phases, ["blackout", "reveal", "done"], "pause/resume after the scare does not retrigger it");
+  assert.deepEqual(phases, ["tension", "cancelled", "tension", "blackout", "reveal", "done"], "pause/resume after the scare does not retrigger it");
   animator.stop();
 });
 

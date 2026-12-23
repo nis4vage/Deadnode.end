@@ -132,6 +132,8 @@ export function createSoundtrackManager({
   createAudio = defaultCreateAudio,
   setIntervalFn = (fn, ms) => globalThis.setInterval(fn, ms),
   clearIntervalFn = (id) => globalThis.clearInterval(id),
+  setTimeoutFn = (fn, ms) => globalThis.setTimeout(fn, ms),
+  clearTimeoutFn = (id) => globalThis.clearTimeout(id),
   fadeStepMs = 30,
   defaultFadeMs = 900,
 } = {}) {
@@ -424,7 +426,68 @@ export function createSoundtrackManager({
     return audio;
   }
 
-  function playSfx(key, { gain = 0.82, cooldownMs = 140, allowWhileSilenced = false } = {}) {
+  function clearSfxEndedHandler(audio) {
+    if (!audio?._sfxEndedListener) return;
+    audio.removeEventListener?.("ended", audio._sfxEndedListener);
+    audio._sfxEndedListener = null;
+    audio._sfxOnEnded = null;
+  }
+
+  function preloadSfx(keys, { timeoutMs = 12000 } = {}) {
+    const requested = [...new Set((Array.isArray(keys) ? keys : [keys]).filter(Boolean))];
+    return Promise.all(requested.map((key) => new Promise((resolve) => {
+      const audio = getOrCreateSfx(key);
+      if (!audio) {
+        resolve({ key, src: SFX_TRACKS[key] ?? null, ok: false, error: new Error("Unknown sound effect") });
+        return;
+      }
+      audio.preload = "auto";
+      if (audio.readyState >= 2) {
+        resolve({ key, src: SFX_TRACKS[key], ok: true, audio });
+        return;
+      }
+
+      let settled = false;
+      let timeoutId = null;
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        if (timeoutId !== null) clearTimeoutFn(timeoutId);
+        audio.removeEventListener?.("canplay", onReady);
+        audio.removeEventListener?.("error", onError);
+        resolve(result);
+      };
+      const onReady = () => finish({ key, src: SFX_TRACKS[key], ok: true, audio });
+      const onError = () => finish({
+        key,
+        src: SFX_TRACKS[key],
+        ok: false,
+        error: new Error(audio.error?.message || `Audio media error ${audio.error?.code ?? "unknown"}`),
+      });
+
+      audio.addEventListener?.("canplay", onReady, { once: true });
+      audio.addEventListener?.("error", onError, { once: true });
+      timeoutId = setTimeoutFn(() => finish({
+        key,
+        src: SFX_TRACKS[key],
+        ok: false,
+        error: new Error("Timed out while loading sound effect"),
+      }), timeoutMs);
+      try {
+        audio.load?.();
+      } catch (error) {
+        finish({ key, src: SFX_TRACKS[key], ok: false, error });
+      }
+      if (audio.readyState >= 2) onReady();
+    })));
+  }
+
+  function playSfx(key, {
+    gain = 0.82,
+    cooldownMs = 140,
+    allowWhileSilenced = false,
+    onEnded = null,
+  } = {}) {
     if (!isEnabled() || suspended) return false;
     if (silenced && !allowWhileSilenced) return false;
     if (!SFX_TRACKS[key]) return false;
@@ -444,7 +507,25 @@ export function createSoundtrackManager({
     } catch {
       /* ignore seek errors before metadata loads */
     }
-    return safePlay(audio);
+    clearSfxEndedHandler(audio);
+    if (typeof onEnded === "function" && typeof audio.addEventListener === "function") {
+      const endedListener = () => {
+        if (audio._sfxOnEnded !== onEnded) return;
+        clearSfxEndedHandler(audio);
+        onEnded();
+      };
+      audio._sfxOnEnded = onEnded;
+      audio._sfxEndedListener = endedListener;
+      audio.addEventListener("ended", endedListener, { once: true });
+    }
+    const started = safePlay(audio);
+    if (!started) clearSfxEndedHandler(audio);
+    else {
+      audio._lastPlayPromise?.then((result) => {
+        if (!result.ok) clearSfxEndedHandler(audio);
+      });
+    }
+    return started;
   }
 
   function playRecording(key, { src = null, gain = 0.64 } = {}) {
@@ -539,6 +620,7 @@ export function createSoundtrackManager({
       ? keys.map((k) => [k, sfxPool.get(k)]).filter(([, el]) => Boolean(el))
       : [...sfxPool.entries()];
     for (const [, audio] of entries) {
+      clearSfxEndedHandler(audio);
       try {
         audio.pause();
         if ("currentTime" in audio) audio.currentTime = 0;
@@ -647,6 +729,7 @@ export function createSoundtrackManager({
     setMusicVolume,
     setAmbientVolume,
     setSfxVolume,
+    preloadSfx,
     playSfx,
     playRecording,
     stopRecording,
