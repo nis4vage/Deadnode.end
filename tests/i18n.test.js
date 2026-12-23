@@ -6,7 +6,11 @@ import {
   LANGUAGE_STORAGE_KEY,
   saveLanguage,
   t,
+  translateArchiveDocumentContent,
+  translateArchiveDocumentMetadata,
+  translateAudioRecordingTitle,
   translateStoryText,
+  translateTransmissionTitle,
   UI_TEXT,
 } from "../i18n.js";
 import {
@@ -115,6 +119,54 @@ test("all static localization keys in the page have Turkish and English values",
   }
   for (const audioKey of ["modal.audioPending", "modal.audioReady", "modal.audioFailed", "modal.audioRetry"]) {
     assert.ok(UI_TEXT[audioKey], `missing connection-audio translation: ${audioKey}`);
+  }
+});
+
+test("the three visible story documents and recording titles are localized without renaming files", () => {
+  const documents = [
+    ["personnel-disappearance", "PERSONNEL_DISAPPEARANCE.pdf", "Operator 57 Disappearance Review", "kayboluş incelemesi"],
+    ["surveillance-log-004", "SURVEILLANCE_LOG_004.log", "Cross-Camera Timeline", "gözetim günlüğü"],
+    ["mirror-map", "MIRROR_MAP.txt", "Mirror Route Table", "rota tablosu"],
+  ];
+  for (const [id, fileName, title, translatedText] of documents) {
+    const source = "original file content remains unchanged";
+    assert.equal(translateArchiveDocumentContent(id, source, "en"), source);
+    assert.match(translateArchiveDocumentContent(id, source, "tr").toLocaleLowerCase("tr"), new RegExp(translatedText, "i"));
+    const documentRecord = { id, fileName, title };
+    assert.equal(translateArchiveDocumentMetadata(documentRecord, "title", "en"), title);
+    assert.notEqual(translateArchiveDocumentMetadata(documentRecord, "title", "tr"), title);
+    assert.equal(documentRecord.fileName, fileName);
+  }
+
+  const audioTitles = [
+    ["ORIGINAL-AUD-001", "MIDNIGHT HOUR BROADCAST", "GECE YARISI YAYINI"],
+    ["ORIGINAL-AUD-002", "BINARY / AUMENTE...", "İKİLİ / AUMENTE..."],
+    ["ORIGINAL-AUD-003", "A RECORDING PULLED FROM THE DARK WEB", "KARANLIK AĞDAN ÇIKARILAN BİR KAYIT"],
+    ["ORIGINAL-AUD-004", "ANOTHER VICTIM", "BİR KURBAN DAHA"],
+    ["ORIGINAL-AUD-005", "SCARY VOICES ON THE PHONE", "TELEFONDAKİ KORKUNÇ SESLER"],
+  ];
+  for (const [id, source, expected] of audioTitles) {
+    assert.equal(translateAudioRecordingTitle(id, source, "en"), source);
+    assert.equal(translateAudioRecordingTitle(id, source, "tr"), expected);
+  }
+  assert.equal(translateTransmissionTitle("NISA // SERVICE CHANNEL", "tr"), "NISA // SERVİS KANALI");
+  assert.equal(translateTransmissionTitle("NISA // SERVICE CHANNEL", "en"), "NISA // SERVICE CHANNEL");
+});
+
+test("personal-file terminal messages and off-camera alerts have Turkish renderings", () => {
+  for (const source of [
+    "UNKNOWN_NODE_57 // PRIVATE ARCHIVE",
+    "CONNECTING TO PERSONAL MEMORY...",
+    "[OK] PRIVATE FILE FOUND",
+    "[OK] IMAGE DATA RESTORED",
+    "[OK] MEMORY PRESERVED",
+    "BACKGROUND MOTION // SERVICE DOOR POSITION CHANGED WHILE THE FEED WAS UNOBSERVED.",
+    "BACKGROUND ALERT // B1 LANDING LIGHTS DROPPED OUT WHILE THE FEED WAS UNOBSERVED.",
+    "BACKGROUND ALERT // UNKNOWN SOURCE SIGNAL LOST WHILE THE FEED WAS UNOBSERVED.",
+    "! ENDING COULD NOT BE LOCKED ACROSS TABS // RETRY THE DECISION.",
+  ]) {
+    assert.notEqual(translateStoryText(source, "tr"), source, source);
+    assert.equal(translateStoryText(source, "en"), source);
   }
 });
 

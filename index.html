@@ -8,7 +8,7 @@
     <meta name="robots" content="index,follow,max-image-preview:large" />
     <meta name="theme-color" content="#050505" />
     <meta name="color-scheme" content="dark" />
-    <title>DEAD NODE | Analog Horror Server Archive</title>
+    <title>DEAD NODE | Analog Korku Sunucu Arşivi</title>
     <link
       rel="preload"
       as="image"
@@ -80,8 +80,8 @@
       <div class="intro-scare__stage">
         <div class="intro-scare__monitor">
           <div class="intro-scare__monitor-bar">
-            <span>CAM_00 // SIGNAL CAPTURE</span>
-            <span>REC <i aria-hidden="true"></i></span>
+            <span data-i18n="intro.signalCapture">CAM_00 // SİNYAL YAKALAMA</span>
+            <span><span data-i18n="intro.recording">KAYIT</span> <i aria-hidden="true"></i></span>
           </div>
           <div class="intro-scare__feed">
             <div class="intro-scare__creature-wrap" aria-hidden="true">
@@ -116,10 +116,10 @@
             </div>
             <div class="intro-scare__vhs" aria-hidden="true"></div>
             <div class="intro-scare__white-flash" aria-hidden="true"></div>
-            <span class="intro-scare__osd intro-scare__osd--time">03:17:08 // BUFFER 057</span>
-            <span class="intro-scare__osd intro-scare__osd--signal">SIGNAL LOST</span>
+            <span class="intro-scare__osd intro-scare__osd--time" data-i18n="intro.buffer">03:17:08 // ÖNBELLEK 057</span>
+            <span class="intro-scare__osd intro-scare__osd--signal" data-i18n="intro.signalLost">SİNYAL KESİLDİ</span>
           </div>
-          <div class="intro-scare__monitor-foot">ARCHIVE FEED // NODE 57 // FRAME RECOVERED</div>
+          <div class="intro-scare__monitor-foot" data-i18n="intro.archiveFeed">ARŞİV AKIŞI // DÜĞÜM 57 // KARE KURTARILDI</div>
         </div>
       </div>
     </div>
@@ -336,13 +336,13 @@
         <header class="personal-terminal__topbar">
           <span class="personal-terminal__badge">
             <span class="personal-terminal__dot" aria-hidden="true"></span>
-            <span>Nisahmet🤍 // PRIVATE_NODE</span>
+            <span data-i18n="server.personalNodeLabel">Nisahmet🤍 // ÖZEL_DÜĞÜM</span>
           </span>
           <button id="personal-photo-close" class="icon-btn" type="button" data-i18n-aria="server.personalPhotoCloseAria" aria-label="Nisahmet🤍 terminalini kapat">×</button>
         </header>
 
         <div class="personal-terminal__header">
-          <p id="personal-terminal-quote" class="personal-terminal__quote">Hayattaki o kadar korkunç şeyin içinde, güzel olan tek şey.</p>
+          <p id="personal-terminal-quote" class="personal-terminal__quote" data-i18n="server.personalPhotoQuote">Hayattaki o kadar korkunç şeyin içinde, güzel olan tek şey.</p>
         </div>
 
         <div class="personal-terminal__console" role="log" aria-live="polite">
@@ -351,7 +351,7 @@
         </div>
 
         <div id="personal-terminal-actions" class="personal-terminal__actions" hidden>
-          <button id="personal-photo-reveal-btn" class="btn personal-terminal__open-btn" type="button">[ FOTOĞRAFI AÇ ]</button>
+          <button id="personal-photo-reveal-btn" class="btn personal-terminal__open-btn" type="button" data-i18n="server.personalPhotoButton">[ FOTOĞRAFI AÇ ]</button>
           <button id="personal-photo-close-btn" class="btn btn--ghost" type="button" data-i18n="server.personalPhotoClose">KAPAT</button>
         </div>
       </div>
@@ -422,20 +422,20 @@
               <section id="workspace-cameras" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-cameras" data-workspace-panel="cameras">
                 <header class="server-workspace__panel-head"><h2 data-i18n="workspace.cameras">CAMERAS</h2></header>
                 <div id="server-camera-bank" class="server-camera-bank" role="group" aria-label="Select a CCTV camera" data-i18n-aria="server.selectCamera">
-                  <button class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 01"><span>CAM 01</span><small data-i18n="workspace.camera01">SERVICE CORRIDOR</small><b id="camera-bank-status-01">NOT VISITED</b></button>
-                  <button class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 02"><span>CAM 02</span><small data-i18n="workspace.camera02">B1 STAIRWELL</small><b id="camera-bank-status-02">NOT VISITED</b></button>
-                  <button id="camera-bank-select-03" class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 03"><span>CAM 03</span><small data-i18n="workspace.camera03">UNKNOWN SOURCE</small><b id="camera-bank-status-03">SEALED</b></button>
+              <button class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 01"><span>CAM 01</span><small data-i18n="workspace.camera01">SERVİS KORİDORU</small><b id="camera-bank-status-01" data-i18n="server.notVisited">ZİYARET EDİLMEDİ</b></button>
+              <button class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 02"><span>CAM 02</span><small data-i18n="workspace.camera02">B1 MERDİVEN BOŞLUĞU</small><b id="camera-bank-status-02" data-i18n="server.notVisited">ZİYARET EDİLMEDİ</b></button>
+              <button id="camera-bank-select-03" class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 03"><span>CAM 03</span><small data-i18n="workspace.camera03">BİLİNMEYEN KAYNAK</small><b id="camera-bank-status-03" data-i18n="server.sealed">MÜHÜRLÜ</b></button>
                 </div>
               </section>
               <section id="workspace-anomalies" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-anomalies" data-workspace-panel="anomalies" hidden>
-                <header class="server-workspace__panel-head"><h2 data-i18n="server.anomalyRegister">ANOMALY REGISTER</h2><span id="workspace-anomaly-count">NO EVENTS RECORDED</span></header>
+                <header class="server-workspace__panel-head"><h2 data-i18n="server.anomalyRegister">ANOMALİ KAYDI</h2><span id="workspace-anomaly-count" data-i18n="server.noEvents">KAYITLI OLAY YOK</span></header>
                 <ol id="workspace-anomaly-log" class="server-anomaly-log" aria-live="polite"></ol>
               </section>
               <section id="workspace-files" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-files" data-workspace-panel="files" hidden>
                 <header class="server-workspace__panel-head"><h2 data-i18n="workspace.files">FILES</h2></header>
               </section>
               <section id="workspace-tracking" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-tracking" data-workspace-panel="tracking" hidden>
-                <header class="server-workspace__panel-head"><h2 data-i18n="server.entityTracking">ENTITY TRACKING</h2><span id="workspace-progress-status">LOCAL SAVE</span></header>
+                <header class="server-workspace__panel-head"><h2 data-i18n="server.entityTracking">VARLIK TAKİBİ</h2><span id="workspace-progress-status" data-i18n="server.localSave">YEREL KAYIT</span></header>
                 <dl id="workspace-system-readout" class="server-system-readout"></dl>
                 <div id="server-tracking-panel"></div>
                 <section id="investigation-puzzles" class="investigation-puzzles" aria-labelledby="investigation-puzzles-title" hidden>
@@ -466,7 +466,7 @@
                     <div id="server-audio-recording-list" class="server-audio-recording-list"></div>
                   </section>
                   <details class="recording-mixer">
-                  <summary>MONITOR OUTPUT // VOLUME</summary>
+                  <summary data-i18n="server.monitorOutput">MONİTÖR ÇIKIŞI // SES DÜZEYİ</summary>
                   <div id="server-audio-panel" class="server-audio-panel">
                     <button id="server-sound-toggle" class="btn btn--ghost" type="button" aria-pressed="false" data-i18n="server.soundOff">SESİ AÇ</button>
                     <label class="sound-volume sound-volume--server" data-i18n-aria="server.volume" aria-label="Oyun ses düzeyi">
@@ -621,7 +621,7 @@
                 <div>
                   <h2 id="server-camera-title">CAM_01</h2>
                   <p class="server-interface__camera-visit-bar">
-                    <span id="server-camera-visit" class="server-interface__camera-visit">CAMERA 01 — VISIT 01</span>
+                    <span id="server-camera-visit" class="server-interface__camera-visit" data-i18n="server.cameraVisitDefault">CAMERA 01 — ZİYARET 01</span>
                   </p>
                 </div>
                 <span class="server-interface__camera-rec"><span></span><span id="server-camera-media-status" data-i18n="server.mediaStaticStatus">STATİK KARE</span></span>
@@ -692,7 +692,7 @@
                     <span class="cctv-anomaly cctv-cam03-creature"></span>
                   </div>
                   <div id="camera03-scare-overlay" class="camera03-scare-overlay" data-phase="idle" aria-hidden="true" hidden>
-                    <img id="camera03-scare-image" class="camera03-scare-overlay__image" src="/assets/cam03-jumpscare.webp" alt="CAM 03 unknown entity close-up" width="1375" height="588" loading="eager" decoding="async">
+                    <img id="camera03-scare-image" class="camera03-scare-overlay__image" src="/assets/cam03-jumpscare.webp" data-i18n-alt="server.camera03ScareAlt" alt="CAM 03 bilinmeyen varlık yakın plan" width="1375" height="588" loading="eager" decoding="async">
                     <span class="camera03-scare-overlay__white-flash" aria-hidden="true"></span>
                   </div>
                   <div class="server-interface__camera-scanlines" aria-hidden="true"></div>
@@ -703,7 +703,7 @@
                 </div>
               </div>
               <div class="server-interface__camera-meta">
-                <span id="server-camera-frame">FRAME 0000</span>
+                <span id="server-camera-frame">KARE 0000</span>
               </div>
               <div class="server-interface__camera-controls" role="group" data-i18n-aria="server.cameraControls" aria-label="CCTV oynatma kontrolleri">
                 <button id="camera-play-btn" class="btn btn--ghost" type="button" data-i18n="server.play">OYNAT</button>
@@ -740,8 +740,8 @@
       </section>
       <section id="archive-document-viewer" class="archive-viewer computer-app" aria-labelledby="archive-viewer-title" hidden>
         <header class="computer-app__titlebar">
-          <div class="computer-app__brand"><span id="archive-viewer-app">DOCUMENT VIEWER</span><span id="archive-viewer-meta" class="archive-viewer__meta"></span></div>
-          <h2 id="archive-viewer-title">DOCUMENT</h2>
+          <div class="computer-app__brand"><span id="archive-viewer-app" data-i18n="archive.documentViewer">BELGE GÖRÜNTÜLEYİCİSİ</span><span id="archive-viewer-meta" class="archive-viewer__meta"></span></div>
+          <h2 id="archive-viewer-title" data-i18n="archive.document">BELGE</h2>
           <button id="archive-viewer-close" class="file-manager__window-close" type="button" aria-label="Close document window" data-i18n-aria="archive.closeDocument">×</button>
         </header>
         <div id="archive-viewer-content" class="archive-viewer__content"></div>

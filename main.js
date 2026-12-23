@@ -29,6 +29,7 @@ import {
   CORE_STORY_DOCUMENT_IDS,
   VISIBLE_ARCHIVE_DOCUMENT_IDS,
   getArchiveLoadErrorKey,
+  getArchiveDocument,
   getArchiveDocumentStatus,
   renderArchiveTextContent,
 } from "./document-archive.js";
@@ -43,7 +44,11 @@ import {
   localizeDom,
   saveLanguage,
   t,
+  translateArchiveDocumentContent,
+  translateArchiveDocumentMetadata,
+  translateAudioRecordingTitle,
   translateStoryText,
+  translateTransmissionTitle,
 } from "./i18n.js";
 import { getGa4Consent, initializeGa4, setGa4Consent } from "./ga4-analytics.js";
 import {
@@ -860,6 +865,7 @@ let fileManagerFolder = [];
 let selectedArchiveId = null;
 let selectedArchiveAt = 0;
 let archiveViewerLoadToken = 0;
+let activeArchiveDocumentId = null;
 let openTransmissionId = null;
 let cameraReturnTab = null;
 let activeRecordingPlayback = null;
@@ -1494,7 +1500,9 @@ async function playSelectedVideo() {
   try {
     await videoPlayer.play();
   } catch (error) {
-    videoViewerStatus.textContent = `PLAYBACK BLOCKED // ${error?.name ?? "RETRY"}`;
+    videoViewerStatus.textContent = t("recordings.playbackBlocked", currentLanguage, {
+      reason: error?.name ?? t("recordings.retry", currentLanguage),
+    });
     updateVideoViewerControls();
   }
 }
@@ -1516,7 +1524,7 @@ async function enterVideoFullscreen() {
       throw new Error("Fullscreen is unavailable");
     }
   } catch {
-    videoViewerStatus.textContent = "FULLSCREEN UNAVAILABLE // USE THE VIDEO CONTROLS";
+    videoViewerStatus.textContent = t("recordings.fullscreenUnavailable", currentLanguage);
   }
 }
 
@@ -1554,7 +1562,7 @@ function renderTransmissionList() {
     const status = document.createElement("span");
     status.textContent = t(message.read ? "archive.status.read" : "archive.status.unread", currentLanguage);
     const title = document.createElement("strong");
-    title.textContent = message.title;
+    title.textContent = translateTransmissionTitle(message.title, currentLanguage);
     const time = document.createElement("small");
     time.textContent = `2026-11-04 // ${message.timestamp}`;
     button.append(status, title, time);
@@ -1567,7 +1575,7 @@ function renderTransmissionList() {
   if (selected) {
     transmissionDetail.replaceChildren();
     const title = document.createElement("h3");
-    title.textContent = selected.title;
+    title.textContent = translateTransmissionTitle(selected.title, currentLanguage);
     const metadata = document.createElement("p");
     metadata.textContent = `2026-11-04 ${selected.timestamp} // ${t("recordings.sourceUnverified", currentLanguage)}`;
     const body = document.createElement("p");
@@ -1701,10 +1709,10 @@ function renderAudioRecordingList() {
     card.dataset.recording = recording.id;
     card.dataset.locked = String(!recording.unlocked);
     const heading = document.createElement("h4");
-    heading.textContent = recording.title;
+    heading.textContent = translateAudioRecordingTitle(recording.id, recording.title, currentLanguage);
     const meta = document.createElement("p");
     meta.textContent = recording.id.startsWith("ORIGINAL-AUD-")
-      ? `${translateStoryText(recording.source, currentLanguage)} // ${t("recordings.originalFile", currentLanguage)}`
+      ? `${t("recordings.sourceOriginal", currentLanguage)} // ${t("recordings.originalFile", currentLanguage)}`
       : `${translateStoryText(recording.source, currentLanguage)} // ${recording.date} ${recording.timestamp}`;
     const status = document.createElement("span");
     status.className = "server-audio-recording__status";
@@ -1752,7 +1760,7 @@ function renderAudioRecordingList() {
     volume.step = "0.01";
     volume.value = String(getArchiveRecordingVolume(recording.id));
     volume.dataset.audioRecordingVolume = recording.id;
-    volume.setAttribute("aria-label", `${recording.title} ${t("recordings.playbackVolume", currentLanguage)}`);
+    volume.setAttribute("aria-label", `${translateAudioRecordingTitle(recording.id, recording.title, currentLanguage)} ${t("recordings.playbackVolume", currentLanguage)}`);
     volumeLabel.append(volumeText, volume);
 
     const controls = document.createElement("div");
@@ -2308,6 +2316,15 @@ function updateLocalizedDynamicText() {
   if (activeWorkspaceTab === "signal") renderTransmissionList();
   refreshCameraLanguage();
   updateAnalyticsConsentStatus();
+  if (!archiveDocumentViewer.hidden && activeArchiveDocumentId) {
+    const documentRecord = getArchiveDocument(activeArchiveDocumentId);
+    if (documentRecord) {
+      archiveViewerLoadToken += 1;
+      archiveDocumentViewer.hidden = true;
+      documentArchive.hidden = false;
+      void openArchiveDocument(documentRecord);
+    }
+  }
 }
 
 function setLanguage(language) {
@@ -3187,7 +3204,7 @@ function startPersonalTerminalAnimation() {
     PERSONAL_TERMINAL_SEQUENCE.forEach(({ text, cls }) => {
       const p = document.createElement("p");
       p.className = `personal-terminal__line ${cls}`;
-      p.textContent = text;
+      p.textContent = translateStoryText(text, currentLanguage);
       personalTerminalLines.appendChild(p);
     });
     personalTerminalActions.hidden = false;
@@ -3205,7 +3222,7 @@ function startPersonalTerminalAnimation() {
       return;
     }
     const { text, cls, pauseAfterMs } = PERSONAL_TERMINAL_SEQUENCE[lineIndex];
-    const chars = Array.from(text);
+    const chars = Array.from(translateStoryText(text, currentLanguage));
     const p = document.createElement("p");
     p.className = `personal-terminal__line ${cls}`;
     personalTerminalLines.appendChild(p);
@@ -3341,12 +3358,14 @@ function verifyConnectionAudio() {
       .map((track) => track.error?.name || "MEDIA_ERROR")
       .join(", ") || "MEDIA_ERROR";
     setConnectionAudioFeedback("modal.audioFailed", true);
-    appendLine("t-red", `! CONNECTION AUDIO FAILED // ${reason} // RETRY AVAILABLE`);
+    appendLine("t-red", t("modal.audioError", currentLanguage, { reason }));
     return result;
   }).catch((error) => {
     if (!connecting || connected) return { ok: false, error };
     setConnectionAudioFeedback("modal.audioFailed", true);
-    appendLine("t-red", `! CONNECTION AUDIO FAILED // ${error?.name || "MEDIA_ERROR"} // RETRY AVAILABLE`);
+    appendLine("t-red", t("modal.audioError", currentLanguage, {
+      reason: error?.name || "MEDIA_ERROR",
+    }));
     return { ok: false, error };
   });
 }
@@ -3377,7 +3396,7 @@ connectBtn.addEventListener("click", () => {
   currentModalStatusKey = "modal.connect";
   modalStatus.textContent = t(currentModalStatusKey, currentLanguage);
   modalStatus.classList.add("modal__status--connecting");
-  appendLine("t-dim", "> CONNECTING TO UNKNOWN SERVER");
+  appendLine("t-dim", translateStoryText("> CONNECTING TO UNKNOWN SERVER", currentLanguage));
   openModal();
   verifyConnectionAudio();
 
@@ -3390,7 +3409,7 @@ connectBtn.addEventListener("click", () => {
 
   STEPS.forEach((step) => {
     sequenceTimers.push(setTimeout(() => {
-      appendLine(step.line[0], step.line[1]);
+      appendLine(step.line[0], translateStoryText(step.line[1], currentLanguage));
       if (step.line[1].startsWith("< UNKNOWN_NODE_57:")) {
         horrorAudio.playInteractionCue("notification");
       }
@@ -3405,13 +3424,13 @@ connectBtn.addEventListener("click", () => {
     modalStatus.classList.remove("modal__status--connecting");
     currentModalStatusKey = "modal.signalBreach";
     modalStatus.textContent = t(currentModalStatusKey, currentLanguage);
-    appendLine("t-red", "! redaction layer destabilized");
+      appendLine("t-red", translateStoryText("! redaction layer destabilized", currentLanguage));
   }, 6100));
 
   sequenceTimers.push(setTimeout(() => {
     currentModalStatusKey = "modal.serverDetected";
     modalStatus.textContent = t(currentModalStatusKey, currentLanguage);
-    appendLine("t-red", "! UNKNOWN SERVER DETECTED — trace initiated");
+    appendLine("t-red", translateStoryText("! UNKNOWN SERVER DETECTED — trace initiated", currentLanguage));
     if (warningText) setLocalizedText(warningText, "UNKNOWN SERVER DETECTED");
   }, 6900));
 
@@ -3586,7 +3605,9 @@ function renderDocumentArchive() {
           ? "archive.status.opened"
           : "archive.status.available";
     const statusText = t(statusKey, currentLanguage);
-    row.setAttribute("aria-label", `${doc.fileName}, ${doc.format}, ${doc.date}, ${statusText}`);
+    const localizedTitle = translateArchiveDocumentMetadata(doc, "title", currentLanguage);
+    row.setAttribute("aria-label", `${doc.fileName}, ${localizedTitle}, ${doc.format}, ${doc.date}, ${statusText}`);
+    if (localizedTitle) row.title = localizedTitle;
     const name = document.createElement("span");
     name.className = "file-manager__name";
     const icon = document.createElement("span");
@@ -3676,6 +3697,7 @@ async function openArchiveDocument(doc) {
   const status = getArchiveDocumentStatus(doc, serverStoryState);
   if (status.locked || !status.openable || !archiveDocumentViewer?.hidden) return;
   setWorkspaceTab("files");
+  activeArchiveDocumentId = doc.id;
   documentArchive.hidden = true;
   archiveDocumentViewer.hidden = false;
   const loadToken = ++archiveViewerLoadToken;
@@ -3724,6 +3746,15 @@ async function openArchiveDocument(doc) {
       if (!header.startsWith("%PDF-") || !trailer.includes("%%EOF")) {
         throw new Error("The response is not a complete PDF document.");
       }
+      if (currentLanguage === "tr") {
+        const paper = document.createElement("pre");
+        paper.className = "computer-app__report";
+        paper.textContent = translateArchiveDocumentContent(doc.id, "", currentLanguage);
+        archiveViewerContent.appendChild(paper);
+        recordSuccessfulOpen();
+        updateWorkspaceBackButton();
+        return;
+      }
       const pdf = document.createElement("iframe");
       pdf.className = "computer-app__pdf";
       pdf.title = doc.fileName;
@@ -3737,6 +3768,7 @@ async function openArchiveDocument(doc) {
     let content = new TextDecoder("utf-8", { fatal: false }).decode(fileManagerBytes);
     if (!content.trim()) throw new Error("The file is empty.");
     content = renderArchiveTextContent(doc, content, serverStoryState);
+    content = translateArchiveDocumentContent(doc.id, content, currentLanguage);
     if (doc.format === "HTML") {
       const parsed = new DOMParser().parseFromString(content, "text/html");
       content = parsed.body.textContent ?? parsed.documentElement.textContent ?? "";
@@ -3780,6 +3812,7 @@ function showArchiveLoadError(cause) {
 function closeArchiveDocument() {
   if (!archiveDocumentViewer || archiveDocumentViewer.hidden) return;
   archiveViewerLoadToken += 1;
+  activeArchiveDocumentId = null;
   archiveDocumentViewer.hidden = true;
   documentArchive.hidden = false;
   documentArchiveSearch?.focus();
@@ -3981,7 +4014,7 @@ function runServerCommand(rawCommand) {
       syncStoryStateFromStorage();
       runServerCommandNow(rawCommand);
     }).catch(() => {
-      appendServerTerminalLine("! ENDING COULD NOT BE LOCKED ACROSS TABS // RETRY THE DECISION.", "red");
+      appendServerTerminalLine(t("server.endingLockFailed", currentLanguage), "red");
     });
     return;
   }

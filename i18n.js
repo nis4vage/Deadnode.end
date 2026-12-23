@@ -126,9 +126,10 @@ export const UI_TEXT = {
   "modal.signalBreach": ["SİNYAL BÜTÜNLÜĞÜ İHLAL EDİLDİ", "SIGNAL INTEGRITY BREACH"],
   "modal.serverDetected": ["BİLİNMEYEN SUNUCU ALGILANDI", "UNKNOWN SERVER DETECTED"],
   "modal.audioPending": ["BAĞLANTI SESİ YÜKLENİYOR…", "LOADING CONNECTION AUDIO…"],
-  "modal.audioReady": ["GERİLİM SESİ ETKİN", "TENSION AUDIO ACTIVE"],
+  "modal.audioReady": ["GERİLİM MÜZİĞİ ÇALIYOR", "TENSION AUDIO ACTIVE"],
   "modal.audioFailed": ["SES BAŞLATILAMADI — TEKRAR DENE", "AUDIO COULD NOT START — RETRY"],
   "modal.audioRetry": ["SESİ TEKRAR DENE", "RETRY AUDIO"],
+  "modal.audioError": ["! BAĞLANTI SESİ BAŞLATILAMADI // {reason} // YENİDEN DENEYİN", "! CONNECTION AUDIO FAILED // {reason} // RETRY AVAILABLE"],
   "server.brand": ["Bilinmeyen sunucu terminali", "UNKNOWN SERVER terminal"],
   "server.liveLink": ["CANLI BAĞLANTI // İZLEME AKTİF", "LIVE LINK // TRACE ACTIVE"],
   "server.soundOn": ["SESİ KAPAT", "MUTE SOUND"],
@@ -150,7 +151,7 @@ export const UI_TEXT = {
   "server.identityUnresolved": ["KİMLİK ÇÖZÜLEMEDİ", "IDENTITY UNRESOLVED"],
   "server.unknownTitle": ["BİLİNMEYEN SUNUCU", "UNKNOWN SERVER"],
   "server.securityConsole": ["DEAD NODE güvenlik konsolu", "DEAD NODE security console"],
-  "server.selectCamera": ["CCTV kamerası seç", "Select a CCTV camera"],
+  "server.selectCamera": ["Güvenlik kamerası seç", "Select a CCTV camera"],
   "server.detected": ["BİLİNMEYEN SUNUCU ALGILANDI", "UNKNOWN SERVER DETECTED"],
   "server.intro": [
     "Davet edilmedin. Bağlantı izleniyor.",
@@ -214,7 +215,7 @@ export const UI_TEXT = {
   "workspace.signalFeedback.raiseGain": ["Frekans bandı kararlı. Taşıyıcıyı sabitlemek için kazancı yükselt.", "The frequency band is stable. Raise gain to lock the carrier."],
   "workspace.signalFeedback.stable": ["Taşıyıcı kararlı. Kilitleme için hazır.", "Carrier stable. Ready to lock."],
   "recordings.video": ["VİDEO KAYITLARI", "VIDEO RECORDINGS"],
-  "recordings.cameraFeeds": ["CCTV KAMERA AKIŞLARI", "CCTV CAMERA FEEDS"],
+  "recordings.cameraFeeds": ["GÜVENLİK KAMERASI KAYITLARI", "CCTV CAMERA FEEDS"],
   "recordings.audio": ["SES KAYITLARI", "AUDIO RECORDINGS"],
   "recordings.backToFiles": ["VİDEO DOSYALARINA DÖN", "BACK TO VIDEO FILES"],
   "recordings.noFileOpen": ["AÇIK DOSYA YOK", "NO FILE OPEN"],
@@ -237,7 +238,7 @@ export const UI_TEXT = {
   "recordings.openRecording": ["KAYDI AÇ", "OPEN RECORDING"],
   "recordings.visitsAria": ["{count} / 2 kamera ziyareti", "{count} of 2 camera visits"],
   "recordings.originalFile": ["ORİJİNAL DOSYA", "ORIGINAL FILE"],
-  "recordings.monoMp3": ["MONO MP3", "MONO MP3"],
+  "recordings.monoMp3": ["TEK KANAL MP3", "MONO MP3"],
   "recordings.loading": ["VİDEO DOSYASI YÜKLENİYOR", "LOADING VIDEO FILE"],
   "recordings.playingVideo": ["ORİJİNAL VİDEO OYNATILIYOR", "PLAYING // ORIGINAL VIDEO"],
   "recordings.pausedVideo": ["DURAKLATILDI // KONUM KAYDEDİLDİ", "PAUSED // POSITION SAVED"],
@@ -340,7 +341,7 @@ export const UI_TEXT = {
   "server.discoveredEvent": ["1 KEŞFEDİLEN OLAY", "1 DISCOVERED EVENT"],
   "server.discovered": ["KEŞFEDİLDİ", "DISCOVERED"],
   "server.signalRecovery": ["SİNYALDEN KURTARILDI", "SIGNAL RECOVERY"],
-  "server.cctvRecording": ["CCTV KAYDI", "CCTV RECORDING"],
+  "server.cctvRecording": ["GÜVENLİK KAMERASI KAYDI", "CCTV RECORDING"],
   "server.openRecording": ["KAYDI AÇ // CAM_{camera}", "OPEN RECORDING // CAM_{camera}"],
   "tracking.storySave": ["HİKÂYE KAYDI", "STORY SAVE"],
   "tracking.consoleSave": ["KONSOL KAYDI", "CONSOLE SAVE"],
@@ -414,9 +415,9 @@ export const UI_TEXT = {
   "archive.matchCount": ["{count} SONUÇ", "{count} MATCHES"],
   "archive.singleMatch": ["1 SONUÇ", "1 MATCH"],
   "archive.folderStatus": ["{count} DOSYA // {folder}", "{count} FILES // {folder}"],
-  "archive.openInstruction": ["AÇMAK İÇİN ÇİFT TIKLA // DOKUNMATİKTE ÇİFT DOKUN", "DOUBLE-CLICK TO OPEN // DOUBLE-TAP ON TOUCH"],
-  "archive.fileNotFoundPrompt": ["DOSYA BULUNAMADI // ARŞİVE GÖZ ATMAK İÇİN FILES BÖLÜMÜNÜ AÇ.", "FILE NOT FOUND // OPEN FILES TO BROWSE THE ARCHIVE."],
-  "archive.personalOpenPrompt": ["NISAHMET🤍 DOSYASINI FILES BÖLÜMÜNDEKİ ÖZEL DOSYA KARTINDAN AÇ.", "OPEN NISAHMET🤍 FROM ITS PERSONAL FILE CARD IN FILES."],
+  "archive.openInstruction": ["AÇMAK İÇİN ÇİFT TIKLAYIN // DOKUNMATİK EKRANDA İKİ KEZ DOKUNUN", "DOUBLE-CLICK TO OPEN // DOUBLE-TAP ON TOUCH"],
+  "archive.fileNotFoundPrompt": ["DOSYA BULUNAMADI // ARŞİVE GÖZ ATMAK İÇİN DOSYALAR BÖLÜMÜNÜ AÇ.", "FILE NOT FOUND // OPEN FILES TO BROWSE THE ARCHIVE."],
+  "archive.personalOpenPrompt": ["NISAHMET🤍 DOSYASINI DOSYALAR BÖLÜMÜNDEKİ ÖZEL DOSYA KARTINDAN AÇ.", "OPEN NISAHMET🤍 FROM ITS PERSONAL FILE CARD IN FILES."],
   "archive.reviewSaved": ["BELGE İNCELEMESİ KAYDEDİLDİ // {file} // HİKÂYE DOSYALARI {count}/3.", "DOCUMENT REVIEW RECORDED // {file} // STORY FILES {count}/3."],
   "archive.reviewAlreadySaved": ["BELGE ZATEN İNCELENDİ // {file}.", "DOCUMENT ALREADY REVIEWED // {file}."],
   "archive.reviewWaits": ["BELGE AÇILDI // HİKÂYE İNCELEMESİ BEKLİYOR: {requirement}.", "DOCUMENT IS OPENED // STORY REVIEW WAITS FOR: {requirement}."],
@@ -452,16 +453,16 @@ export const UI_TEXT = {
   "archive.documentLoadError": ["BELGE AÇILAMADI // DOSYA İÇERİĞİ OKUNAMADI.", "DOCUMENT COULD NOT BE OPENED // FILE CONTENT COULD NOT BE READ."],
   "archive.documentNotFound": ["BELGE BULUNAMADI // HTTP 404.", "DOCUMENT NOT FOUND // HTTP 404."],
   "archive.personalFile": ["ÖZEL BELLEK // KİŞİSEL DOSYA", "PRIVATE MEMORY // PERSONAL FILE"],
-  "server.cameraSection": ["Kurmaca CCTV arşivi", "Fictional CCTV archive"],
-  "server.cctvBuffer": ["KURMACA CCTV // KAYIT ÖNBELLEĞİ", "FICTIONAL CCTV // ARCHIVE BUFFER"],
+  "server.cameraSection": ["Kurmaca güvenlik kamerası arşivi", "Fictional CCTV archive"],
+  "server.cctvBuffer": ["KURMACA KAMERA GÖRÜNTÜSÜ // KAYIT ÖNBELLEĞİ", "FICTIONAL CCTV // ARCHIVE BUFFER"],
   "server.mediaStaticStatus": ["STATİK KARE", "STATIC FRAME"],
   "server.mediaAnimatedStatus": ["KAYIT // SİMÜLASYON", "REC // ANIMATED"],
   "server.mediaPausedStatus": ["DURAKLATILDI", "PAUSED"],
   "server.mediaPlaybackStatus": ["ARŞİV OYNATIMI", "ARCHIVE PLAYBACK"],
   "server.mediaCheckingStatus": ["VİDEO KONTROLÜ", "CHECKING VIDEO"],
-  "server.cameraAlt": ["Kurmaca CCTV karesi", "Fictional CCTV still frame"],
-  "server.cameraProgress": ["CCTV sahne ilerlemesi", "CCTV scene progression"],
-  "server.cameraControls": ["CCTV oynatma kontrolleri", "CCTV playback controls"],
+  "server.cameraAlt": ["Kurmaca güvenlik kamerası karesi", "Fictional CCTV still frame"],
+  "server.cameraProgress": ["Kamera sahnesi ilerlemesi", "CCTV scene progression"],
+  "server.cameraControls": ["Kamera oynatma kontrolleri", "CCTV playback controls"],
   "server.play": ["OYNAT", "PLAY"],
   "server.resume": ["SÜRDÜR", "RESUME"],
   "server.replay": ["YENİDEN OYNAT", "REPLAY"],
@@ -469,8 +470,8 @@ export const UI_TEXT = {
   "server.closeFeed": ["KAYDI KAPAT", "CLOSE FEED"],
   "server.cameraVisit": ["KAMERA", "CAMERA"],
   "server.visitWord": ["ZİYARET", "VISIT"],
-  "server.level.1": ["VISIT 01 // ŞÜPHELİ", "VISIT 01 // SUSPICIOUS"],
-  "server.level.2": ["VISIT 02 // KRİTİK", "VISIT 02 // CRITICAL"],
+  "server.level.1": ["ZİYARET 01 // ŞÜPHELİ", "VISIT 01 // SUSPICIOUS"],
+  "server.level.2": ["ZİYARET 02 // KRİTİK", "VISIT 02 // CRITICAL"],
   "server.cameraTask.01": ["ARAŞTIRMA GÖREVİ // İKİ KAYITTAKİ GÖLGE KONUMUNU KARŞILAŞTIR.", "RESEARCH TASK // COMPARE THE SHADOW POSITION BETWEEN BOTH RECORDINGS."],
   "server.cameraTask.02": ["ARAŞTIRMA GÖREVİ // B1 MERDİVEN IŞIKLARINI VE KORKULUK YANSIMASINI KARŞILAŞTIR.", "RESEARCH TASK // COMPARE B1 STAIRWELL LIGHTS WITH THE HANDRAIL REFLECTION."],
   "server.cameraTask.03": ["ARAŞTIRMA GÖREVİ // SİNYAL KESİNTİSİNDEN SONRA VARLIĞIN KONUMUNU KAYDET.", "RESEARCH TASK // LOG THE ENTITY POSITION AFTER THE SIGNAL INTERRUPTION."],
@@ -479,29 +480,30 @@ export const UI_TEXT = {
   "server.cameraEvidence.03": ["KANIT KAYDEDİLDİ // VARLIK, SİNYAL DÖNDÜKTEN SONRA DAHA YAKINDA GÖRÜNDÜ.", "EVIDENCE LOGGED // THE ENTITY REAPPEARED CLOSER AFTER THE SIGNAL RETURNED."],
   "server.cameraEvidence.contact": ["KANIT KAYDEDİLDİ // CAMERA 03 TEMAS KARESİ ARŞİVLENDİ.", "EVIDENCE LOGGED // THE CAMERA 03 CONTACT FRAME WAS ARCHIVED."],
   "server.cameraScareMissing": ["! CAM_03 JUMPSCARE GÖRSELİ YÜKLENEMEDİ // ÖZEL ANI OYNATILMADI.", "! CAM_03 JUMPSCARE IMAGE FAILED TO LOAD // THE SPECIAL EVENT WAS NOT PLAYED."],
+  "server.camera03ScareAlt": ["CAM 03 bilinmeyen varlık yakın plan", "CAM 03 unknown entity close-up"],
   "server.cameraButton1": ["KAM 01", "CAM 01"],
   "server.cameraButton2": ["KAM 02", "CAM 02"],
   "server.cameraButton3": ["KAM 03", "CAM 03"],
   "server.bufferReady": ["ÖNBELLEK HAZIR", "BUFFER READY"],
-  "server.videoLoading": ["CCTV KAYDI YÜKLENİYOR…", "LOADING CCTV CLIP…"],
+  "server.videoLoading": ["KAMERA KAYDI YÜKLENİYOR…", "LOADING CCTV CLIP…"],
   "server.videoUnavailable": [
-    "STATİK REFERANS KARESİ // CCTV VİDEO DOSYASI YOK",
+    "SABİT REFERANS KARESİ // KAMERA VİDEOSU YOK",
     "STATIC REFERENCE FRAME // NO CCTV VIDEO FILE",
   ],
   "server.videoError": [
-    "CCTV VİDEOSU AÇILAMADI // REFERANS KARESİ GÖSTERİLİYOR",
+    "KAMERA VİDEOSU AÇILAMADI // REFERANS KARESİ GÖSTERİLİYOR",
     "CCTV VIDEO COULD NOT BE LOADED // SHOWING REFERENCE STILL",
   ],
   "server.videoSource": [
-    "KURMACA YEREL CCTV VİDEOSU // CANLI KAMERA DEĞİL",
+    "KURMACA YEREL KAMERA VİDEOSU // CANLI GÖRÜNTÜ DEĞİL",
     "FICTIONAL LOCAL CCTV VIDEO // NOT A LIVE CAMERA",
   ],
   "server.frameSourceNotice": [
-    "STATİK REFERANS KARESİ // CCTV VİDEO DOSYASI YOK",
+    "SABİT REFERANS KARESİ // KAMERA VİDEOSU YOK",
     "STATIC REFERENCE FRAME // NO CCTV VIDEO FILE",
   ],
   "server.animatedSceneNotice": [
-    "KOD TABANLI ANİMASYONLU CCTV SAHNESİ // REFERANS GÖRSEL ÜZERİNDE SİMÜLE EFEKTLER (MP4 VİDEO DEĞİLDİR)",
+    "KODLA ANİMASYON VERİLMİŞ KAMERA SAHNESİ // REFERANS GÖRSEL ÜZERİNDE SİMÜLE EFEKTLER (MP4 VİDEO DEĞİLDİR)",
     "CODE-DRIVEN ANIMATED CCTV SCENE // SIMULATED EFFECTS ON REFERENCE IMAGE (NOT A RECORDED MP4)",
   ],
   "server.ending": ["SON", "ENDING"],
@@ -535,6 +537,12 @@ export const UI_TEXT = {
   ],
   "server.playAgain": ["YENİDEN OYNA // YENİ OYUN", "PLAY AGAIN // NEW GAME"],
   "server.personalPhotoOpen": ["Kişisel fotoğrafı aç: Nisahmet🤍", "Open personal photo: Nisahmet🤍"],
+  "server.personalNodeLabel": ["Nisahmet🤍 // ÖZEL_DÜĞÜM", "Nisahmet🤍 // PRIVATE_NODE"],
+  "server.personalPhotoQuote": [
+    "Hayattaki o kadar korkunç şeyin içinde, güzel olan tek şey.",
+    "Among all the terrible things in life, this was the only beautiful one.",
+  ],
+  "server.personalPhotoButton": ["[ FOTOĞRAFI AÇ ]", "[ OPEN PHOTO ]"],
   "server.personalPhotoClose": ["KAPAT", "CLOSE"],
   "server.personalPhotoCloseAria": ["Nisahmet🤍 görselini kapat", "Close Nisahmet🤍 image"],
   "server.volume": ["Oyun ses düzeyi", "Game audio volume"],
@@ -570,7 +578,7 @@ export const UI_TEXT = {
     "! LOCAL SAVE COULD NOT BE READ // START NEW GAME TO CREATE A CLEAN SAVE.",
   ],
   "server.saveRestored": [
-    "YEREL HİKÂYE KAYDI GERİ YÜKLENDİ // {files}/6 DOSYA · {cameras}/3 KAMERA · {clues}/6 İPUCU",
+    "YEREL HİKÂYE KAYDI GERİ YÜKLENDİ // {files}/3 HİKÂYE DOSYASI · {cameras}/3 KAMERA · {clues}/6 İPUCU",
     "LOCAL STORY SAVE RESTORED // {files}/3 STORY FILES · {cameras}/3 CAMERAS · {clues}/6 CLUES",
   ],
   "server.endingRestored": [
@@ -589,7 +597,146 @@ export const UI_TEXT = {
     "Bu deneyim JavaScript gerektirir. JavaScript olmadan düğüm uykuda kalır.",
     "This experience requires JavaScript. The node stays asleep without it.",
   ],
+  "intro.signalCapture": ["CAM_00 // SİNYAL YAKALAMA", "CAM_00 // SIGNAL CAPTURE"],
+  "intro.recording": ["KAYIT", "REC"],
+  "intro.buffer": ["03:17:08 // ÖNBELLEK 057", "03:17:08 // BUFFER 057"],
+  "intro.signalLost": ["SİNYAL KESİLDİ", "SIGNAL LOST"],
+  "intro.archiveFeed": ["ARŞİV AKIŞI // DÜĞÜM 57 // KARE KURTARILDI", "ARCHIVE FEED // NODE 57 // FRAME RECOVERED"],
+  "server.cameraBankStatus.notVisited": ["ZİYARET EDİLMEDİ", "NOT VISITED"],
+  "server.cameraBankStatus.sealed": ["MÜHÜRLÜ", "SEALED"],
+  "server.monitorOutput": ["MONİTÖR ÇIKIŞI // SES DÜZEYİ", "MONITOR OUTPUT // VOLUME"],
+  "server.cameraVisitDefault": ["CAMERA 01 — ZİYARET 01", "CAMERA 01 — VISIT 01"],
+  "server.frame": ["KARE {frame}", "FRAME {frame}"],
+  "archive.documentViewer": ["BELGE GÖRÜNTÜLEYİCİSİ", "DOCUMENT VIEWER"],
+  "archive.document": ["BELGE", "DOCUMENT"],
+  "archive.optional": ["İSTEĞE BAĞLI", "OPTIONAL"],
+  "recordings.playbackBlocked": ["OYNATMA ENGELLENDİ // {reason}", "PLAYBACK BLOCKED // {reason}"],
+  "recordings.retry": ["YENİDEN DENE", "RETRY"],
+  "recordings.fullscreenUnavailable": ["TAM EKRAN KULLANILAMIYOR // VİDEO KONTROLLERİNİ KULLANIN.", "FULLSCREEN UNAVAILABLE // USE THE VIDEO CONTROLS."],
+  "server.endingLockFailed": ["! SON SEÇİMİ SEKMELER ARASINDA KİLİTLENEMEDİ // KARARI YENİDEN DENE.", "! ENDING COULD NOT BE LOCKED ACROSS TABS // RETRY THE DECISION."],
+  "recordings.audioTitle.001": ["GECE YARISI YAYINI", "MIDNIGHT HOUR BROADCAST"],
+  "recordings.audioTitle.002": ["İKİLİ / AUMENTE...", "BINARY / AUMENTE..."],
+  "recordings.audioTitle.003": ["KARANLIK AĞDAN ÇIKARILAN BİR KAYIT", "A RECORDING PULLED FROM THE DARK WEB"],
+  "recordings.audioTitle.004": ["BİR KURBAN DAHA", "ANOTHER VICTIM"],
+  "recordings.audioTitle.005": ["TELEFONDAKİ KORKUNÇ SESLER", "SCARY VOICES ON THE PHONE"],
+  "recordings.sourceOriginal": ["KULLANICI TARAFINDAN SAĞLANAN ÖZGÜN KAYIT // KAYNAK TARİHİ BİLİNMİYOR", "USER-SUPPLIED ORIGINAL // SOURCE DATE UNKNOWN"],
 };
+
+const ARCHIVE_DOCUMENT_TR = Object.freeze({
+  "personnel-disappearance": {
+    title: "Operatör 57'nin Kayboluş İncelemesi",
+    category: "PERSONEL DOSYALARI",
+    content: `PERSONEL KAYBOLUŞ İNCELEMESİ // OPERATÖR 57
+ERİŞİM: PERSONNEL-3 | DOSYA: INCIDENT 57 | DOSYA TARİHİ: 2026-11-04
+
+Konu: Nisa; arşiv operatörü ve özel notların yazarı.
+Görev yeri: Mirror Segment 7 kontrol odası. Kimlik bilgisi: NISA / MAINT-57.
+
+ZAMAN ÇİZELGESİ
+03:17:08 - Arşiv akım çekmeye devam ederken C güç hattı sıfır yük bildiriyor.
+03:17:12 - Devre dışı bırakılmış NISA bakım hesabıyla başarıyla kimlik doğrulanıyor.
+03:18:01 - Personel çıkış sayacı üç çıkış kaydediyor; yeniden oluşturulan karelerde dört siluet görülüyor.
+Fazladan siluet yalnızca atlanan karelerin arasında beliriyor.
+03:22:45 - Kayıtlı bir kameraya bağlı olmayan bir önbellek kayıt başlatıyor.
+
+KAMERA REFERANSLARI
+CAM_01 / SERVİS KORİDORU: İlk karede gölge yok; ikinci ziyaret anomali aralığında başka bir yere geçiyor.
+Görüntüde CAM_03 varlığına ait bir kare bulunmuyor.
+CAM_02 / C RAF SIRASI: Yansıma, rafın konumu değişmeden önce hareket ediyor.
+CAM_03 / ATANMAMIŞ ÖNBELLEK: Fiziksel kamera seri numarası veya mercek kimliği yok.
+
+SONUÇ: Arşiv, Nisa'nın fiziksel konumunu doğrulayamıyor. Kayıt; devre dışı kimlik bilgisinin ve üçe karşı dört çıkış farkının aynı zaman tabanını paylaştığını kanıtlıyor. Fiziksel bir kayboluşu doğrulamıyor ve fazladan siluetin kim olduğunu belirlemiyor.
+
+ÖNERİLEN ARAŞTIRMA
+CAM_01 ve CAM_02'nin ilk ve kritik ziyaretlerini karşılaştır. Yeniden oynatmadan önce inceleme raporlarını oku; sonraki olay aralıkları oyun içinde önceden belirlenmiştir.
+
+DEAD NODE // KURGUSAL ARŞİV BELGESİ // GERÇEK PERSONEL VERİSİ İÇERMEZ`,
+  },
+  "surveillance-log-004": {
+    title: "Kameralar Arası Zaman Çizelgesi",
+    category: "SİSTEM GÜNLÜKLERİ",
+    content: `GÖZETİM GÜNLÜĞÜ 004 // KAMERALAR ARASI EŞLEŞTİRME
+TESİS ZAMAN TABANI: 2026-11-04 // ERİŞİM: CAM_01 + CAM_02
+DOSYA: INCIDENT 57 // İNCELEME DURUMU: OPERATÖR ONAYI GEREKİYOR
+
+03:14:27.000 CAM_02 ZİYARET 01 açıldı. B1 sahanlık ışıkları olağan döngüsünde.
+03:14:35.000 CAM_02 sinyal arızası kaydedildi. Korkuluk yansıması sapması: inceleme eşiğinin altında.
+03:51:02.000 CAM_01 ZİYARET 01 açıldı. Koridor açık; yalnızca ışık dalgalanması var.
+03:51:10.000 CAM_01 ZİYARET 02 anomali aralığı açıldı. Gölge, arabanın yer değiştirmesinden önce geçiyor.
+03:14:32.000 CAM_02 ZİYARET 02 anomali aralığı açıldı. Korkuluk yansıması, merdiven boşluğundaki gölge kaymadan önce hareket ediyor.
+
+KORİDOR İNCELEMESİ // INC-57-CAM01
+ZİYARET 01: Floresan tüp titriyor; hareket acil durum ışığının kenarında kalıyor.
+ZİYARET 02: Gölge, yerdeki araba yer değiştirmeden önce geçiyor; uzun bir siluet uzak kapıda bekliyor.
+CAM01_RELOCATED_SHADOW kanıt kodu, kritik siluet aralığında bir kez arşivlendi.
+
+B1 MERDİVEN BOŞLUĞU İNCELEMESİ // INC-57-CAM02
+ZİYARET 01: Sahanlık ışıklarının eşzamanı bozuluyor ve kısa bir elektrik arızası sinyali kesiyor.
+ZİYARET 02: Korkuluk yansıması gölgeden önce kayıyor; bir figür sahanlıklar arasında geçiyor.
+CAM02_FALSE_REFLECTION kanıt kodu bir kez arşivlendi.
+
+EŞLEŞTİRME
+Kamera saatleri duvar saatiyle eşzamanlı değil. Her iki görüntüde de 03:17 aktarıcı farkı kullanılıyor. Olayların sırası yeniden oynatmalarda değişmiyor.
+İkinci ziyaret anomalileri birbirinden ayrı. İki görüntüde de CAM_03 kaynağına ait bir kare yok.
+Olay raporları ve inceleme notları burada birleştirildi; yeniden oynatma kanıtı çoğaltmaz.
+
+SONRAKİ ADIM
+TRACE çalıştır, personel kaydıyla eşleşen rotayı seç ve devam etmek için MIRROR_MAP.txt dosyasını aç.`,
+  },
+  "mirror-map": {
+    title: "Ayna Rotası Tablosu",
+    category: "SİSTEM GÜNLÜKLERİ",
+    content: `MIRROR_MAP // ROTA TABLOSU
+ERİŞİM: TRACE-4 // ARAŞTIRMA TARAFINDAN YETKİLENDİRİLDİ
+OYUN İÇİ ZAMAN DAMGASI: 2026-11-04 03:31:09
+
+NODE_57 -> RELAY_ICE_01 -> MIRROR_SEGMENT_7 -> ARCHIVE_LOCAL -> NODE_57
+
+Rota arşivden dışarı çıkmıyor. Her başarılı iz sürme, ilk kaydı açan oturuma geri dönüyor.
+
+Rota notu: SİNYALİ TAKİP ET seçeneği çözülememiş ses kanalını koruyor. BAĞLANTIYI KES seçeneği aktarıcıyı yalıtıyor, ancak kaynağa dönüş yolunu yok ediyor. İki seçenek de Nisa'nın fiziksel olarak orada olduğunu kanıtlamıyor.
+
+Rotanın son durağı, bu araştırmayı başlatan operatöre geri dönüyor.
+
+Çapraz başvuru: SURVEILLANCE_LOG_004.log ve atanmamış CAMERA 03 görüntüsü.`,
+  },
+});
+
+const AUDIO_RECORDING_TITLE_KEYS = Object.freeze({
+  "ORIGINAL-AUD-001": "recordings.audioTitle.001",
+  "ORIGINAL-AUD-002": "recordings.audioTitle.002",
+  "ORIGINAL-AUD-003": "recordings.audioTitle.003",
+  "ORIGINAL-AUD-004": "recordings.audioTitle.004",
+  "ORIGINAL-AUD-005": "recordings.audioTitle.005",
+});
+
+const TRANSMISSION_TITLE_TR = Object.freeze({
+  "NODE_57 // BUFFER 01": "NODE_57 // ÖNBELLEK 01",
+  "NISA // SERVICE CHANNEL": "NISA // SERVİS KANALI",
+  "NODE_57 // RETURN PACKET": "NODE_57 // DÖNÜŞ PAKETİ",
+  "UNASSIGNED // CARRIER 057": "ATANMAMIŞ // TAŞIYICI 057",
+  "NISA // BUFFER 03": "NISA // ÖNBELLEK 03",
+  "UNKNOWN SOURCE // CONTACT REPLY": "BİLİNMEYEN KAYNAK // TEMAS YANITI",
+});
+
+export function translateArchiveDocumentMetadata(document, field, language = "en") {
+  if (language !== "tr") return document?.[field] ?? "";
+  return ARCHIVE_DOCUMENT_TR[document?.id]?.[field] ?? document?.[field] ?? "";
+}
+
+export function translateArchiveDocumentContent(id, sourceContent, language = "en") {
+  if (language !== "tr") return String(sourceContent ?? "");
+  return ARCHIVE_DOCUMENT_TR[id]?.content ?? String(sourceContent ?? "");
+}
+
+export function translateAudioRecordingTitle(id, fallbackTitle, language = "en") {
+  const key = AUDIO_RECORDING_TITLE_KEYS[id];
+  return language === "tr" && key ? t(key, language) : fallbackTitle;
+}
+
+export function translateTransmissionTitle(title, language = "en") {
+  return language === "tr" ? (TRANSMISSION_TITLE_TR[title] ?? title) : title;
+}
 
 const STORY_TR = {
   "ONLINE": "ÇEVRİMİÇİ",
@@ -658,20 +805,29 @@ const STORY_TR = {
   "MOTION ALERT // THE FIGURE IS CLOSER THAN THE LAST FRAME.": "HAREKET UYARISI // SİLUET ÖNCEKİ KAREDEN DAHA YAKIN.",
   "FRAME CORRUPTION // A SECOND STAIRWAY APPEARS IN THE HANDRAIL REFLECTION.": "KARE BOZULMASI // KORKULUK YANSIMASINDA İKİNCİ BİR MERDİVEN BELİRİYOR.",
   "UNASSIGNED SOURCE // ONE OF THE FACES IS MOUTHING YOUR LAST CHOICE.": "ATANMAMIŞ KAYNAK // YÜZLERDEN BİRİ SON SEÇİMİNİ SESSİZCE SÖYLÜYOR.",
-  "Fictional CCTV reference still of a distant human-shaped silhouette at the far end of a concrete service corridor": "Beton servis koridorunun ucunda uzakta duran insan siluetini gösteren kurmaca CCTV referans karesi",
-  "Fictional CCTV reference still of a distant shadow on the B1 stairwell landing": "B1 merdiven sahanlığındaki uzaktaki bir gölgeyi gösteren kurmaca CCTV referans karesi",
-  "Fictional CCTV reference still of a humanoid figure approaching inside the B1 stairwell": "B1 merdiven boşluğunda yaklaşan insansı figürü gösteren kurmaca CCTV referans karesi",
-  "Fictional static close frame of a face emerging from CCTV interference": "CCTV parazitinin içinden beliren bir yüzü gösteren kurmaca sabit yakın plan",
+  "Fictional CCTV reference still of a distant human-shaped silhouette at the far end of a concrete service corridor": "Beton servis koridorunun ucunda uzakta duran insan siluetini gösteren kurmaca güvenlik kamerası referans karesi",
+  "Fictional CCTV reference still of a distant shadow on the B1 stairwell landing": "B1 merdiven sahanlığındaki uzaktaki bir gölgeyi gösteren kurmaca güvenlik kamerası referans karesi",
+  "Fictional CCTV reference still of a humanoid figure approaching inside the B1 stairwell": "B1 merdiven boşluğunda yaklaşan insansı figürü gösteren kurmaca güvenlik kamerası referans karesi",
+  "Fictional static close frame of a face emerging from CCTV interference": "Kamera parazitinin içinden beliren bir yüzü gösteren kurmaca sabit yakın plan",
   "Fictional static close frame of an unnatural face appearing in the corridor signal": "Koridor sinyalinde beliren doğa dışı bir yüzü gösteren kurmaca sabit yakın plan",
-  "Fictional static CCTV close frame of a tall, distorted humanoid in darkness": "Karanlıkta uzun ve biçimi bozulmuş bir insansıyı gösteren kurmaca sabit CCTV yakın planı",
+  "Fictional static CCTV close frame of a tall, distorted humanoid in darkness": "Karanlıkta uzun ve biçimi bozulmuş bir insansıyı gösteren kurmaca sabit kamera yakın planı",
   "Fictional static archive frame of overlapping human-like faces": "Üst üste binmiş insan benzeri yüzleri gösteren kurmaca sabit arşiv karesi",
   "STATIC CLOSE FRAME // THIS IS A STILL IMAGE, NOT VIDEO.": "SABİT YAKIN KARE // BU BİR FOTOĞRAF; VİDEO DEĞİL.",
   "SOUND: ON": "SES: AÇIK",
   "SOUND: OFF": "SES: KAPALI",
+  "! ENDING COULD NOT BE LOCKED ACROSS TABS // RETRY THE DECISION.": "! SON SEÇİMİ SEKMELER ARASINDA KİLİTLENEMEDİ // KARARI YENİDEN DENE.",
   "UNKNOWN_NODE_57 — LINK ACTIVE": "UNKNOWN_NODE_57 — BAĞLANTI AKTİF",
   "UNKNOWN_NODE_57 — SIGNAL PRESENT": "UNKNOWN_NODE_57 — SİNYAL VAR",
+  "UNKNOWN_NODE_57 // PRIVATE ARCHIVE": "UNKNOWN_NODE_57 // ÖZEL ARŞİV",
+  "CONNECTING TO PERSONAL MEMORY...": "KİŞİSEL BELLEĞE BAĞLANILIYOR...",
+  "[OK] PRIVATE FILE FOUND": "[TAMAM] ÖZEL DOSYA BULUNDU",
+  "[OK] IMAGE DATA RESTORED": "[TAMAM] GÖRSEL VERİSİ GERİ YÜKLENDİ",
+  "[OK] MEMORY PRESERVED": "[TAMAM] BELLEK KORUNDU",
   "UNAUTHORIZED CONNECTION DETECTED": "YETKİSİZ BAĞLANTI ALGILANDI",
   "UNKNOWN SERVER DETECTED": "BİLİNMEYEN SUNUCU ALGILANDI",
+  "BACKGROUND MOTION // SERVICE DOOR POSITION CHANGED WHILE THE FEED WAS UNOBSERVED.": "ARKA PLANDA HAREKET // GÖRÜNTÜ İZLENMEZKEN SERVİS KAPISININ KONUMU DEĞİŞTİ.",
+  "BACKGROUND ALERT // B1 LANDING LIGHTS DROPPED OUT WHILE THE FEED WAS UNOBSERVED.": "ARKA PLAN UYARISI // GÖRÜNTÜ İZLENMEZKEN B1 SAHANLIK IŞIKLARI SÖNDÜ.",
+  "BACKGROUND ALERT // UNKNOWN SOURCE SIGNAL LOST WHILE THE FEED WAS UNOBSERVED.": "ARKA PLAN UYARISI // GÖRÜNTÜ İZLENMEZKEN BİLİNMEYEN KAYNAĞIN SİNYALİ KESİLDİ.",
   "packet capture resumed on relay 0x{HEX4}": "0x{HEX4} aktarıcısında paket yakalama sürdürüldü",
   "handshake attempt from unlisted origin // dropped": "listede olmayan kaynaktan el sıkışma denemesi // engellendi",
   "checksum mismatch in mirror segment 7": "ayna bölümü 7'de sağlama kodu uyuşmazlığı",
@@ -680,6 +836,19 @@ const STORY_TR = {
   "archive mirror sync {N}% complete": "arşiv aynası eşitlemesi %{N} tamamlandı",
   "rotating intercept keys… done": "yakalama anahtarları yenileniyor… tamamlandı",
   "audio channel 3 carries no carrier signal": "3. ses kanalında taşıyıcı sinyal yok",
+  "> CONNECTING TO UNKNOWN SERVER": "> BİLİNMEYEN SUNUCUYA BAĞLANILIYOR",
+  "> initiating handshake protocol v0.57": "> el sıkışma protokolü başlatılıyor v0.57",
+  "> relays: ICE-01 · VESNA-2 · ▓▓▓ · MOTHER-9 · OKO-4 · ▓▓▓": "> aktarıcılar: ICE-01 · VESNA-2 · ▓▓▓ · MOTHER-9 · OKO-4 · ▓▓▓",
+  "> cipher exchange: LATTICE-256 (broken)": "> şifre değişimi: LATTICE-256 (bozuk)",
+  "< UNKNOWN_NODE_57: who is there?": "< UNKNOWN_NODE_57: Orada kim var?",
+  "! anomaly: node answered before query was sent": "! ANOMALİ: Düğüm, sorgu gönderilmeden yanıt verdi",
+  "> mirror segment 7 checksum FAILED — retrying": "> ayna bölümü 7 sağlama toplamı BAŞARISIZ — yeniden deneniyor",
+  "> warning: 39% of archive unreadable": "> uyarı: arşivin %39'u okunamıyor",
+  "< UNKNOWN_NODE_57: you may look. do not touch.": "< UNKNOWN_NODE_57: Bakabilirsin. Dokunma.",
+  "> handshake complete // remote identity unresolved": "> el sıkışma tamamlandı // uzak kimlik çözülemedi",
+  "! redaction layer destabilized": "! karartma katmanı kararsızlaştı",
+  "! UNKNOWN SERVER DETECTED — trace initiated": "! BİLİNMEYEN SUNUCU ALGILANDI — iz sürme başlatıldı",
+  "! CONNECTION AUDIO FAILED // {reason} // RETRY AVAILABLE": "! BAĞLANTI SESİ BAŞLATILAMADI // {reason} // YENİDEN DENEYİN",
   "UNKNOWN_NODE_57 broadcast received — payload unreadable": "UNKNOWN_NODE_57 yayını alındı — veri gövdesi okunamıyor",
   "operator presence detected on monitoring channel": "izleme kanalında operatör varlığı algılandı",
   "cooling anomaly in rack C // within tolerance": "C rafında soğutma anomalisi // sınırlar içinde",
@@ -799,7 +968,7 @@ const STORY_TR = {
   "Review CAMERA 01 and find the moving corridor figure.": "CAMERA 01 kaydını izle ve hareket eden koridor siluetini bul.",
   "Review CAMERA 02 and inspect the B1 stairwell landing.": "CAMERA 02 kaydını izle ve B1 merdiven sahanlığını incele.",
   "Read CAM_INDEX to compare the recordings with the camera map.": "Kayıtları kamera haritasıyla karşılaştırmak için CAM_INDEX dosyasını oku.",
-  "Open INCIDENT_57 now that the CCTV clues are collected.": "CCTV ipuçları toplandı. Şimdi INCIDENT_57 dosyasını aç.",
+  "Open INCIDENT_57 now that the CCTV clues are collected.": "Kamera kayıtlarındaki ipuçları toplandı. Şimdi INCIDENT_57 dosyasını aç.",
   "Run TRACE, then choose FOLLOW SIGNAL or SEVER LINK.": "TRACE komutunu çalıştır, ardından FOLLOW SIGNAL veya SEVER LINK seç.",
   "Change the trace decision to FOLLOW SIGNAL to honor Nisa's route.": "Nisa'nın rotasını izlemek için kararı FOLLOW SIGNAL olarak değiştir.",
   "Change the trace decision to SEVER LINK to quarantine the reported node.": "Bildirilen düğümü karantinaya almak için kararı SEVER LINK olarak değiştir.",
@@ -856,7 +1025,7 @@ const STORY_TR = {
   "NEXT OBJECTIVE:": "SONRAKİ HEDEF:",
   "ARCHIVE MIRROR INTEGRITY:": "ARŞİV AYNASI BÜTÜNLÜĞÜ:",
   "FIXED MIRROR CHECKSUM": "SABİT AYNA SAĞLAMASI",
-  "CCTV RECORDINGS VIEWED:": "İZLENEN CCTV KAYITLARI:",
+  "CCTV RECORDINGS VIEWED:": "İZLENEN KAMERA KAYITLARI:",
   "NONE": "YOK",
   "TOTAL VISITS:": "TOPLAM ZİYARET:",
   "CAMERA 03 FOOTAGE:": "CAMERA 03 GÖRÜNTÜSÜ:",
@@ -877,19 +1046,19 @@ const STORY_TR = {
   "I CAN SEE THE OTHER SCREEN.": "DİĞER EKRANI GÖREBİLİYORUM.",
   "you heard me.": "beni duydun.",
   "you gave me your name.": "bana adını verdin.",
-  "! CCTV ARCHIVE SEALED // SELECT START INVESTIGATION FIRST.": "! CCTV ARŞİVİ MÜHÜRLÜ // ÖNCE ARAŞTIRMAYI BAŞLAT.",
-  "SIMULATED CCTV ARCHIVE // VIEWED": "KURMACA CCTV ARŞİVİ // İZLENDİ",
+  "! CCTV ARCHIVE SEALED // SELECT START INVESTIGATION FIRST.": "! KAMERA ARŞİVİ MÜHÜRLÜ // ÖNCE ARAŞTIRMAYI BAŞLAT.",
+  "SIMULATED CCTV ARCHIVE // VIEWED": "KURMACA KAMERA ARŞİVİ // İZLENDİ",
   "NO DEVICE CAMERA ACCESS": "CİHAZ KAMERASINA ERİŞİLMEZ",
   "CAMERA 01: service corridor. CAMERA 02: B1 stairwell and access landing. CAMERA 03: unassigned source, unlocked after MIRROR_MAP.": "CAMERA 01: servis koridoru. CAMERA 02: B1 merdiven boşluğu ve erişim sahanlığı. CAMERA 03: atanmamış kaynak; MIRROR_MAP okunduktan sonra açılır.",
   "! CAMERA_03 IS SEALED // REQUIREMENT: READ MIRROR_MAP FIRST.": "! CAMERA_03 MÜHÜRLÜ // GEREKLİ KOŞUL: ÖNCE MIRROR_MAP DOSYASINI OKU.",
   "This is a fictional recording contained in the website; no real camera is used.": "Bu, web sitesindeki kurmaca bir kayıttır; gerçek kamera kullanılmaz.",
-  "STATIC REFERENCE FRAME // NO CCTV VIDEO ASSET OR DEVICE CAMERA IS LOADED.": "SABİT REFERANS KARESİ // CCTV VİDEO DOSYASI YOK; CİHAZ KAMERASI AÇILMIYOR.",
-  "VISIT 01: the corridor appears empty except for one unstable fluorescent tube.": "VISIT 01: Koridor, kararsız bir floresan dışında boş görünüyor.",
-  "VISIT 02: a distant shadow crosses; a cart changes position; a silhouette waits beyond the door.": "VISIT 02: Uzaktaki bir gölge geçiyor; bir araba yer değiştiriyor ve siluet kapının ardında bekliyor.",
-  "VISIT 01: landing lights blink out of sequence; a brief signal fault interrupts the recording.": "VISIT 01: Sahanlık ışıkları sıra dışı yanıp sönüyor; kısa bir sinyal arızası kaydı kesiyor.",
-  "VISIT 02: the handrail reflection moves first, then a shadow crosses between the landings.": "VISIT 02: Önce korkuluk yansıması değişiyor, ardından sahanlıklar arasında bir gölge geçiyor.",
-  "VISIT 01: the yard is empty; a distant elongated figure appears briefly beyond the chains.": "VISIT 01: Avlu boş; zincirlerin ardında uzakta uzun bir figür kısa süre beliriyor.",
-  "VISIT 02: the entity is closer; the signal breaks, then the figure returns in a new position.": "VISIT 02: Varlık daha yakın; sinyal kopuyor ve figür yeni bir konumda geri dönüyor.",
+  "STATIC REFERENCE FRAME // NO CCTV VIDEO ASSET OR DEVICE CAMERA IS LOADED.": "SABİT REFERANS KARESİ // KAMERA VİDEOSU YOK; CİHAZ KAMERASI AÇILMIYOR.",
+  "VISIT 01: the corridor appears empty except for one unstable fluorescent tube.": "ZİYARET 01: Koridor, kararsız bir floresan dışında boş görünüyor.",
+  "VISIT 02: a distant shadow crosses; a cart changes position; a silhouette waits beyond the door.": "ZİYARET 02: Uzaktaki bir gölge geçiyor; bir araba yer değiştiriyor ve siluet kapının ardında bekliyor.",
+  "VISIT 01: landing lights blink out of sequence; a brief signal fault interrupts the recording.": "ZİYARET 01: Sahanlık ışıkları sıra dışı yanıp sönüyor; kısa bir sinyal arızası kaydı kesiyor.",
+  "VISIT 02: the handrail reflection moves first, then a shadow crosses between the landings.": "ZİYARET 02: Önce korkuluk yansıması değişiyor, ardından sahanlıklar arasında bir gölge geçiyor.",
+  "VISIT 01: the yard is empty; a distant elongated figure appears briefly beyond the chains.": "ZİYARET 01: Avlu boş; zincirlerin ardında uzakta uzun bir figür kısa süre beliriyor.",
+  "VISIT 02: the entity is closer; the signal breaks, then the figure returns in a new position.": "ZİYARET 02: Varlık daha yakın; sinyal kopuyor ve figür yeni bir konumda geri dönüyor.",
   "OPEN CAMERA": "KAMERAYI AÇ",
   "VIEWED": "İZLENDİ",
   "FOLLOW": "TAKİP ET",
@@ -990,8 +1159,8 @@ const STORY_TR = {
   "SESSION CLOSED // RETURNING TO THE ARCHIVE. STORY PROGRESS IS SAVED.": "OTURUM KAPATILDI // ARŞİVE DÖNÜLÜYOR. HİKÂYE İLERLEMESİ KAYDEDİLDİ.",
   "SESSION CLOSED // RETURNING TO THE ARCHIVE. STORY PROGRESS IS SAVED.": "OTURUM KAPATILDI // ARŞİVE DÖNÜLÜYOR. HİKÂYE İLERLEMESİ KAYDEDİLDİ.",
   "! COMMAND NOT RECOGNIZED // TYPE HELP.": "! KOMUT TANINMADI // YARDIM YAZ.",
-  "VISIT 01 // SUSPICIOUS": "VISIT 01 // ŞÜPHELİ",
-  "VISIT 02 // CRITICAL": "VISIT 02 // KRİTİK",
+  "VISIT 01 // SUSPICIOUS": "ZİYARET 01 // ŞÜPHELİ",
+  "VISIT 02 // CRITICAL": "ZİYARET 02 // KRİTİK",
   "Read PERSONNEL_DISAPPEARANCE.pdf; its time references identify the first camera checks.": "PERSONNEL_DISAPPEARANCE.pdf dosyasını oku; saat kayıtları ilk kamera incelemelerini gösteriyor.",
   "Read SURVEILLANCE_LOG_004.log to review the two critical camera events.": "İki kritik kamera olayını incelemek için SURVEILLANCE_LOG_004.log dosyasını oku.",
   "Replay CAMERA 01 and capture the shadow's critical-visit position change.": "CAMERA 01'i yeniden oynat ve kritik ziyarette gölgenin konum değişikliğini kaydet.",
@@ -1001,21 +1170,21 @@ const STORY_TR = {
   "Choose PRESERVE FOOTAGE or PURGE FOOTAGE for CAMERA 03.": "CAMERA 03 için GÖRÜNTÜYÜ KORU veya GÖRÜNTÜYÜ SİL kararını ver.",
   "EVIDENCE ARCHIVED // CAMERA 03 CONTACT EVENT.": "KANIT ARŞİVLENDİ // CAMERA 03 TEMAS OLAYI.",
   "EVIDENCE REGISTER UPDATED // THE CONTACT RECORD IS SAVED.": "KANIT KAYDI GÜNCELLENDİ // TEMAS OLAYI KAYDEDİLDİ.",
-  "VISIT 01: the corridor appears empty except for one unstable fluorescent tube.": "VISIT 01: Koridor, kararsız bir floresan dışında boş görünüyor.",
-  "VISIT 02: a distant shadow crosses; a cart changes position; a silhouette waits beyond the door.": "VISIT 02: Uzaktaki bir gölge geçiyor; bir araba yer değiştiriyor ve siluet kapının ardında bekliyor.",
-  "VISIT 01: landing lights blink out of sequence; a brief signal fault interrupts the recording.": "VISIT 01: Sahanlık ışıkları sıra dışı yanıp sönüyor; kısa bir sinyal arızası kaydı kesiyor.",
-  "VISIT 02: the handrail reflection moves first, then a shadow crosses between the landings.": "VISIT 02: Önce korkuluk yansıması değişiyor, ardından sahanlıklar arasında bir gölge geçiyor.",
-  "VISIT 01: the yard is empty; a distant elongated figure appears briefly beyond the chains.": "VISIT 01: Avlu boş; zincirlerin ardında uzakta uzun bir figür kısa süre beliriyor.",
-  "VISIT 02: the entity is closer; the signal breaks, then the figure returns in a new position.": "VISIT 02: Varlık daha yakın; sinyal kopuyor ve figür yeni bir konumda geri dönüyor.",
+  "VISIT 01: the corridor appears empty except for one unstable fluorescent tube.": "ZİYARET 01: Koridor, kararsız bir floresan dışında boş görünüyor.",
+  "VISIT 02: a distant shadow crosses; a cart changes position; a silhouette waits beyond the door.": "ZİYARET 02: Uzaktaki bir gölge geçiyor; bir araba yer değiştiriyor ve siluet kapının ardında bekliyor.",
+  "VISIT 01: landing lights blink out of sequence; a brief signal fault interrupts the recording.": "ZİYARET 01: Sahanlık ışıkları sıra dışı yanıp sönüyor; kısa bir sinyal arızası kaydı kesiyor.",
+  "VISIT 02: the handrail reflection moves first, then a shadow crosses between the landings.": "ZİYARET 02: Önce korkuluk yansıması değişiyor, ardından sahanlıklar arasında bir gölge geçiyor.",
+  "VISIT 01: the yard is empty; a distant elongated figure appears briefly beyond the chains.": "ZİYARET 01: Avlu boş; zincirlerin ardında uzakta uzun bir figür kısa süre beliriyor.",
+  "VISIT 02: the entity is closer; the signal breaks, then the figure returns in a new position.": "ZİYARET 02: Varlık daha yakın; sinyal kopuyor ve figür yeni bir konumda geri dönüyor.",
   "CAMERA PLAYBACK COMPLETE // PRESS REPLAY TO WATCH AGAIN.": "KAMERA KAYDI TAMAMLANDI // YENİDEN İZLEMEK İÇİN YENİDEN OYNAT'A BAS.",
   "CAMERA PLAYBACK COULD NOT START // TAP PLAY TO TRY AGAIN.": "KAMERA KAYDI BAŞLATILAMADI // YENİDEN DENEMEK İÇİN OYNAT'A DOKUN.",
   "CAM_01 // SERVICE CORRIDOR": "CAM_01 // SERVİS KORİDORU",
-  "Fictional animated CCTV view down a dark industrial service corridor": "Karanlık endüstriyel servis koridorunun kurmaca animasyonlu CCTV görüntüsü",
+  "Fictional animated CCTV view down a dark industrial service corridor": "Karanlık endüstriyel servis koridorunun kurmaca animasyonlu kamera görüntüsü",
   "CAM_02 // B1 STAIRWELL": "CAM_02 // B1 MERDİVEN BOŞLUĞU",
   "CAM_03 // WAREHOUSE YARD": "CAM_03 // DEPO AVLUSU",
-  "Fictional animated CCTV view of the underground access tunnel and CRT computer hub": "Yeraltı erişim tüneli ve CRT bilgisayar merkezinin kurmaca animasyonlu CCTV görüntüsü",
-  "Fictional animated CCTV view of the B1 stairwell and access landing": "B1 merdiven boşluğu ve erişim sahanlığının kurmaca animasyonlu CCTV görüntüsü",
-  "Fictional animated CCTV view of the green night-vision industrial warehouse yard with hanging chains": "Asılı zincirli ve yeşil gece görüşlü endüstriyel depo avlusunun kurmaca animasyonlu CCTV görüntüsü",
+  "Fictional animated CCTV view of the underground access tunnel and CRT computer hub": "Yeraltı erişim tüneli ve CRT bilgisayar merkezinin kurmaca animasyonlu kamera görüntüsü",
+  "Fictional animated CCTV view of the B1 stairwell and access landing": "B1 merdiven boşluğu ve erişim sahanlığının kurmaca animasyonlu kamera görüntüsü",
+  "Fictional animated CCTV view of the green night-vision industrial warehouse yard with hanging chains": "Asılı zincirli ve yeşil gece görüşlü endüstriyel depo avlusunun kurmaca animasyonlu kamera görüntüsü",
   "CAM_01 // A THREATENING SILHOUETTE HOLDS AT THE FAR END OF THE CORRIDOR.": "CAM_01 // TEHDİTKÂR BİR SİLUET KORİDORUN UZAK UCUNDA BEKLİYOR.",
   "CORRIDOR FLUORESCENT INSTABILITY": "KORİDOR FLORESANINDA KARARSIZLIK",
   "UNRESOLVED MOTION AT FAR CORRIDOR EDGE": "KORİDORUN UZAK KENARINDA ÇÖZÜLEMEYEN HAREKET",
@@ -1039,14 +1208,14 @@ const STORY_TR = {
   "CAM_02 // ELECTRICAL ARC DETECTED ABOVE THE ACCESS LANDING.": "CAM_02 // ERİŞİM SAHANLIĞININ ÜZERİNDE ELEKTRİK ARKI ALGILANDI.",
   "CAM_03 // UNKNOWN ENTITY BREACH // PLAYBACK RECOVERED.": "CAM_03 // BİLİNMEYEN VARLIK İHLALİ // KAYIT GERİ YÜKLENDİ.",
   "The pale entity moves closer; the signal breaks, then its position changes.": "Soluk varlık yaklaşıyor; sinyal kesiliyor ve ardından konumu değişiyor.",
-  "VISIT 01 // A distant movement appears only at the edge of the emergency light.": "VISIT 01 // Acil durum ışığının kenarında uzaktaki bir hareket beliriyor.",
-  "VISIT 02 // A shadow crosses before the cart changes position; a threatening silhouette holds at the far door.": "VISIT 02 // Gölge geçiyor, ardından araba yer değiştiriyor; tehditkâr bir siluet uzak kapıda bekliyor.",
-  "VISIT 01 // B1 landing lights desynchronize during a short electrical interference burst.": "VISIT 01 // Kısa bir elektrik paraziti sırasında B1 sahanlık ışıklarının eşzamanı bozuluyor.",
-  "VISIT 02 // The handrail reflection shifts before the stairwell shadow changes position.": "VISIT 02 // Korkuluk yansıması, merdiven boşluğu gölgesinin konumu değişmeden önce kayıyor.",
-  "VISIT 01 // Landing lights desynchronize during a short electrical interference burst.": "VISIT 01 // Kısa bir elektrik paraziti sırasında B1 sahanlık ışıklarının eşzamanı bozuluyor.",
-  "VISIT 02 // A stairwell reflection shifts before the shadow changes position.": "VISIT 02 // Merdiven boşluğu yansıması, gölgenin konumu değişmeden önce kayıyor.",
-  "VISIT 01 // A pale figure is barely visible at the yard's far edge. No sudden event occurs.": "VISIT 01 // Soluk bir figür avlunun uzak ucunda zor seçiliyor. Ani bir olay yaşanmıyor.",
-  "VISIT 02 // The entity shifts nearer; an abrupt signal interruption precedes its return.": "VISIT 02 // Varlık yaklaşıyor; geri dönmeden önce sinyal aniden kesiliyor.",
+  "VISIT 01 // A distant movement appears only at the edge of the emergency light.": "ZİYARET 01 // Acil durum ışığının kenarında uzaktaki bir hareket beliriyor.",
+  "VISIT 02 // A shadow crosses before the cart changes position; a threatening silhouette holds at the far door.": "ZİYARET 02 // Gölge geçiyor, ardından araba yer değiştiriyor; tehditkâr bir siluet uzak kapıda bekliyor.",
+  "VISIT 01 // B1 landing lights desynchronize during a short electrical interference burst.": "ZİYARET 01 // Kısa bir elektrik paraziti sırasında B1 sahanlık ışıklarının eşzamanı bozuluyor.",
+  "VISIT 02 // The handrail reflection shifts before the stairwell shadow changes position.": "ZİYARET 02 // Korkuluk yansıması, merdiven boşluğu gölgesinin konumu değişmeden önce kayıyor.",
+  "VISIT 01 // Landing lights desynchronize during a short electrical interference burst.": "ZİYARET 01 // Kısa bir elektrik paraziti sırasında B1 sahanlık ışıklarının eşzamanı bozuluyor.",
+  "VISIT 02 // A stairwell reflection shifts before the shadow changes position.": "ZİYARET 02 // Merdiven boşluğu yansıması, gölgenin konumu değişmeden önce kayıyor.",
+  "VISIT 01 // A pale figure is barely visible at the yard's far edge. No sudden event occurs.": "ZİYARET 01 // Soluk bir figür avlunun uzak ucunda zor seçiliyor. Ani bir olay yaşanmıyor.",
+  "VISIT 02 // The entity shifts nearer; an abrupt signal interruption precedes its return.": "ZİYARET 02 // Varlık yaklaşıyor; geri dönmeden önce sinyal aniden kesiliyor.",
   "FEED PAUSED // PRESS RESUME TO CONTINUE ANIMATED SCENE.": "GÖRÜNTÜ DURAKLATILDI // ANİMASYONLU SAHNEYİ SÜRDÜRMEK İÇİN SÜRDÜR'E BAS.",
   "RECOVERED": "KURTARILDI",
   "NISA": "NİSA",
