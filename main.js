@@ -3358,14 +3358,12 @@ function verifyConnectionAudio() {
       .map((track) => track.error?.name || "MEDIA_ERROR")
       .join(", ") || "MEDIA_ERROR";
     setConnectionAudioFeedback("modal.audioFailed", true);
-    appendLine("t-red", t("modal.audioError", currentLanguage, { reason }));
+    appendLine("t-red", `! CONNECTION AUDIO FAILED // ${reason} // RETRY AVAILABLE`);
     return result;
   }).catch((error) => {
     if (!connecting || connected) return { ok: false, error };
     setConnectionAudioFeedback("modal.audioFailed", true);
-    appendLine("t-red", t("modal.audioError", currentLanguage, {
-      reason: error?.name || "MEDIA_ERROR",
-    }));
+    appendLine("t-red", `! CONNECTION AUDIO FAILED // ${error?.name || "MEDIA_ERROR"} // RETRY AVAILABLE`);
     return { ok: false, error };
   });
 }
@@ -3396,7 +3394,7 @@ connectBtn.addEventListener("click", () => {
   currentModalStatusKey = "modal.connect";
   modalStatus.textContent = t(currentModalStatusKey, currentLanguage);
   modalStatus.classList.add("modal__status--connecting");
-  appendLine("t-dim", translateStoryText("> CONNECTING TO UNKNOWN SERVER", currentLanguage));
+  appendLine("t-dim", "> CONNECTING TO UNKNOWN SERVER");
   openModal();
   verifyConnectionAudio();
 
@@ -3409,7 +3407,7 @@ connectBtn.addEventListener("click", () => {
 
   STEPS.forEach((step) => {
     sequenceTimers.push(setTimeout(() => {
-      appendLine(step.line[0], translateStoryText(step.line[1], currentLanguage));
+      appendLine(step.line[0], step.line[1]);
       if (step.line[1].startsWith("< UNKNOWN_NODE_57:")) {
         horrorAudio.playInteractionCue("notification");
       }
@@ -3424,13 +3422,13 @@ connectBtn.addEventListener("click", () => {
     modalStatus.classList.remove("modal__status--connecting");
     currentModalStatusKey = "modal.signalBreach";
     modalStatus.textContent = t(currentModalStatusKey, currentLanguage);
-      appendLine("t-red", translateStoryText("! redaction layer destabilized", currentLanguage));
+      appendLine("t-red", "! redaction layer destabilized");
   }, 6100));
 
   sequenceTimers.push(setTimeout(() => {
     currentModalStatusKey = "modal.serverDetected";
     modalStatus.textContent = t(currentModalStatusKey, currentLanguage);
-    appendLine("t-red", translateStoryText("! UNKNOWN SERVER DETECTED — trace initiated", currentLanguage));
+    appendLine("t-red", "! UNKNOWN SERVER DETECTED — trace initiated");
     if (warningText) setLocalizedText(warningText, "UNKNOWN SERVER DETECTED");
   }, 6900));
 

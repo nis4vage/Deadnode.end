@@ -170,6 +170,61 @@ test("personal-file terminal messages and off-camera alerts have Turkish renderi
   }
 });
 
+test("camera-open notices translate both visit levels and duplicate-clue status", () => {
+  const notices = [
+    "CAMERA VIEW OPENED: CAM_01 // SERVICE CORRIDOR // 03:17:08 // VISIT 01 // SUSPICIOUS",
+    "CAMERA VIEW OPENED: CAM_02 // B1 STAIRWELL // 03:17:41 // VISIT 02 // CRITICAL // NO DUPLICATE CORE CLUE",
+  ];
+  const expected = [
+    "KAMERA GÖRÜNTÜSÜ AÇILDI: CAM_01 // SERVİS KORİDORU // 03:17:08 // ZİYARET 01 // ŞÜPHELİ",
+    "KAMERA GÖRÜNTÜSÜ AÇILDI: CAM_02 // B1 MERDİVEN BOŞLUĞU // 03:17:41 // ZİYARET 02 // KRİTİK // YİNELENEN TEMEL İPUCU YOK",
+  ];
+  notices.forEach((source, index) => {
+    assert.equal(translateStoryText(source, "tr"), expected[index]);
+    assert.equal(translateStoryText(source, "en"), source);
+  });
+});
+
+test("terminal command echoes translate command words while preserving IDs and filenames", () => {
+  assert.equal(
+    translateStoryText("NODE_57@UNKNOWN_SERVER:~$ CHOOSE SHUT DOWN NODE", "tr"),
+    "NODE_57@UNKNOWN_SERVER:~$ SEÇ DÜĞÜMÜ KAPAT",
+  );
+  assert.equal(
+    translateStoryText("NODE_57@UNKNOWN_SERVER:~$ READ MIRROR_MAP.txt", "tr"),
+    "NODE_57@UNKNOWN_SERVER:~$ OKU MIRROR_MAP.txt",
+  );
+  assert.equal(
+    translateStoryText("NODE_57@UNKNOWN_SERVER:~$ CHOOSE SHUT DOWN NODE", "en"),
+    "NODE_57@UNKNOWN_SERVER:~$ CHOOSE SHUT DOWN NODE",
+  );
+});
+
+test("camera and archive guidance uses the localized menu names", () => {
+  const cases = [
+    [
+      "! CAMERA_03 IS SEALED // REQUIREMENT: READ MIRROR_MAP.txt IN FILES FIRST.",
+      "! CAMERA_03 MÜHÜRLÜ // GEREKLİ KOŞUL: ÖNCE DOSYALAR BÖLÜMÜNDEN MIRROR_MAP.txt DOSYASINI OKU.",
+    ],
+    [
+      "Open INCIDENT_57 in FILES now that the CCTV clues are collected.",
+      "Kamera ipuçları toplandı. Şimdi DOSYALAR bölümünden INCIDENT_57 dosyasını aç.",
+    ],
+    [
+      "SIMULATED CCTV ARCHIVE // VIEWED 2/3 // NO DEVICE CAMERA ACCESS",
+      "KURMACA KAMERA ARŞİVİ // İZLENDİ 2/3 // CİHAZ KAMERASINA ERİŞİLMEZ",
+    ],
+    [
+      "CCTV RECORDINGS VIEWED: 2/3 (CAM_01, CAM_02) // TOTAL VISITS: 4",
+      "İZLENEN KAMERA KAYITLARI: 2/3 (KAM_01, KAM_02) // TOPLAM ZİYARET: 4",
+    ],
+  ];
+  for (const [source, expected] of cases) {
+    assert.equal(translateStoryText(source, "tr"), expected);
+    assert.equal(translateStoryText(source, "en"), source);
+  }
+});
+
 test("investigation puzzles, spectrum analysis, and tuning feedback are localized in both languages", () => {
   const keys = [
     "workspace.signalFeedback.adjust",
