@@ -82,11 +82,16 @@ test("original MP4s open from a file list in a separate manual-play viewer", () 
   assert.match(main, /if \(activeVideoPlayback\) \{\s+pauseVideoRecordingPlayback/);
 });
 
-test("Connect button enables the real connection track and exposes a playback retry path", () => {
+test("Connect starts audio after interaction, preserves a saved mute, and exposes playback feedback", () => {
   assert.match(main, /function verifyConnectionAudio\(/);
   assert.match(main, /waitForPlayback:\s*true/);
   assert.match(main, /connectionAudioRetry\.addEventListener/);
-  assert.match(main, /setSoundEnabled\(true, \{ feedback: false \}\)/);
+  assert.match(main, /if \(!soundEnabled && !soundPreferenceWasSet\)[\s\S]*?setSoundEnabled\(true, \{ feedback: false, verifyConnection: false \}\)/);
+  assert.match(main, /if \(!soundEnabled\) \{\s+setConnectionAudioFeedback\(null\);\s+return Promise\.resolve\(\{ ok: true, skipped: true, muted: true, tracks: \[\] \}\);/);
+  assert.match(main, /if \(connecting && !connected && verifyConnection\) void verifyConnectionAudio\(\)/);
+  assert.match(main, /soundPreferenceWasSet = savedPreference !== null \|\| oldSessionPreference !== null/);
+  assert.match(main, /connecting = true;\s+soundtrack\.setScene\("connecting"/);
+  assert.match(main, /closest\("#sound-toggle, #server-sound-toggle, #connect-btn"\)/);
   assert.match(html, /id="connection-audio-status"/);
   assert.match(html, /id="connection-audio-retry"/);
 });

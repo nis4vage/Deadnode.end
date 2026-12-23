@@ -48,7 +48,9 @@ export const SCENE_AUDIO_MAP = {
     ambientGain: 0.22,
   },
   connecting: {
-    music: AUDIO_TRACKS.connect,
+    // Start the long-form horror score at the connection screen so gameplay
+    // inherits the same Audio element without a late, autoplay-blocked start.
+    music: AUDIO_TRACKS.gameplay,
     musicGain: 0.34,
     ambient: AUDIO_TRACKS.serverAmbience,
     ambientGain: 0.2,

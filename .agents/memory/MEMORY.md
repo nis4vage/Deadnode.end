@@ -2,3 +2,4 @@
 - [Archive voice recordings](archive-voice-recordings.md) — the standalone archive clips use original synthesized dialogue, not camera ambience or human performances.
 - [Supplied recordings](supplied-recordings.md) — show the five supplied MP3s; retain legacy IDs only for save compatibility and keep unknown dates honest.
 - [Archive read-state migration](archive-read-state-migration.md) — keep real file opens separate from story flags while migrating old saves without relocking prior progress.
+- [Connect music continuity](connect-music-continuity.md) — start the gameplay score in the Connect gesture and reuse its audio element to avoid autoplay rejection.

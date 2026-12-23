@@ -147,21 +147,21 @@ test("gameplay background music stays continuous across chapters and camera swit
   env.flushFades();
   assert.equal(mgr.getState().activeMusicSrc, AUDIO_TRACKS.menu);
 
-  // The real connection cue occupies the music channel above the server-room hum.
+  // The gameplay score starts during connection so the same element carries into gameplay.
   mgr.setScene("connecting", { tension: 0 });
   env.flushFades();
-  assert.equal(mgr.getState().activeMusicSrc, AUDIO_TRACKS.connect);
+  assert.equal(mgr.getState().activeMusicSrc, AUDIO_TRACKS.gameplay);
   assert.equal(mgr.getState().activeAmbientSrc, AUDIO_TRACKS.serverAmbience);
-  const connectionMusic = env.created.find((el) => el.src === AUDIO_TRACKS.connect);
-  const initialConnectionGain = connectionMusic.volume;
+  const gameplayAudio = env.created.find((el) => el.src === AUDIO_TRACKS.gameplay);
+  assert.equal(gameplayAudio.playCount, 1, "the score begins with the connection gesture");
+  const initialConnectionGain = gameplayAudio.volume;
   mgr.setScene("connecting", { tension: 1, fadeMs: 180 });
   env.flushFades();
-  assert.ok(connectionMusic.volume > initialConnectionGain, "connection tension rises over time");
+  assert.ok(gameplayAudio.volume > initialConnectionGain, "connection tension rises over time");
 
   // Enter gameplay chapter-1
   mgr.setScene("chapter-1");
   env.flushFades();
-  const gameplayAudio = env.created.find((el) => el.src === AUDIO_TRACKS.gameplay);
   assert.ok(gameplayAudio);
   assert.equal(gameplayAudio.paused, false);
   assert.equal(gameplayAudio.playCount, 1);
@@ -195,7 +195,7 @@ test("gameplay background music stays continuous across chapters and camera swit
   assert.equal(env.intervals.size, 0);
 });
 
-test("connection scene awaits real media playback and reports autoplay rejection", async () => {
+test("connection scene starts the continuous gameplay score and reports autoplay rejection", async () => {
   const env = createFakeAudioEnv();
   const mgr = createSoundtrackManager({
     isEnabled: () => true,
@@ -209,14 +209,14 @@ test("connection scene awaits real media playback and reports autoplay rejection
     waitForPlayback: true,
   });
   assert.equal(ready.ok, true);
-  assert.ok(ready.tracks.some(({ src }) => src === AUDIO_TRACKS.connect));
+  assert.ok(ready.tracks.some(({ src }) => src === AUDIO_TRACKS.gameplay));
   assert.ok(ready.tracks.some(({ src }) => src === AUDIO_TRACKS.serverAmbience));
 
-  env.rejectedSources.add(AUDIO_TRACKS.connect);
+  env.rejectedSources.add(AUDIO_TRACKS.gameplay);
   mgr.setScene("opening");
   const retryResult = await mgr.setScene("connecting", { waitForPlayback: true });
   assert.equal(retryResult.ok, false);
-  assert.equal(retryResult.tracks.find(({ src }) => src === AUDIO_TRACKS.connect).error.name, "NotAllowedError");
+  assert.equal(retryResult.tracks.find(({ src }) => src === AUDIO_TRACKS.gameplay).error.name, "NotAllowedError");
   mgr.dispose();
 });
 

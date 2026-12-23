@@ -3320,6 +3320,10 @@ function setConnectionAudioFeedback(key, failed = false) {
 }
 
 function verifyConnectionAudio() {
+  if (!soundEnabled) {
+    setConnectionAudioFeedback(null);
+    return Promise.resolve({ ok: true, skipped: true, muted: true, tracks: [] });
+  }
   setConnectionAudioFeedback("modal.audioPending");
   const playback = soundtrack.setScene("connecting", {
     fadeMs: 650,
@@ -3348,8 +3352,7 @@ function verifyConnectionAudio() {
 }
 
 connectionAudioRetry.addEventListener("click", () => {
-  if (!connecting || connected) return;
-  if (!soundEnabled) setSoundEnabled(true, { feedback: false });
+  if (!connecting || connected || !soundEnabled) return;
   soundtrack.unlock();
   verifyConnectionAudio();
 });
@@ -3357,12 +3360,18 @@ connectionAudioRetry.addEventListener("click", () => {
 connectBtn.addEventListener("click", () => {
   if (connecting || connected) return;
   connecting = true;
-  if (!soundEnabled) setSoundEnabled(true, { feedback: false });
-  soundtrack.unlock();
-  void preloadCameraSoundEffects();
-  horrorAudio.playInteractionCue("panelOpen");
-  soundtrack.playSfx("serverStartup", { gain: 0.7, cooldownMs: 300 });
   soundtrack.setScene("connecting", { fadeMs: 650, tension: 0.05 });
+  if (!soundEnabled && !soundPreferenceWasSet) {
+    setSoundEnabled(true, { feedback: false, verifyConnection: false });
+  }
+  if (soundEnabled) {
+    soundtrack.unlock();
+    void preloadCameraSoundEffects();
+    horrorAudio.playInteractionCue("panelOpen");
+    soundtrack.playSfx("serverStartup", { gain: 0.7, cooldownMs: 300 });
+  } else {
+    setConnectionAudioFeedback(null);
+  }
   modalTerminal.textContent = "";
   modalBar.style.width = "0%";
   currentModalStatusKey = "modal.connect";
@@ -4329,6 +4338,7 @@ let musicVolume = 0.72;
 let ambientVolume = 0.65;
 let sfxVolume = 0.82;
 let soundEnabled = false;
+let soundPreferenceWasSet = false;
 const MOTION_STORAGE_KEY = "dead_node_motion";
 const motionPreferenceQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 let systemMotionReduced = motionPreferenceQuery.matches;
@@ -4343,6 +4353,7 @@ try {
 try {
   const savedPreference = localStorage.getItem(SOUND_STORAGE_KEY);
   const oldSessionPreference = sessionStorage.getItem(SOUND_STORAGE_KEY);
+  soundPreferenceWasSet = savedPreference !== null || oldSessionPreference !== null;
   soundEnabled = savedPreference === "on" || (savedPreference === null && oldSessionPreference === "on");
   if (savedPreference === null && oldSessionPreference !== null) {
     localStorage.setItem(SOUND_STORAGE_KEY, oldSessionPreference);
@@ -4442,6 +4453,7 @@ serverTerminalInput.addEventListener("input", () => {
 function saveSoundPreference() {
   try {
     localStorage.setItem(SOUND_STORAGE_KEY, soundEnabled ? "on" : "off");
+    soundPreferenceWasSet = true;
   } catch {
     /* ignore storage errors in restricted contexts */
   }
@@ -4568,7 +4580,7 @@ function saveMotionPreference() {
   }
 }
 
-function setSoundEnabled(enabled, { feedback = true } = {}) {
+function setSoundEnabled(enabled, { feedback = true, verifyConnection = true } = {}) {
   soundEnabled = Boolean(enabled);
   saveSoundPreference();
   updateSoundUi();
@@ -4576,6 +4588,7 @@ function setSoundEnabled(enabled, { feedback = true } = {}) {
     stopAudioRecordingPlayback();
     horrorAudio.setEnabled(false);
     soundtrack.setEnabled(false);
+    if (connecting && !connected) setConnectionAudioFeedback(null);
     return;
   }
   const scene = serverInterface.hidden
@@ -4584,6 +4597,7 @@ function setSoundEnabled(enabled, { feedback = true } = {}) {
   horrorAudio.setScene(scene === "connecting" ? "opening" : scene);
   soundtrack.setScene(scene, { fadeMs: 700 });
   soundtrack.setEnabled(true);
+  if (connecting && !connected && verifyConnection) void verifyConnectionAudio();
   horrorAudio.setEnabled(true).then((started) => {
     if (!started || !soundEnabled) return;
     audioGestureUnlocked = true;
@@ -4600,7 +4614,7 @@ function setSoundEnabled(enabled, { feedback = true } = {}) {
 function unlockAudioOnGesture(event) {
   if (!soundEnabled || audioGestureUnlocked) return;
   const target = event.target instanceof Element
-    ? event.target.closest("#sound-toggle, #server-sound-toggle")
+    ? event.target.closest("#sound-toggle, #server-sound-toggle, #connect-btn")
     : null;
   if (target) return;
   soundtrack.unlock();
