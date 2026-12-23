@@ -16,6 +16,7 @@ import {
   saveStoryState,
   recordArchiveDocumentOpened,
   STORY_CLUES,
+  STORY_STORAGE_KEY,
 } from "./server-story.js";
 import {
   ARCHIVE_DOCUMENTS,
@@ -3469,7 +3470,38 @@ function resetServerTerminal() {
   startInvestigationBtn.focus();
 }
 
+function syncStoryStateFromStorage() {
+  const loaded = loadStoryState();
+  if (!loaded.available || !loaded.saved) return false;
+  serverStoryState = loaded.state;
+  storyPersistenceAvailable = true;
+  storySaveCorrupted = false;
+  return true;
+}
+
 function runServerCommand(rawCommand) {
+  const canonicalCommand = normalizeServerCommand(String(rawCommand ?? "").trim());
+  const isEndingChoice = [
+    "CHOOSE RESCUE NISA",
+    "CHOOSE SHUT DOWN NODE",
+    "CHOOSE PUBLISH EVIDENCE",
+  ].includes(canonicalCommand);
+
+  if (isEndingChoice && navigator.locks?.request) {
+    navigator.locks.request("dead-node-ending-choice", () => {
+      syncStoryStateFromStorage();
+      runServerCommandNow(rawCommand);
+    }).catch(() => {
+      appendServerTerminalLine("! ENDING COULD NOT BE LOCKED ACROSS TABS // RETRY THE DECISION.", "red");
+    });
+    return;
+  }
+
+  if (isEndingChoice) syncStoryStateFromStorage();
+  runServerCommandNow(rawCommand);
+}
+
+function runServerCommandNow(rawCommand) {
   const command = String(rawCommand ?? "").trim();
   if (!command) {
     const emptyResult = processServerCommand(serverStoryState, "");
@@ -3563,6 +3595,23 @@ function runServerCommand(rawCommand) {
 
   if (result.exit) disconnectFromServer();
 }
+
+window.addEventListener("storage", (event) => {
+  if (event.key !== STORY_STORAGE_KEY || !event.newValue) return;
+  const previousEnding = serverStoryState.ending;
+  if (!syncStoryStateFromStorage()) return;
+
+  renderStoryProgress();
+  const pendingActions = getPendingStoryActions(serverStoryState);
+  renderServerChoices(pendingActions, { focusScene: pendingActions.length > 0 });
+
+  if (!previousEnding && serverStoryState.ending) {
+    closeCameraFeed();
+    const scene = getStoryAudioScene();
+    horrorAudio.setScene(scene);
+    soundtrack.setScene(scene, { fadeMs: 850 });
+  }
+});
 
 serverTerminalForm.addEventListener("submit", (event) => {
   event.preventDefault();

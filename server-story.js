@@ -411,10 +411,11 @@ export function recordCameraEvidence(previousState, evidenceId, event = {}) {
 
 export function getCurrentChapter(state) {
   if (!state.gameStarted) return { number: 1, title: "CONNECTION" };
+  if (state.ending) return { number: 5, title: "ENDING" };
   if (!hasArchiveDocumentBeenRead(state, "personnel-disappearance")) return { number: 1, title: "PERSONNEL FILE" };
   if (!hasArchiveDocumentBeenRead(state, "surveillance-log-004")) return { number: 2, title: "CAMERA ARCHIVE" };
   if (!hasArchiveDocumentBeenRead(state, "mirror-map")) return { number: 3, title: "TRACE" };
-  return { number: 4, title: state.ending ? "ENDING" : "CAMERA 03" };
+  return { number: 4, title: "CAMERA 03" };
 }
 
 export function hasArchiveDocumentBeenRead(state, documentId) {
@@ -897,7 +898,7 @@ export function processServerCommand(previousState, rawCommand) {
     const readiness = endingReadiness(state);
     const chapter = getCurrentChapter(state);
     result.lines.push(line("NODE_57 // STATUS: CORRUPTED BUT RESPONSIVE", "red"));
-    result.lines.push(line(`CHAPTER ${chapter.number}/4 // ${chapter.title} // NEXT OBJECTIVE: ${getNextObjective(state)}`, "white"));
+    result.lines.push(line(`CHAPTER ${chapter.number}/5 // ${chapter.title} // NEXT OBJECTIVE: ${getNextObjective(state)}`, "white"));
     const visibleReads = CORE_STORY_DOCUMENT_IDS.filter((id) => hasArchiveDocumentBeenRead(state, id)).length;
     result.lines.push(line(`ARCHIVE MIRROR INTEGRITY: 61% // FIXED MIRROR CHECKSUM // STORY FILES OPENED: ${visibleReads}/3`, "white"));
     result.lines.push(line(`CCTV RECORDINGS VIEWED: ${state.cameraDiscoveries.length}/3 (${state.cameraDiscoveries.map((id) => `CAM_${id}`).join(", ") || "NONE"}) // TOTAL VISITS: ${Object.values(state.cameraVisitCounts).reduce((sum, count) => sum + count, 0)}`, "dim"));

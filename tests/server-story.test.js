@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   createStoryState,
   getInvestigationTasks,
+  getCurrentChapter,
   getNextObjective,
   getPendingSignalActions,
   getPendingStoryActions,
@@ -595,6 +596,18 @@ test("each final is reachable on its matching route and a saved final cannot be 
     assert.equal(duplicate.state.ending, selectedEnding, "a saved ending cannot be replaced");
     assert.match(duplicate.lines[0].text, /SESSION TERMINATED/);
     assert.ok(duplicate.actions.every(({ disabled }) => disabled));
+  }
+});
+
+test("each recorded ending advances the chapter readout to 5/5", () => {
+  for (const ending of ["RESCUE NISA", "SHUT DOWN NODE", "PUBLISH EVIDENCE"]) {
+    const state = unlockEndingPath({
+      nisa: ending === "RESCUE NISA" ? "TRUST NISA" : "REPORT NISA",
+      signal: ending === "RESCUE NISA" ? "FOLLOW SIGNAL" : "SEVER LINK",
+      evidence: ending === "SHUT DOWN NODE" ? "PURGE FOOTAGE" : "PRESERVE FOOTAGE",
+    });
+    const completed = run(state, `CHOOSE ${ending}`).state;
+    assert.deepEqual(getCurrentChapter(completed), { number: 5, title: "ENDING" });
   }
 });
 

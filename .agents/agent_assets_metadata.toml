@@ -284,3 +284,45 @@ mtime_ms = 1798017096623
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/4fec1bc7-fd15-4f18-b6be-368d027648c1/0fd3b18e-8b59-46dc-87e1-7902ff524db9"
 storage_version_token = "1798017178742912"
 content_type = "image/png"
+
+[[outputs]]
+id = "eFk8OYhfSyRqLfRFxZv7B"
+uri = "file://generated-artifacts/e2e/rescue-nisa-mobile402.png"
+type = "image"
+title = "RESCUE NISA — 402 px Chromium"
+description = "Real production-build Chromium capture after the saved ending; mobile width 402 px."
+logical_id = "e7a6b587-0a00-4211-854d-6783f7d608dc"
+content_hash = "sha256:2132f6ab2043ffac007b2981b11bac1b7c27472fc54e3e2f7baa6e91978bad73"
+size = 535164
+mtime_ms = 1798019276327
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/e7a6b587-0a00-4211-854d-6783f7d608dc/23a4f37c-3606-401d-8342-8907b949a720"
+storage_version_token = "1798019348417962"
+content_type = "image/png"
+
+[[outputs]]
+id = "mZY6ot8IWy0IpacPKa5Tn"
+uri = "file://generated-artifacts/e2e/shut-down-node-desktop.png"
+type = "image"
+title = "SHUT DOWN NODE — Chromium"
+description = "Real production-build Chromium capture of the sealed-room ending."
+logical_id = "3a8f80df-da38-4e13-a28e-e25714713b02"
+content_hash = "sha256:3396294027de2b56afc6fa090b014250633cbeafa8ad431f39f8dc0c2a18f272"
+size = 1684065
+mtime_ms = 1798019111601
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/3a8f80df-da38-4e13-a28e-e25714713b02/3bcd05c2-466d-41d4-b205-857bfe395269"
+storage_version_token = "1798019349794514"
+content_type = "image/png"
+
+[[outputs]]
+id = "v0ArOJIPW82Mw30xa9aKG"
+uri = "file://generated-artifacts/e2e/publish-evidence-desktop.png"
+type = "image"
+title = "PUBLISH EVIDENCE — Chromium"
+description = "Real production-build Chromium capture of the public-signal ending after the multi-tab check."
+logical_id = "c4c1d0e5-7cac-4ec2-a0c8-f505ad1fcde3"
+content_hash = "sha256:af533912a3afb234b5c046ec560307c819291ed8711c6ae8ff9673a7010fc1fb"
+size = 1695898
+mtime_ms = 1798019151783
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/c4c1d0e5-7cac-4ec2-a0c8-f505ad1fcde3/16066e53-8cba-47c2-b2e8-3d7f58e1cb84"
+storage_version_token = "1798019351195488"
+content_type = "image/png"
