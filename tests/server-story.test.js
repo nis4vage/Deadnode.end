@@ -5,6 +5,7 @@ import {
   getInvestigationTasks,
   getCurrentChapter,
   getEndingEvidenceContext,
+  getInvestigationPuzzleProgress,
   getInvestigationPuzzleStatuses,
   getNextObjective,
   getPendingSignalActions,
@@ -983,4 +984,60 @@ test("carrier lock discoveries are validated separately from ending eligibility"
   assert.equal(context.deductions, 0);
   assert.equal(locked.ending, null);
   assert.deepEqual(locked.choices, state.choices);
+});
+
+test("audio analysis and carrier tuning are complete, separate persistent puzzle states", () => {
+  const fresh = createStoryState();
+  assert.equal(getInvestigationPuzzleStatuses(fresh).audioAnalysis, "locked");
+  assert.equal(getInvestigationPuzzleStatuses(fresh).carrierTuning, "locked");
+
+  let state = startGame();
+  assert.equal(getInvestigationPuzzleStatuses(state).audioAnalysis, "available");
+  assert.equal(getInvestigationPuzzleStatuses(state).carrierTuning, "available");
+  assert.deepEqual(getInvestigationPuzzleProgress(state), {
+    audioAnalysis: { complete: 0, total: 5 },
+    carrierTuning: { complete: 0, total: 3 },
+  });
+
+  for (const [index, recordingId] of [
+    "ORIGINAL-AUD-001",
+    "ORIGINAL-AUD-002",
+    "ORIGINAL-AUD-003",
+    "ORIGINAL-AUD-004",
+    "ORIGINAL-AUD-005",
+  ].entries()) {
+    state = recordInvestigationSpectrumSample(state, {
+      recordingId,
+      peakHz: 700 + index,
+      playbackSeconds: 3,
+    });
+  }
+  assert.equal(getInvestigationPuzzleStatuses(state).audioAnalysis, "solved");
+  assert.equal(getInvestigationPuzzleStatuses(state).carrierTuning, "available");
+
+  state = advance(state, "CAMERA 01", "CAMERA 02").state;
+  state = recordInvestigationCarrierLock(state, "01", 313, 72);
+  state = recordInvestigationCarrierLock(state, "02", 417, 72);
+  assert.equal(getInvestigationPuzzleStatuses(state).carrierTuning, "available");
+  state = reachMirrorMap(state);
+  state = run(state, "CAMERA 03").state;
+  state = recordInvestigationCarrierLock(state, "03", 57, 72);
+  assert.equal(getInvestigationPuzzleStatuses(state).carrierTuning, "solved");
+  assert.deepEqual(getInvestigationPuzzleProgress(state), {
+    audioAnalysis: { complete: 5, total: 5 },
+    carrierTuning: { complete: 3, total: 3 },
+  });
+
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  };
+  saveStoryState(state, storage);
+  const reloaded = loadStoryState(storage).state;
+  assert.equal(getInvestigationPuzzleStatuses(reloaded).audioAnalysis, "solved");
+  assert.equal(getInvestigationPuzzleStatuses(reloaded).carrierTuning, "solved");
+  assert.deepEqual(getInvestigationPuzzleProgress(reloaded), getInvestigationPuzzleProgress(state));
+  assert.deepEqual(reloaded.choices, state.choices);
+  assert.equal(reloaded.ending, null);
 });

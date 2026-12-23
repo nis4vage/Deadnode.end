@@ -396,6 +396,8 @@ const PUZZLE_PREREQUISITES = {
 export function getInvestigationPuzzleStatuses(previousState) {
   const state = normalizeStoryState(previousState);
   const puzzleState = state.investigationPuzzles;
+  const audioSamplesComplete = puzzleState.audioSpectrumSamples.length >= AUDIO_RECORDING_IDS.size;
+  const carrierLocksComplete = puzzleState.carrierLocks.length >= CAMERA_IDS.size;
   return {
     personnelDiscrepancy: puzzleState.personnelDiscrepancySolved
       ? "solved"
@@ -406,6 +408,22 @@ export function getInvestigationPuzzleStatuses(previousState) {
     routeLoop: puzzleState.routeLoopSolved
       ? "solved"
       : PUZZLE_PREREQUISITES.routeLoop(state) ? "available" : "locked",
+    audioAnalysis: audioSamplesComplete ? "solved" : state.gameStarted ? "available" : "locked",
+    carrierTuning: carrierLocksComplete ? "solved" : state.gameStarted ? "available" : "locked",
+  };
+}
+
+export function getInvestigationPuzzleProgress(previousState) {
+  const state = normalizeStoryState(previousState);
+  return {
+    audioAnalysis: {
+      complete: state.investigationPuzzles.audioSpectrumSamples.length,
+      total: AUDIO_RECORDING_IDS.size,
+    },
+    carrierTuning: {
+      complete: state.investigationPuzzles.carrierLocks.length,
+      total: CAMERA_IDS.size,
+    },
   };
 }
 

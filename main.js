@@ -5,6 +5,7 @@ import {
   canOpenCamera03,
   getCurrentChapter,
   getEndingEvidenceContext,
+  getInvestigationPuzzleProgress,
   getInvestigationPuzzleStatuses,
   getInvestigationTasks,
   getNextObjective,
@@ -980,7 +981,8 @@ function updateWorkspaceBackButton() {
 function relocateWorkspaceElements() {
   const panel = (name) => workspacePanels.get(name);
   panel("cameras")?.append(serverCamera);
-  panel("files")?.append(documentArchive, archiveDocumentViewer);
+  panel("files")?.append(documentArchive);
+  document.body.append(archiveDocumentViewer);
   panel("tracking")?.append(
     serverStoryHud,
     serverInvestigation,
@@ -1670,6 +1672,7 @@ function lockSignalCarrier() {
   consoleState = recordSignalFinding(consoleState, cameraId);
   serverStoryState = recordInvestigationCarrierLock(serverStoryState, cameraId, frequency, gain);
   storyPersistenceAvailable = saveStoryState(serverStoryState);
+  renderInvestigationPuzzlePanel();
   addConsoleAnomaly({
     id: `CAM${cameraId}:${definition.anomalyId}`,
     cameraId,
@@ -2400,6 +2403,7 @@ function renderInvestigationPuzzlePanel() {
   investigationPuzzleList.replaceChildren();
   if (!serverStoryState.gameStarted) return;
   const statuses = getInvestigationPuzzleStatuses(serverStoryState);
+  const progress = getInvestigationPuzzleProgress(serverStoryState);
   const puzzleDefinitions = [
     {
       id: "personnelDiscrepancy",
@@ -2415,6 +2419,26 @@ function renderInvestigationPuzzlePanel() {
       id: "routeLoop",
       titleKey: "puzzles.route.title",
       promptKey: "puzzles.route.prompt",
+    },
+    {
+      id: "audioAnalysis",
+      titleKey: "puzzles.audio.title",
+      promptKey: "puzzles.audio.prompt",
+      progressKey: "puzzles.audio.progress",
+      completionKey: "puzzles.audio.complete",
+      actionKey: "puzzles.audio.open",
+      workspace: "recordings",
+      progress: progress.audioAnalysis,
+    },
+    {
+      id: "carrierTuning",
+      titleKey: "puzzles.carrier.title",
+      promptKey: "puzzles.carrier.prompt",
+      progressKey: "puzzles.carrier.progress",
+      completionKey: "puzzles.carrier.complete",
+      actionKey: "puzzles.carrier.open",
+      workspace: "signal",
+      progress: progress.carrierTuning,
     },
   ];
   const solvedCount = puzzleDefinitions.filter(({ id }) => statuses[id] === "solved").length;
@@ -2441,6 +2465,24 @@ function renderInvestigationPuzzlePanel() {
       const solved = document.createElement("p");
       solved.textContent = t("puzzles.solved", currentLanguage);
       card.appendChild(solved);
+      if (definition.progress) {
+        const detail = document.createElement("p");
+        detail.textContent = t(definition.completionKey, currentLanguage);
+        const count = document.createElement("p");
+        count.textContent = t(definition.progressKey, currentLanguage, definition.progress);
+        card.append(detail, count);
+      }
+    } else if (definition.workspace) {
+      const prompt = document.createElement("p");
+      prompt.textContent = t(definition.promptKey, currentLanguage);
+      const count = document.createElement("p");
+      count.textContent = t(definition.progressKey, currentLanguage, definition.progress);
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "btn btn--ghost investigation-puzzle__action";
+      open.dataset.openInvestigationWorkspace = definition.workspace;
+      open.textContent = t(definition.actionKey, currentLanguage);
+      card.append(prompt, count, open);
     } else {
       const prompt = document.createElement("p");
       prompt.textContent = t(definition.promptKey, currentLanguage);
@@ -4095,6 +4137,13 @@ if (signalCameraSelect && signalFrequency && signalGain) {
 serverInterface.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
+  const openPuzzleWorkspace = target.closest("[data-open-investigation-workspace]");
+  if (openPuzzleWorkspace) {
+    serverWorkspaceNav?.querySelector(
+      `[data-workspace-tab="${openPuzzleWorkspace.dataset.openInvestigationWorkspace}"]`,
+    )?.click();
+    return;
+  }
   const videoFileButton = target.closest("[data-open-video]");
   if (videoFileButton) {
     openVideoRecording(videoFileButton.dataset.openVideo);
