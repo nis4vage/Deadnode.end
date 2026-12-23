@@ -1108,12 +1108,12 @@ function renderAnomalyRegister() {
   anomalyLog.replaceChildren();
   const events = [...consoleState.anomalies].sort((a, b) => b.number - a.number);
   if (anomalyCount) {
-    anomalyCount.textContent = `${events.length} DISCOVERED EVENT${events.length === 1 ? "" : "S"}`;
+    anomalyCount.textContent = t(events.length === 1 ? "server.discoveredEvent" : "server.discoveredEvents", currentLanguage, { count: events.length });
   }
   if (!events.length) {
     const empty = document.createElement("li");
     empty.className = "server-anomaly-log__empty";
-    empty.textContent = "NO EVENTS RECORDED";
+    empty.textContent = t("server.noEvents", currentLanguage);
     anomalyLog.appendChild(empty);
     return;
   }
@@ -1126,17 +1126,17 @@ function renderAnomalyRegister() {
     const code = document.createElement("strong");
     code.textContent = `ANOM-${String(event.number).padStart(3, "0")}`;
     const status = document.createElement("b");
-    status.textContent = "DISCOVERED";
+    status.textContent = t("server.discovered", currentLanguage);
     heading.append(code, status);
     const detail = document.createElement("p");
     detail.textContent = `${event.date} ${event.timestamp} // CAM_${event.cameraId} // ${translateStoryText(event.label, currentLanguage)}`;
     const source = document.createElement("small");
-    source.textContent = event.source === "signal" ? "SIGNAL RECOVERY" : "CCTV RECORDING";
+    source.textContent = t(event.source === "signal" ? "server.signalRecovery" : "server.cctvRecording", currentLanguage);
     const open = document.createElement("button");
     open.type = "button";
     open.className = "btn btn--ghost";
     open.dataset.openCamera = event.cameraId;
-    open.textContent = `OPEN RECORDING // CAM_${event.cameraId}`;
+    open.textContent = t("server.openRecording", currentLanguage, { camera: event.cameraId });
     item.append(heading, detail, source, open);
     anomalyLog.appendChild(item);
   });
@@ -1145,24 +1145,26 @@ function renderAnomalyRegister() {
 function renderSystemReadout() {
   if (!systemReadout) return;
   const values = [
-    ["STORY SAVE", storyPersistenceAvailable ? "LOCAL / AVAILABLE" : "LOCAL / UNAVAILABLE"],
-    ["CONSOLE SAVE", consoleSaveAvailable ? "LOCAL / AVAILABLE" : "LOCAL / UNAVAILABLE"],
-    ["CHAPTER", `${getCurrentChapter(serverStoryState).number} / 5`],
-    ["CAMERA VISITS", `${Object.values(serverStoryState.cameraVisitCounts).reduce((sum, count) => sum + count, 0)} / 6`],
-    ["EVIDENCE", `${serverStoryState.cameraEvidence.length} / ${CAMERA_EVIDENCE_DEFINITIONS.length}`],
-    ["AUDIO", serverSoundToggle?.getAttribute("aria-pressed") === "true" ? "ENABLED" : "MUTED"],
-    ["ENDING", serverStoryState.ending ?? "UNRESOLVED"],
+    ["tracking.storySave", storyPersistenceAvailable ? t("tracking.localAvailable", currentLanguage) : t("tracking.localUnavailable", currentLanguage)],
+    ["tracking.consoleSave", consoleSaveAvailable ? t("tracking.localAvailable", currentLanguage) : t("tracking.localUnavailable", currentLanguage)],
+    ["tracking.chapter", `${getCurrentChapter(serverStoryState).number} / 5`],
+    ["tracking.cameraVisits", `${Object.values(serverStoryState.cameraVisitCounts).reduce((sum, count) => sum + count, 0)} / 6`],
+    ["tracking.evidence", `${serverStoryState.cameraEvidence.length} / ${CAMERA_EVIDENCE_DEFINITIONS.length}`],
+    ["tracking.audio", serverSoundToggle?.getAttribute("aria-pressed") === "true" ? t("tracking.enabled", currentLanguage) : t("tracking.muted", currentLanguage)],
+    ["tracking.ending", serverStoryState.ending ? translateStoryText(serverStoryState.ending, currentLanguage) : t("tracking.unresolved", currentLanguage)],
   ];
   systemReadout.replaceChildren();
   values.forEach(([label, value]) => {
     const term = document.createElement("dt");
-    term.textContent = label;
+    term.textContent = t(label, currentLanguage);
     const description = document.createElement("dd");
     description.textContent = value;
     systemReadout.append(term, description);
   });
   if (trackingProgressStatus) {
-    trackingProgressStatus.textContent = storyPersistenceAvailable ? "SAVE VERIFIED LOCALLY" : "SAVE UNAVAILABLE";
+    trackingProgressStatus.textContent = storyPersistenceAvailable
+      ? t("tracking.saveVerified", currentLanguage)
+      : t("tracking.saveUnavailable", currentLanguage);
   }
 }
 
@@ -1176,15 +1178,15 @@ function renderTrackingPanel() {
     if (!previous || event.number > previous.number) latestByCamera.set(event.cameraId, event);
   });
   const trackers = [
-    { cameraId: "01", id: "corridor-shadow", title: "CORRIDOR MOTION", condition: serverStoryState.cameraViews.includes("01"), defaultTime: "03:51:02" },
-    { cameraId: "02", id: "stairwell-reflection", title: "HANDRAIL REFLECTION", condition: serverStoryState.cameraViews.includes("02"), defaultTime: "03:14:27" },
-    { cameraId: "03", id: "unknown-entity", title: "UNKNOWN ENTITY // CAM_03 ONLY", condition: serverStoryState.cameraViews.includes("03"), defaultTime: "03:22:45" },
+    { cameraId: "01", id: "corridor-shadow", titleKey: "tracking.entity01", condition: serverStoryState.cameraViews.includes("01"), defaultTime: "03:51:02" },
+    { cameraId: "02", id: "stairwell-reflection", titleKey: "tracking.entity02", condition: serverStoryState.cameraViews.includes("02"), defaultTime: "03:14:27" },
+    { cameraId: "03", id: "unknown-entity", titleKey: "tracking.entity03", condition: serverStoryState.cameraViews.includes("03"), defaultTime: "03:22:45" },
   ];
   const visible = trackers.filter((entity) => entity.condition);
   if (!visible.length) {
     const empty = document.createElement("p");
     empty.className = "tracking-empty";
-    empty.textContent = "NO TRACKED SIGNATURES";
+    empty.textContent = t("tracking.noSignatures", currentLanguage);
     serverTrackingPanel.appendChild(empty);
   }
   visible.forEach((entity) => {
@@ -1196,21 +1198,28 @@ function renderTrackingPanel() {
     card.dataset.entity = entity.id;
     const header = document.createElement("header");
     const title = document.createElement("h3");
-    title.textContent = entity.title;
+    title.textContent = t(entity.titleKey, currentLanguage);
     const status = document.createElement("span");
-    status.textContent = entity.cameraId === "03" && serverStoryState.camera03ScarePlayed ? "CONTACT" : "TRACKED";
+    status.textContent = t(entity.cameraId === "03" && serverStoryState.camera03ScarePlayed
+      ? "tracking.contact"
+      : "tracking.tracked", currentLanguage);
     header.append(title, status);
     const lastSeen = document.createElement("p");
-    lastSeen.textContent = `LAST SEEN // CAM_${entity.cameraId} // ${event?.date ?? "2026-11-04"} ${event?.timestamp ?? evidence?.timestamp ?? entity.defaultTime}`;
+    lastSeen.textContent = t("tracking.lastSeen", currentLanguage, {
+      camera: entity.cameraId,
+      date: `${event?.date ?? "2026-11-04"} ${event?.timestamp ?? evidence?.timestamp ?? entity.defaultTime}`,
+    });
     const lastSignal = document.createElement("p");
     lastSignal.textContent = event
-      ? `SIGNAL // ${event.source === "signal" ? "CARRIER RECOVERED" : "ANOMALY RECORDED"}`
-      : `VISIT // ${serverStoryState.cameraVisitCounts[entity.cameraId]}/02`;
+      ? t("tracking.signalStatus", currentLanguage, {
+        status: t(event.source === "signal" ? "tracking.signalCarrier" : "tracking.signalAnomaly", currentLanguage),
+      })
+      : t("tracking.visit", currentLanguage, { count: serverStoryState.cameraVisitCounts[entity.cameraId] });
     const open = document.createElement("button");
     open.type = "button";
     open.className = "btn btn--ghost";
     open.dataset.openCamera = entity.cameraId;
-    open.textContent = `VIEW CAM_${entity.cameraId}`;
+    open.textContent = t("tracking.viewCamera", currentLanguage, { camera: entity.cameraId });
     card.append(header, lastSeen, lastSignal, open);
     serverTrackingPanel.appendChild(card);
   });
@@ -1221,9 +1230,9 @@ function renderRecordingList() {
   recordingList.replaceChildren();
   renderVideoRecordingList();
   const cameraNames = {
-    "01": "SERVICE CORRIDOR",
-    "02": "B1 STAIRWELL",
-    "03": "UNKNOWN SOURCE",
+    "01": "workspace.camera01",
+    "02": "workspace.camera02",
+    "03": "workspace.camera03",
   };
   for (const id of ["01", "02", "03"]) {
     const visits = serverStoryState.cameraVisitCounts[id];
@@ -1235,16 +1244,18 @@ function renderRecordingList() {
     const title = document.createElement("h3");
     title.textContent = `CAM_${id}`;
     const status = document.createElement("span");
-    status.textContent = locked ? "SEALED" : `VISITS ${visits}/02`;
+    status.textContent = locked
+      ? t("recordings.sealed", currentLanguage)
+      : t("recordings.visits", currentLanguage, { count: visits });
     header.append(title, status);
     const place = document.createElement("p");
-    place.textContent = cameraNames[id];
+    place.textContent = t(cameraNames[id], currentLanguage);
     const recordingTime = document.createElement("p");
     recordingTime.className = "server-recording-card__time";
     recordingTime.textContent = `2026-11-04 // ${CAMERA_SCENES[id].timestamp}`;
     const meter = document.createElement("div");
     meter.className = "server-recording-card__meter";
-    meter.setAttribute("aria-label", `${visits} of 2 visits`);
+    meter.setAttribute("aria-label", t("recordings.visitsAria", currentLanguage, { count: visits }));
     for (let visit = 0; visit < 2; visit += 1) {
       const segment = document.createElement("i");
       segment.classList.toggle("is-complete", visit < visits);
@@ -1255,7 +1266,9 @@ function renderRecordingList() {
     button.className = "btn btn--ghost";
     button.dataset.terminalCommand = `CAMERA ${id}`;
     button.disabled = locked;
-    button.textContent = locked ? "LOCKED // READ MIRROR_MAP" : visits ? "REOPEN RECORDING" : "OPEN RECORDING";
+    button.textContent = locked
+      ? t("recordings.lockedReadMirror", currentLanguage)
+      : t(visits ? "recordings.reopenRecording" : "recordings.openRecording", currentLanguage);
     card.append(header, place, recordingTime, meter, button);
     recordingList.appendChild(card);
   }
@@ -1271,7 +1284,7 @@ function renderVideoRecordingList() {
     row.type = "button";
     row.className = "video-file-row";
     row.dataset.openVideo = recording.id;
-    row.setAttribute("aria-label", `Open ${recording.fileName}, MP4, ${formatVideoTime(recording.durationSeconds)}`);
+    row.setAttribute("aria-label", t("recordings.openFile", currentLanguage, { file: `${recording.fileName}, MP4, ${formatVideoTime(recording.durationSeconds)}` }));
 
     const icon = document.createElement("span");
     icon.className = "video-file-row__icon";
@@ -1330,7 +1343,7 @@ function openVideoRecording(recordingId) {
   selectedVideoRecording = recording;
   videoViewerTitle.textContent = recording.title;
   videoViewerFilename.textContent = `${recording.fileName} // MP4`;
-  videoViewerStatus.textContent = "LOADING VIDEO FILE";
+  videoViewerStatus.textContent = t("recordings.loading", currentLanguage);
   videoTimeReadout.textContent = `00:00 / ${formatVideoTime(recording.durationSeconds)}`;
   videoSeekInput.value = "0";
   recordingsCatalog.hidden = true;
@@ -1375,7 +1388,7 @@ function closeVideoRecordingViewer({ focusFile = true } = {}) {
   selectedVideoRecording = null;
   videoViewer.hidden = true;
   recordingsCatalog.hidden = false;
-  videoViewerStatus.textContent = "NO FILE OPEN";
+  videoViewerStatus.textContent = t("recordings.noFileOpen", currentLanguage);
   videoViewerFilename.textContent = "";
   videoTimeReadout.textContent = "00:00 / 00:00";
   videoSeekInput.value = "0";
@@ -1436,7 +1449,7 @@ function activateVideoRecording(video) {
   archiveSoundscapeSuspended = true;
   horrorAudio.suspend();
   soundtrack.suspend();
-  videoViewerStatus.textContent = "PLAYING // ORIGINAL VIDEO";
+  videoViewerStatus.textContent = t("recordings.playingVideo", currentLanguage);
   updateVideoViewerControls();
 }
 
@@ -1449,13 +1462,13 @@ function finishVideoRecording(video) {
   } else {
     archiveSoundscapeSuspended = false;
   }
-  videoViewerStatus.textContent = video.ended ? "PLAYBACK COMPLETE // REPLAY AVAILABLE" : "PAUSED // POSITION SAVED";
+  videoViewerStatus.textContent = t(video.ended ? "recordings.playbackComplete" : "recordings.pausedVideo", currentLanguage);
   updateVideoViewerControls();
 }
 
 async function playSelectedVideo() {
   if (!selectedVideoRecording || !videoPlayer) return;
-  videoViewerStatus.textContent = "STARTING VIDEO";
+  videoViewerStatus.textContent = t("recordings.startingVideo", currentLanguage);
   try {
     await videoPlayer.play();
   } catch (error) {
@@ -1517,7 +1530,7 @@ function renderTransmissionList() {
     button.type = "button";
     button.dataset.transmissionId = message.id;
     const status = document.createElement("span");
-    status.textContent = message.read ? "READ" : "UNREAD";
+    status.textContent = t(message.read ? "archive.status.read" : "archive.status.unread", currentLanguage);
     const title = document.createElement("strong");
     title.textContent = message.title;
     const time = document.createElement("small");
@@ -1534,14 +1547,14 @@ function renderTransmissionList() {
     const title = document.createElement("h3");
     title.textContent = selected.title;
     const metadata = document.createElement("p");
-    metadata.textContent = `2026-11-04 ${selected.timestamp} // SOURCE UNVERIFIED`;
+    metadata.textContent = `2026-11-04 ${selected.timestamp} // ${t("recordings.sourceUnverified", currentLanguage)}`;
     const body = document.createElement("p");
     body.textContent = selected.body[currentLanguage === "tr" ? 0 : 1];
     const close = document.createElement("button");
     close.type = "button";
     close.className = "btn btn--ghost";
     close.dataset.closeTransmission = "true";
-    close.textContent = "CLOSE MESSAGE";
+    close.textContent = t("recordings.closeMessage", currentLanguage);
     transmissionDetail.append(title, metadata, body, close);
   }
 }
@@ -1557,7 +1570,11 @@ function updateSignalConsole() {
   const noise = getSignalNoise(cameraId, frequency, gain, locked);
   signalFrequencyValue.textContent = `${frequency} kHz`;
   signalGainValue.textContent = `${gain}%`;
-  signalPreviewReadout.textContent = `CAM_${cameraId} // ${frequency} kHz // NOISE ${noise}%`;
+  signalPreviewReadout.textContent = t("workspace.signalPreviewReadout", currentLanguage, {
+    camera: cameraId,
+    frequency,
+    noise,
+  });
   if (signalPreviewImage.dataset.camera !== cameraId) {
     signalPreviewImage.src = SIGNAL_CAMERA_IMAGES[cameraId];
     signalPreviewImage.dataset.camera = cameraId;
@@ -1577,17 +1594,17 @@ function updateSignalConsole() {
       : "";
   }
   if (signalStatus) {
-    signalStatus.textContent = locked
-      ? `CARRIER ARCHIVED // CAM_${cameraId}`
-      : !visited
-        ? `NO CARRIER // REVIEW CAM_${cameraId} BEFORE TUNING`
-        : carrierReady
-          ? "CARRIER STABLE // LOCK TO RECOVER THE HIDDEN FRAME"
-          : "SEARCHING // ADJUST FREQUENCY AND GAIN";
+     signalStatus.textContent = t(locked
+       ? "workspace.carrierArchived"
+       : !visited
+         ? "workspace.noCarrierBeforeTuning"
+         : carrierReady
+           ? "workspace.carrierStable"
+           : "workspace.searchingCarrier", currentLanguage, { camera: cameraId });
   }
   if (signalLockButton) {
     signalLockButton.disabled = !visited || locked;
-    signalLockButton.textContent = locked ? "FRAME RECOVERED" : "LOCK CARRIER";
+     signalLockButton.textContent = t(locked ? "workspace.frameRecovered" : "workspace.lockCarrier", currentLanguage);
   }
   if (serverCameraStage?.dataset.tunerCamera && serverCameraStage.dataset.tunerCamera !== cameraId) {
     serverCameraStage.removeAttribute("data-tuner-state");
@@ -1610,7 +1627,7 @@ function lockSignalCarrier() {
     return;
   }
   if (!isSignalCarrierLocked(cameraId, frequency, gain)) {
-    if (signalStatus) signalStatus.textContent = "CARRIER LOST // CHANGE FREQUENCY OR GAIN";
+    if (signalStatus) signalStatus.textContent = t("workspace.carrierLost", currentLanguage);
     soundtrack.playSfx("cameraMalfunction", { gain: 0.42, cooldownMs: 300 });
     signalPreview?.classList.remove("signal-console__preview--miss");
     void signalPreview?.offsetWidth;
@@ -1652,18 +1669,18 @@ function renderAudioRecordingList() {
     heading.textContent = recording.title;
     const meta = document.createElement("p");
     meta.textContent = recording.id.startsWith("ORIGINAL-AUD-")
-      ? `${recording.source} // ORIGINAL FILE`
-      : `${recording.source} // ${recording.date} ${recording.timestamp}`;
+      ? `${translateStoryText(recording.source, currentLanguage)} // ${t("recordings.originalFile", currentLanguage)}`
+      : `${translateStoryText(recording.source, currentLanguage)} // ${recording.date} ${recording.timestamp}`;
     const status = document.createElement("span");
     status.className = "server-audio-recording__status";
     if (!recording.unlocked) {
-      status.textContent = "SEALED // STORY EVENT REQUIRED";
+      status.textContent = t("recordings.audioSealed", currentLanguage);
     } else if (audioRecordingErrorId === recording.id) {
-      status.textContent = "MEDIA ERROR // FILE UNAVAILABLE";
+      status.textContent = t("recordings.audioUnavailable", currentLanguage);
     } else if (isActive) {
-      status.textContent = activeRecordingPlayback.status === "paused" ? "PAUSED // BUFFER HELD" : "PLAYING // LIVE BUFFER";
+      status.textContent = t(activeRecordingPlayback.status === "paused" ? "recordings.audioPaused" : "recordings.audioPlaying", currentLanguage);
     } else {
-      status.textContent = recording.listened ? "LISTENED // REPLAY AVAILABLE" : "RECOVERED // UNPLAYED";
+      status.textContent = t(recording.listened ? "recordings.audioListened" : "recordings.audioRecovered", currentLanguage);
     }
 
     const top = document.createElement("div");
@@ -1675,14 +1692,14 @@ function renderAudioRecordingList() {
 
     const duration = document.createElement("span");
     duration.className = "server-audio-recording__duration";
-    duration.textContent = `${formatAudioTime(recording.durationSeconds)} // MONO MP3`;
+    duration.textContent = `${formatAudioTime(recording.durationSeconds)} // ${t("recordings.monoMp3", currentLanguage)}`;
 
     const progress = document.createElement("progress");
     progress.className = "server-audio-recording__progress";
     progress.max = recording.durationSeconds;
     progress.value = isActive ? Math.min(activeRecordingPlayback.audio.currentTime || 0, recording.durationSeconds) : 0;
     progress.dataset.audioProgress = recording.id;
-    progress.setAttribute("aria-label", `${recording.id} playback progress`);
+    progress.setAttribute("aria-label", `${recording.id} ${t("recordings.progress", currentLanguage)}`);
 
     const timer = document.createElement("span");
     timer.className = "server-audio-recording__timer";
@@ -1692,7 +1709,7 @@ function renderAudioRecordingList() {
     const volumeLabel = document.createElement("label");
     volumeLabel.className = "server-audio-recording__volume";
     const volumeText = document.createElement("span");
-    volumeText.textContent = "PLAYBACK LEVEL";
+    volumeText.textContent = t("recordings.playbackLevel", currentLanguage);
     const volume = document.createElement("input");
     volume.type = "range";
     volume.min = "0";
@@ -1700,7 +1717,7 @@ function renderAudioRecordingList() {
     volume.step = "0.01";
     volume.value = String(getArchiveRecordingVolume(recording.id));
     volume.dataset.audioRecordingVolume = recording.id;
-    volume.setAttribute("aria-label", `${recording.title} playback volume`);
+    volume.setAttribute("aria-label", `${recording.title} ${t("recordings.playbackVolume", currentLanguage)}`);
     volumeLabel.append(volumeText, volume);
 
     const controls = document.createElement("div");
@@ -1712,7 +1729,14 @@ function renderAudioRecordingList() {
       button.dataset.audioRecording = recording.id;
       button.dataset.audioAction = action;
       button.disabled = !recording.unlocked || disabled;
-      button.textContent = label;
+      const controlKey = {
+        PLAY: "recordings.play",
+        RESUME: "recordings.resume",
+        PAUSE: "recordings.pause",
+        STOP: "recordings.stop",
+        REPLAY: "recordings.replay",
+      }[label] ?? label;
+      button.textContent = t(controlKey, currentLanguage);
       return button;
     };
     controls.append(
@@ -1841,11 +1865,11 @@ function updateCameraBankStatus() {
     const count = serverStoryState.cameraVisitCounts[id];
     const status = cameraBankStatuses[id];
     if (status) {
-      status.textContent = id === "03" && !canOpenCamera03(serverStoryState)
-        ? "SEALED"
+    status.textContent = id === "03" && !canOpenCamera03(serverStoryState)
+        ? t("server.sealed", currentLanguage)
         : count === 0
-          ? "NOT VISITED"
-          : `VISIT 0${count}`;
+          ? t("server.notVisited", currentLanguage)
+          : t("server.visitStatus", currentLanguage, { count: `0${count}` });
     }
   }
 }
@@ -2062,6 +2086,8 @@ function updateLocalizedDynamicText() {
   updateMotionUi();
   renderStoryProgress();
   renderServerChoices(currentStoryActions);
+  if (archiveVisible && !documentArchive.hidden) renderDocumentArchive();
+  if (activeWorkspaceTab === "signal") renderTransmissionList();
   refreshCameraLanguage();
   updateAnalyticsConsentStatus();
 }
@@ -3011,7 +3037,7 @@ function renderDocumentArchive() {
   const root = document.createElement("button");
   root.type = "button";
   root.className = "file-manager__crumb";
-  root.textContent = "LOCAL DISK (C:)";
+  root.textContent = t("archive.localDisk", currentLanguage);
   root.dataset.folderDepth = "0";
   fileManagerBreadcrumbs?.replaceChildren(root);
   fileManagerFolder.forEach((segment, index) => {
@@ -3043,7 +3069,7 @@ function renderDocumentArchive() {
       const label = document.createElement("span");
       label.textContent = entry.name;
       name.append(icon, label);
-      [name, "FILE FOLDER", "—", "—", "LOCAL"].forEach((value) => {
+      [name, t("archive.fileFolder", currentLanguage), "—", "—", t("archive.local", currentLanguage)].forEach((value) => {
         const cell = typeof value === "string" ? document.createElement("span") : value;
         if (typeof value === "string") cell.textContent = value;
         row.appendChild(cell);
@@ -3062,7 +3088,15 @@ function renderDocumentArchive() {
     row.dataset.fileId = doc.id;
     row.dataset.locked = String(status.locked || !status.openable);
     row.dataset.openable = String(status.openable);
-    row.setAttribute("aria-label", `${doc.fileName}, ${doc.format}, ${doc.date}, ${!status.openable ? "unsupported format" : status.read ? "reviewed" : status.opened ? "opened" : "available"}`);
+    const statusKey = !status.openable
+      ? "archive.status.unsupported"
+      : status.read
+        ? "archive.status.reviewed"
+        : status.opened
+          ? "archive.status.opened"
+          : "archive.status.available";
+    const statusText = t(statusKey, currentLanguage);
+    row.setAttribute("aria-label", `${doc.fileName}, ${doc.format}, ${doc.date}, ${statusText}`);
     const name = document.createElement("span");
     name.className = "file-manager__name";
     const icon = document.createElement("span");
@@ -3075,7 +3109,7 @@ function renderDocumentArchive() {
     filename.textContent = doc.fileName;
     name.append(icon, filename);
     const type = document.createElement("span");
-    type.textContent = `${doc.format} FILE`;
+    type.textContent = t("archive.fileType", currentLanguage, { format: doc.format });
     const date = document.createElement("span");
     date.textContent = doc.date;
     const bytes = archiveFileSizes.get(doc.id);
@@ -3083,20 +3117,26 @@ function renderDocumentArchive() {
     size.textContent = Number.isFinite(bytes) ? `${bytes.toLocaleString()} B` : archiveSizeRequests.has(doc.id) ? "…" : "—";
     const access = document.createElement("span");
     access.className = status.locked || !status.openable ? "file-manager__access file-manager__access--locked" : "file-manager__access";
-    access.textContent = !status.openable ? "UNSUPPORTED" : status.read ? "REVIEWED" : status.opened ? "OPENED" : "AVAILABLE";
+    access.textContent = statusText;
     row.append(name, type, date, size, access);
     fileManagerItems.appendChild(row);
   });
   if (fileManagerStatus) {
     fileManagerStatus.textContent = query.trim()
-      ? `${entries.length} MATCH${entries.length === 1 ? "" : "ES"}`
+      ? t(entries.length === 1 ? "archive.singleMatch" : "archive.matchCount", currentLanguage, { count: entries.length })
       : fileManagerFolder.length
-        ? `${entries.filter((entry) => entry.kind === "file").length} FILES // ${fileManagerFolder.join(" / ")}`
-        : "DOUBLE-CLICK A FILE TO OPEN // DOUBLE-TAP ON TOUCH";
+        ? t("archive.folderStatus", currentLanguage, {
+          count: entries.filter((entry) => entry.kind === "file").length,
+          folder: fileManagerFolder.join(" / "),
+        })
+        : t("archive.openInstruction", currentLanguage);
   }
   if (documentArchiveCount) {
     const documentCount = visibleArchiveDocuments.length;
-    documentArchiveCount.textContent = `LOCAL DISK // ${documentCount + 1} FILES // ${documentCount} DOCUMENTS + NISAHMET🤍`;
+    documentArchiveCount.textContent = t("archive.localDiskCount", currentLanguage, {
+      total: documentCount + 1,
+      documents: documentCount,
+    });
   }
 
   // Nisahmet🤍 remains the original special card and click handler, outside the ordinary file rows.
@@ -3105,7 +3145,7 @@ function renderDocumentArchive() {
   const personalCard = document.createElement("button");
   personalCard.type = "button";
   personalCard.className = "document-archive__card document-archive__card--personal";
-  personalCard.setAttribute("aria-label", "Nisahmet🤍 personal memory file");
+  personalCard.setAttribute("aria-label", t("archive.personalAria", currentLanguage));
   const personalHead = document.createElement("span");
   personalHead.className = "document-archive__card-head";
   const personalIcon = document.createElement("span");
@@ -3113,7 +3153,7 @@ function renderDocumentArchive() {
   personalIcon.textContent = "IMG";
   const personalStatus = document.createElement("span");
   personalStatus.className = "document-archive__status";
-  personalStatus.textContent = "PRIVATE";
+  personalStatus.textContent = t("archive.private", currentLanguage);
   personalHead.append(personalIcon, personalStatus);
   const personalName = document.createElement("span");
   personalName.className = "document-archive__filename";
@@ -3124,7 +3164,9 @@ function renderDocumentArchive() {
   const personalMeta = document.createElement("span");
   personalMeta.className = "document-archive__card-meta";
   const personalBytes = archiveFileSizes.get("personal-photo");
-  personalMeta.textContent = `PRIVATE_NODE · ${Number.isFinite(personalBytes) ? `${personalBytes.toLocaleString()} B` : "OPTIONAL"}`;
+  personalMeta.textContent = t("archive.personalMeta", currentLanguage, {
+    size: Number.isFinite(personalBytes) ? `${personalBytes.toLocaleString()} B` : "OPTIONAL",
+  });
   if (!archiveFileSizes.has("personal-photo") && !archiveSizeRequests.has("personal-photo")) {
     archiveSizeRequests.add("personal-photo");
     fetch("/assets/nisahmet.jpg", { method: "HEAD", cache: "force-cache" })
@@ -3149,8 +3191,9 @@ async function openArchiveDocument(doc) {
   const loadToken = ++archiveViewerLoadToken;
   let readRecorded = false;
   archiveViewerTitle.textContent = doc.fileName;
-  archiveViewerMeta.textContent = `${doc.date} · ACCESS ${doc.access}`;
-  archiveViewerApp.textContent = getFileViewerApplication(doc.format);
+  archiveViewerMeta.textContent = `${doc.date} · ${t("archive.accessCode", currentLanguage, { access: doc.access })}`;
+  archiveViewerApp.textContent = t(`archive.viewer${doc.format[0]}${doc.format.slice(1).toLowerCase()}`, currentLanguage)
+    || getFileViewerApplication(doc.format);
   archiveViewerContent.replaceChildren();
   const recordSuccessfulOpen = () => {
     if (readRecorded || loadToken !== archiveViewerLoadToken || archiveDocumentViewer.hidden) return;
@@ -3172,7 +3215,7 @@ async function openArchiveDocument(doc) {
     if (loadToken !== archiveViewerLoadToken || archiveDocumentViewer.hidden) return;
     const size = response.headers.get("content-length");
     const sizeBytes = Number(size) || fileManagerBytes.byteLength;
-    archiveViewerMeta.textContent = `${doc.date} · ${sizeBytes.toLocaleString()} BYTES · ACCESS ${doc.access}`;
+    archiveViewerMeta.textContent = `${doc.date} · ${sizeBytes.toLocaleString()} ${t("archive.bytes", currentLanguage)} · ${t("archive.accessCode", currentLanguage, { access: doc.access })}`;
     if (doc.format === "IMAGE") {
       const image = document.createElement("img");
       image.className = "computer-app__image";
@@ -3312,7 +3355,9 @@ function initializeDocumentArchiveFilters() {
     if (selectedArchiveId === doc.id && now - selectedArchiveAt < 650) {
       if (row.dataset.locked === "true") {
         const status = getArchiveDocumentStatus(doc, serverStoryState);
-        if (fileManagerStatus) fileManagerStatus.textContent = `ACCESS DENIED // ${status.reason}`;
+        if (fileManagerStatus) fileManagerStatus.textContent = t("archive.accessDenied", currentLanguage, {
+          reason: translateStoryText(status.reason, currentLanguage),
+        });
         horrorAudio.playInteractionCue("error");
       } else {
         openArchiveDocument(doc);
@@ -3321,7 +3366,9 @@ function initializeDocumentArchiveFilters() {
       selectedArchiveId = doc.id;
       selectedArchiveAt = now;
       renderDocumentArchive();
-      if (fileManagerStatus) fileManagerStatus.textContent = `SELECTED // ${doc.fileName} // DOUBLE-CLICK TO OPEN`;
+      if (fileManagerStatus) fileManagerStatus.textContent = t("archive.selectedFile", currentLanguage, {
+        file: doc.fileName,
+      });
     }
   });
   fileManagerItems?.addEventListener("dblclick", (event) => {
@@ -3561,7 +3608,10 @@ videoSeekInput?.addEventListener("input", () => {
 });
 videoPlayer?.addEventListener("loadedmetadata", () => {
   if (!selectedVideoRecording) return;
-  videoViewerStatus.textContent = `${videoPlayer.videoWidth} × ${videoPlayer.videoHeight} // READY`;
+  videoViewerStatus.textContent = t("recordings.videoReady", currentLanguage, {
+    width: videoPlayer.videoWidth,
+    height: videoPlayer.videoHeight,
+  });
   updateVideoViewerControls();
   updateVideoViewerProgress();
 });
@@ -3571,11 +3621,11 @@ videoPlayer?.addEventListener("play", () => activateVideoRecording(videoPlayer))
 videoPlayer?.addEventListener("pause", () => finishVideoRecording(videoPlayer));
 videoPlayer?.addEventListener("ended", () => {
   finishVideoRecording(videoPlayer);
-  videoViewerStatus.textContent = "PLAYBACK COMPLETE // REPLAY AVAILABLE";
+  videoViewerStatus.textContent = t("recordings.playbackComplete", currentLanguage);
 });
 videoPlayer?.addEventListener("error", () => {
   if (activeVideoPlayback === videoPlayer) finishVideoRecording(videoPlayer);
-  videoViewerStatus.textContent = "MEDIA ERROR // VIDEO UNAVAILABLE";
+  videoViewerStatus.textContent = t("recordings.videoUnavailable", currentLanguage);
   updateVideoViewerControls();
 });
 signalLockButton?.addEventListener("click", lockSignalCarrier);

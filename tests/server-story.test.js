@@ -59,7 +59,11 @@ function readArchiveDocuments(state, ...ids) {
 }
 
 function openStoryFile(state, storyFile) {
-  const document = getArchiveDocumentForStoryFile(storyFile);
+  const normalized = String(storyFile).toUpperCase();
+  const document = ARCHIVE_DOCUMENTS.find((entry) =>
+    entry.storyFile?.toUpperCase() === normalized
+    || entry.fileName.replace(/\.[^.]+$/, "").toUpperCase() === normalized,
+  ) ?? getArchiveDocumentForStoryFile(storyFile);
   if (!document) return state;
   const opened = recordArchiveDocumentOpened(state, document.id);
   return run(opened, `READ ${document.fileName}`).state;
@@ -131,19 +135,25 @@ test("HELP and START explain and begin a fictional investigation", () => {
   assert.match(run(advanceToIncident(started.state), "HELP").lines.map(({ text }) => text).join(" "), /AVAILABLE:.*TRACE/);
 });
 
-test("FILES exposes the full document catalog without changing story progress", () => {
+test("FILES exposes only the selected real story documents without changing progress", () => {
   assert.equal(SECRET_FILES.length, 6, "legacy record IDs remain available for save normalization");
   assert.equal(STORY_CLUES.length, 6);
   const state = startGame();
   const files = run(state, "FILES");
   assert.equal(files.openArchive, true);
   assert.equal(files.showPersonalPhoto, undefined);
-  assert.equal(VISIBLE_ARCHIVE_DOCUMENT_IDS.length, ARCHIVE_DOCUMENTS.length);
-  assert.match(files.lines.map(({ text: row }) => row).join(" "), /ARCHIVE ACCESS ENABLED/);
+  assert.deepEqual(VISIBLE_ARCHIVE_DOCUMENT_IDS, [
+    "personnel-disappearance",
+    "surveillance-log-004",
+    "mirror-map",
+  ]);
+  assert.match(files.lines.map(({ text: row }) => row).join(" "), /THREE STORY DOCUMENTS AND ONE SEPARATE PERSONAL FILE/);
+  for (const document of ARCHIVE_DOCUMENTS.filter(({ id }) => VISIBLE_ARCHIVE_DOCUMENT_IDS.includes(id))) {
+    assert.ok(document.path);
+  }
   for (const name of ["BOOT.LOG.txt", "NISA.MEMO.txt", "CAM_INDEX.html", "INCIDENT_57.txt", "LAST_PACKET.txt"]) {
-    assert.ok(VISIBLE_ARCHIVE_DOCUMENT_IDS.includes(getArchiveDocumentForStoryFile(name.replace(/\.[^.]+$/, ""))?.id)
-      || ARCHIVE_DOCUMENTS.some((document) => document.fileName === name));
-    assert.match(run(state, `READ ${name}`).lines[0].text, /OPEN .* FILE EXPLORER TO VERIFY/);
+    assert.ok(!VISIBLE_ARCHIVE_DOCUMENT_IDS.includes(ARCHIVE_DOCUMENTS.find((document) => document.fileName === name)?.id));
+    assert.match(run(state, `READ ${name}`).lines[0].text, /FILE NOT FOUND/);
   }
   assert.deepEqual(state.readDocumentIds, []);
   assert.deepEqual(state.cameraDiscoveries, []);
@@ -414,6 +424,7 @@ test("pending TRACE buttons stay distinct for each Nisa route and disappear afte
   const followed = run(traced, "CHOOSE FOLLOW SIGNAL").state;
   assert.equal(followed.choices.signal, "follow");
   assert.deepEqual(getPendingSignalActions(followed), []);
+  assert.deepEqual(run(followed, "TRACE").actions, [], "reopening TRACE must not resurface a saved signal decision");
   assert.ok(followed.choiceHistory.some(({ key, value }) => key === "signal" && value === "follow"));
 
   const severed = run(traced, "CHOOSE SEVER LINK").state;
@@ -467,6 +478,7 @@ test("choices require their source, can be changed, and do not duplicate repeate
   assert.match(repeated.lines[0].text, /ALREADY SAVED/);
   state = run(repeated.state, "CHOOSE REPORT NISA").state;
   assert.equal(state.choices.nisa, "report");
+  assert.deepEqual(run(state, "FILES").actions, [], "opening FILES must not resurface an already saved Nisa decision");
   state = advanceToIncident(state);
   state = advance(
     state,
@@ -474,9 +486,11 @@ test("choices require their source, can be changed, and do not duplicate repeate
     "CHOOSE SEVER LINK",
     "READ MIRROR_MAP",
     "CAMERA 03",
-    "CHOOSE PRESERVE FOOTAGE",
-    "CHOOSE PURGE FOOTAGE",
   ).state;
+  state = run(state, "CAMERA 03").state;
+  state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
+  state = run(state, "CHOOSE PRESERVE FOOTAGE").state;
+  state = run(state, "CHOOSE PURGE FOOTAGE").state;
   assert.equal(state.choices.evidence, "purge");
   assert.equal(state.choiceHistory.length, 5);
 });
@@ -486,7 +500,8 @@ test("Nisa choice changes the Mirror Map unlock route without creating a dead en
   state = run(state, "CHOOSE TRUST NISA").state;
   state = advanceToIncident(state);
   state = advance(state, "TRACE", "CHOOSE SEVER LINK").state;
-  assert.match(run(state, "READ MIRROR_MAP").lines[0].text, /MIRROR_MAP IS SEALED/);
+  state = recordArchiveDocumentOpened(state, "mirror-map");
+  assert.match(run(state, "READ MIRROR_MAP").lines[0].text, /STORY REVIEW WAITS FOR: CHOOSE FOLLOW SIGNAL/);
   state = run(state, "CHOOSE FOLLOW SIGNAL").state;
   state = openStoryFile(state, "MIRROR_MAP");
   assert.equal(state.readDocumentIds.includes("mirror-map"), true);
@@ -549,9 +564,11 @@ test("endings unlock only after the Camera 03 contact and footage decision", () 
   let state = stateAtCamera03FirstVisit();
   assert.deepEqual(run(state, "STATUS").actions, []);
   state = run(state, "CHOOSE PRESERVE FOOTAGE").state;
+  assert.equal(state.choices.evidence, null, "the footage decision is unavailable before contact");
   assert.deepEqual(run(state, "STATUS").actions, []);
   state = run(state, "CAMERA 03").state;
   state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
+  state = run(state, "CHOOSE PRESERVE FOOTAGE").state;
   const actions = run(state, "STATUS").actions;
   assert.deepEqual(actions.map(({ label }) => label), ["RESCUE NISA", "SHUT DOWN NODE", "PUBLISH EVIDENCE"]);
   assert.deepEqual(actions.map(({ disabled }) => disabled), [false, true, false]);

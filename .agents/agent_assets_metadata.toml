@@ -228,3 +228,59 @@ mtime_ms = 1797957321401
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/3b0cac92-35a9-4434-858c-535c5b652ad0/d093c820-0ecb-4bf5-a543-22cbb3472199"
 storage_version_token = "1797957330124835"
 content_type = "image/png"
+
+[[outputs]]
+id = "50xcvKjoE3xYsWzrWNURS"
+uri = "file://generated-artifacts/screenshots/decisions-hidden-desktop.png"
+type = "image"
+title = "Desktop — decisions hidden"
+description = "Real Chromium screenshot of the production build after investigation starts, before any story choice is unlocked."
+logical_id = "036b059a-96d4-405a-aa33-7969bd018943"
+content_hash = "sha256:24652408638a0f161eef965e95b352958195fc82630a979cfb6d9127e70441ca"
+size = 1255858
+mtime_ms = 1798017035144
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/036b059a-96d4-405a-aa33-7969bd018943/412b732a-cdb7-4c0c-a814-23c7d8400804"
+storage_version_token = "1798017173049624"
+content_type = "image/png"
+
+[[outputs]]
+id = "teLvyNn9t1OVDMBdTP03T"
+uri = "file://generated-artifacts/screenshots/files-desktop.png"
+type = "image"
+title = "Desktop — FILES archive"
+description = "Real Chromium screenshot showing only the three story documents and the separate Nisahmet file."
+logical_id = "41903762-f9da-4738-a3ad-a9c01f1aee3e"
+content_hash = "sha256:c14e3e3e076bda6551a21c85230e80247968a5ba8a345ca59389fffbcb7f1b59"
+size = 1170617
+mtime_ms = 1798016989575
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/41903762-f9da-4738-a3ad-a9c01f1aee3e/9aef3706-a2ca-4731-9e56-92350ee5602d"
+storage_version_token = "1798017175253483"
+content_type = "image/png"
+
+[[outputs]]
+id = "1txVTzeuiWCMYtByz1AA-"
+uri = "file://generated-artifacts/screenshots/files-mobile-402.png"
+type = "image"
+title = "Mobile — FILES archive, 402 px"
+description = "Real Chromium mobile screenshot showing the archive and special file without horizontal overflow."
+logical_id = "aa42c6ee-a67e-49b1-8a60-bb5ce4553233"
+content_hash = "sha256:42386e778e1b290aedb45227d1d8eed2d4dadc811f38ff6f0556e5b1c7ff2325"
+size = 390978
+mtime_ms = 1798016990235
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/aa42c6ee-a67e-49b1-8a60-bb5ce4553233/d2aad4b5-948a-48d0-9b6b-10d0a5b50774"
+storage_version_token = "1798017177157262"
+content_type = "image/png"
+
+[[outputs]]
+id = "YQ0pNDH-5rb1PbRLdz5Fl"
+uri = "file://generated-artifacts/screenshots/nisa-decision-mobile-402.png"
+type = "image"
+title = "Mobile — Nisa decision stage"
+description = "Real Chromium screenshot after reading PERSONNEL_DISAPPEARANCE.pdf; both contextual decisions fit and remain tappable."
+logical_id = "4fec1bc7-fd15-4f18-b6be-368d027648c1"
+content_hash = "sha256:5bbfdf60ff5fd8422e243f1bbe376116379465e3ac5354087351a59019994c54"
+size = 442348
+mtime_ms = 1798017096623
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/4fec1bc7-fd15-4f18-b6be-368d027648c1/0fd3b18e-8b59-46dc-87e1-7902ff524db9"
+storage_version_token = "1798017178742912"
+content_type = "image/png"

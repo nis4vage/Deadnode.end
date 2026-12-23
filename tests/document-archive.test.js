@@ -26,13 +26,13 @@ import {
   STORY_STORAGE_KEY,
 } from "../server-story.js";
 
-test("FILES exposes every registered document while core story gates remain a separate set", () => {
-  assert.equal(VISIBLE_ARCHIVE_DOCUMENT_IDS.length, ARCHIVE_DOCUMENTS.length);
-  assert.deepEqual(CORE_STORY_DOCUMENT_IDS, [
+test("FILES shows only the three selected story documents while Nisahmet remains separate", () => {
+  assert.deepEqual(VISIBLE_ARCHIVE_DOCUMENT_IDS, [
     "personnel-disappearance",
     "surveillance-log-004",
     "mirror-map",
   ]);
+  assert.deepEqual(CORE_STORY_DOCUMENT_IDS, VISIBLE_ARCHIVE_DOCUMENT_IDS);
   assert.ok(!VISIBLE_ARCHIVE_DOCUMENT_IDS.includes("personal-photo"));
 });
 
@@ -99,20 +99,20 @@ test("visible story documents reference only the selected archive loop", () => {
   assert.doesNotMatch(map, /BOOT\.LOG|UNKNOWN_SIGNAL\.html|LAST_PACKET\.txt|CLASSIFIED_03\.pdf/);
 });
 
-test("all documents stay accessible while story-review requirements retain their sequence", () => {
+test("the three visible documents stay accessible while story-review requirements retain their sequence", () => {
   const fresh = createStoryState();
   const personnel = getArchiveDocument("personnel-disappearance");
   const surveillance = getArchiveDocument("surveillance-log-004");
   const map = getArchiveDocument("mirror-map");
 
-  for (const document of ARCHIVE_DOCUMENTS) {
+  for (const document of [personnel, surveillance, map]) {
     const status = getArchiveDocumentStatus(document, fresh);
     assert.equal(status.openable, true);
     assert.equal(status.locked, false);
   }
   assert.match(getArchiveReviewRequirement(personnel, fresh), /START INVESTIGATION/);
   assert.equal(getArchiveReviewRequirement(personnel, { ...fresh, gameStarted: true }), null);
-  assert.match(getArchiveReviewRequirement(surveillance, { ...fresh, gameStarted: true }), /CAPTURE BOTH/);
+  assert.match(getArchiveReviewRequirement(surveillance, { ...fresh, gameStarted: true }), /CAPTURE CRITICAL-VISIT EVIDENCE/);
   const evidenceReady = {
     ...fresh,
     gameStarted: true,
@@ -143,12 +143,12 @@ test("opening a document never completes its story task or unlocks another camer
   assert.ok(!state.readDocumentIds.includes("surveillance-log-004"));
   assert.deepEqual(state.storyClues, before.storyClues);
   assert.deepEqual(state.cameraViews, before.cameraViews);
-  assert.equal(getInvestigationTasks(state).find((task) => task.requiredDocumentIds?.includes("surveillance-log-004"))?.complete, false);
+  assert.notEqual(getInvestigationTasks(state).find((task) => task.requiredDocumentIds?.includes("surveillance-log-004"))?.status, "complete");
   assert.equal(canOpenCamera03(state), false);
   assert.deepEqual(recordArchiveDocumentRead(before, "surveillance-log-004").readDocumentIds, []);
 
   let stateAfterEvidence = recordCameraEvidence(fresh, "CAM01_RELOCATED_SHADOW");
-  assert.match(getArchiveReviewRequirement(surveillance, stateAfterEvidence), /CAPTURE BOTH/);
+  assert.match(getArchiveReviewRequirement(surveillance, stateAfterEvidence), /CAPTURE CRITICAL-VISIT EVIDENCE/);
   stateAfterEvidence = recordCameraEvidence(stateAfterEvidence, "CAM02_FALSE_REFLECTION");
   assert.equal(getArchiveReviewRequirement(surveillance, stateAfterEvidence), null);
 });
@@ -172,7 +172,7 @@ test("MIRROR_MAP shows the exact missing route prerequisite without changing its
   assert.equal(getArchiveReviewRequirement(map, state), null);
 });
 
-test("all catalogued legacy documents are selectable and MIRROR_MAP keeps its intended route gate", () => {
+test("legacy archive entries stay hidden while MIRROR_MAP keeps its intended route gate", () => {
   const fresh = createStoryState();
   const map = getArchiveDocument("mirror-map");
   const reportReady = {
@@ -186,8 +186,13 @@ test("all catalogued legacy documents are selectable and MIRROR_MAP keeps its in
   assert.equal(getArchiveDocumentStatus(map, reportReady).locked, false);
   assert.equal(getArchiveReviewRequirement(map, reportReady), null);
   assert.match(map.path, /\/documents\/MIRROR_MAP\.txt$/);
-  assert.ok(VISIBLE_ARCHIVE_DOCUMENT_IDS.includes("incident-57"));
-  assert.ok(VISIBLE_ARCHIVE_DOCUMENT_IDS.includes("last-packet"));
+  assert.ok(!VISIBLE_ARCHIVE_DOCUMENT_IDS.includes("incident-57"));
+  assert.ok(!VISIBLE_ARCHIVE_DOCUMENT_IDS.includes("last-packet"));
+  assert.deepEqual(
+    recordArchiveDocumentOpened(fresh, "incident-57").openedDocumentIds,
+    [],
+    "hidden legacy documents cannot enter the player's FILES list",
+  );
 });
 
 test("CAM03 contact log renders the saved event time and signal state", () => {
@@ -218,24 +223,24 @@ test("document read state is sanitized, idempotent, and persists without changin
     setItem: (key, value) => values.set(key, value),
   };
   const initial = { ...createStoryState(), gameStarted: true, discoveredFiles: ["BOOT.LOG"] };
-  let state = recordArchiveDocumentRead(recordArchiveDocumentOpened(initial, "server-log-008"), "server-log-008");
-  state = recordArchiveDocumentRead(state, "server-log-008");
+  let state = recordArchiveDocumentRead(recordArchiveDocumentOpened(initial, "personnel-disappearance"), "personnel-disappearance");
+  state = recordArchiveDocumentRead(state, "personnel-disappearance");
   state = recordArchiveDocumentRead(state, "not-a-real-doc");
 
-  assert.deepEqual(state.readDocumentIds, ["server-log-008"]);
+  assert.deepEqual(state.readDocumentIds, ["personnel-disappearance"]);
   assert.deepEqual(state.discoveredFiles, ["BOOT.LOG"]);
   assert.equal(saveStoryState(state, storage), true);
   const loaded = loadStoryState(storage);
   assert.equal(loaded.saved, true);
-  assert.deepEqual(loaded.state.readDocumentIds, ["server-log-008"]);
+  assert.deepEqual(loaded.state.readDocumentIds, ["personnel-disappearance"]);
   assert.deepEqual(loaded.state.discoveredFiles, ["BOOT.LOG"]);
 
   const corruptReadIds = {
     ...loaded.state,
-    readDocumentIds: ["server-log-008", "unknown-id", null, 42],
+    readDocumentIds: ["personnel-disappearance", "unknown-id", null, 42],
   };
   values.set(STORY_STORAGE_KEY, JSON.stringify({ state: corruptReadIds }));
-  assert.deepEqual(loadStoryState(storage).state.readDocumentIds, ["server-log-008"]);
+  assert.deepEqual(loadStoryState(storage).state.readDocumentIds, ["personnel-disappearance"]);
 });
 
 test("new file reads stay independent while legacy saves retain bundled report progress", () => {

@@ -6,6 +6,7 @@ import {
   getArchiveDocumentForStoryFile,
   getArchiveDocumentStatus,
   getArchiveReviewRequirement,
+  VISIBLE_ARCHIVE_DOCUMENT_IDS,
 } from "./document-archive.js";
 
 export const SECRET_FILES = [
@@ -337,6 +338,7 @@ export function recordArchiveDocumentOpened(previousState, documentId) {
   const document = getArchiveDocument(documentId);
   if (
     !document
+    || !VISIBLE_ARCHIVE_DOCUMENT_IDS.includes(documentId)
     || !getArchiveDocumentStatus(document, state).openable
     || state.openedDocumentIds.includes(documentId)
   ) return state;
@@ -822,15 +824,9 @@ export function processServerCommand(previousState, rawCommand) {
       result.lines.push(line("! ARCHIVE SEALED // SELECT START INVESTIGATION FIRST.", "red"));
       return result;
     }
-    result.lines.push(line("ARCHIVE ACCESS ENABLED // OPEN ANY DOCUMENT FROM THE FILES TAB.", "white"));
-    if (hasArchiveDocumentBeenRead(state, "personnel-disappearance") && !state.ending) {
-      result.actions = [
-        { label: "TRUST NISA", command: "CHOOSE TRUST NISA" },
-        { label: "REPORT NISA", command: "CHOOSE REPORT NISA" },
-      ];
-    }
+    result.lines.push(line("PLAYER ARCHIVE // THREE STORY DOCUMENTS AND ONE SEPARATE PERSONAL FILE.", "white"));
+    result.actions = getPendingStoryActions(state);
     result.openArchive = true;
-    attachEndingActions(result);
     return result;
   }
 
@@ -846,6 +842,8 @@ export function processServerCommand(previousState, rawCommand) {
       return result;
     }
     const requestedDocument = ARCHIVE_DOCUMENTS.find((document) =>
+      VISIBLE_ARCHIVE_DOCUMENT_IDS.includes(document.id)
+      &&
       [document.id, document.fileName, document.storyFile]
         .filter(Boolean)
         .some((name) => name.toUpperCase() === fileId),
@@ -1018,10 +1016,7 @@ export function processServerCommand(previousState, rawCommand) {
     result.lines.push(line(route, "dim"));
     result.lines.push(line("No external network or visitor information is accessed.", "dim"));
     result.lines.push(line(`CURRENT DECISION: ${state.choices.signal?.toUpperCase() ?? "UNDECIDED"} // FOLLOW OR SEVER.`, "red"));
-    result.actions = [
-      { label: "FOLLOW SIGNAL", command: "CHOOSE FOLLOW SIGNAL" },
-      { label: "SEVER LINK", command: "CHOOSE SEVER LINK" },
-    ];
+    result.actions = getPendingSignalActions(state);
     attachEndingActions(result);
     return result;
   }
@@ -1055,7 +1050,11 @@ export function processServerCommand(previousState, rawCommand) {
       return result;
     }
     if (choice === "PRESERVE FOOTAGE" || choice === "PURGE FOOTAGE") {
-      if (!state.cameraViews.includes("03") || !state.camera03ScarePlayed || !state.cameraEvidence.includes("CAM03_ENTITY_CONTACT")) {
+      if (!state.cameraViews.includes("03")) {
+        result.lines.push(line("! DECISION UNAVAILABLE // OPEN CAMERA 03 FIRST.", "red"));
+        return result;
+      }
+      if (!state.camera03ScarePlayed || !state.cameraEvidence.includes("CAM03_ENTITY_CONTACT")) {
         result.lines.push(line("! DECISION UNAVAILABLE // COMPLETE THE CAMERA 03 CONTACT EVENT FIRST.", "red"));
         return result;
       }

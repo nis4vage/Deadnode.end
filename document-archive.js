@@ -58,7 +58,7 @@ export const CORE_STORY_DOCUMENT_IDS = Object.freeze([
   "surveillance-log-004",
   "mirror-map",
 ]);
-export const VISIBLE_ARCHIVE_DOCUMENT_IDS = Object.freeze(ARCHIVE_DOCUMENTS.map(({ id }) => id));
+export const VISIBLE_ARCHIVE_DOCUMENT_IDS = CORE_STORY_DOCUMENT_IDS;
 
 export function getArchiveDocument(id) {
   return ARCHIVE_DOCUMENTS_BY_ID.get(id) ?? null;

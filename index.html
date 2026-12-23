@@ -400,42 +400,42 @@
 
       <section class="panel server-interface__panel">
         <header class="panel__head">
-          <h1 id="server-interface-title">UNKNOWN SERVER</h1>
+            <h1 id="server-interface-title" data-i18n="server.unknownTitle">UNKNOWN SERVER</h1>
           <span class="panel__tag" data-i18n="server.identityUnresolved">KİMLİK ÇÖZÜLEMEDİ</span>
         </header>
         <div class="panel__body server-interface__body">
           <p class="server-interface__alert" data-i18n="server.detected">BİLİNMEYEN SUNUCU ALGILANDI</p>
           <p class="server-interface__intro" data-i18n="server.intro">Davet edilmedin. Bağlantı izleniyor.</p>
-          <section id="server-tutorial" class="server-interface__launch" aria-label="Investigation launch" hidden>
+          <section id="server-tutorial" class="server-interface__launch" aria-label="Investigation launch" data-i18n-aria="server.tutorialTitle" hidden>
             <button id="start-investigation-btn" class="btn btn--primary" type="button" data-i18n="server.start">ARAŞTIRMAYI BAŞLAT</button>
           </section>
           <div id="server-gameplay" hidden>
-            <nav id="server-workspace-nav" class="server-workspace__nav" role="tablist" aria-label="DEAD NODE security console">
-              <button id="workspace-tab-cameras" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="cameras" aria-controls="workspace-cameras" aria-selected="true">CAMERAS</button>
-              <button id="workspace-tab-anomalies" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="anomalies" aria-controls="workspace-anomalies" aria-selected="false">ANOMALIES</button>
-              <button id="workspace-tab-files" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="files" aria-controls="workspace-files" aria-selected="false">FILES</button>
-              <button id="workspace-tab-tracking" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="tracking" aria-controls="workspace-tracking" aria-selected="false">TRACKING</button>
-              <button id="workspace-tab-recordings" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="recordings" aria-controls="workspace-recordings" aria-selected="false">RECORDINGS</button>
-              <button id="workspace-tab-signal" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="signal" aria-controls="workspace-signal" aria-selected="false">SIGNAL</button>
+            <nav id="server-workspace-nav" class="server-workspace__nav" role="tablist" aria-label="DEAD NODE security console" data-i18n-aria="server.securityConsole">
+              <button id="workspace-tab-cameras" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="cameras" aria-controls="workspace-cameras" aria-selected="true" data-i18n="workspace.cameras">CAMERAS</button>
+              <button id="workspace-tab-anomalies" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="anomalies" aria-controls="workspace-anomalies" aria-selected="false" data-i18n="workspace.anomalies">ANOMALIES</button>
+              <button id="workspace-tab-files" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="files" aria-controls="workspace-files" aria-selected="false" data-i18n="workspace.files">FILES</button>
+              <button id="workspace-tab-tracking" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="tracking" aria-controls="workspace-tracking" aria-selected="false" data-i18n="workspace.tracking">TRACKING</button>
+              <button id="workspace-tab-recordings" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="recordings" aria-controls="workspace-recordings" aria-selected="false" data-i18n="workspace.recordings">RECORDINGS</button>
+              <button id="workspace-tab-signal" class="server-workspace__tab" type="button" role="tab" data-workspace-tab="signal" aria-controls="workspace-signal" aria-selected="false" data-i18n="workspace.signal">SIGNAL</button>
             </nav>
             <div class="server-workspace__panels">
               <section id="workspace-cameras" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-cameras" data-workspace-panel="cameras">
-                <header class="server-workspace__panel-head"><h2>CAMERAS</h2></header>
-                <div id="server-camera-bank" class="server-camera-bank" role="group" aria-label="Select a CCTV camera">
-                  <button class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 01"><span>CAM 01</span><small>SERVICE CORRIDOR</small><b id="camera-bank-status-01">NOT VISITED</b></button>
-                  <button class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 02"><span>CAM 02</span><small>B1 STAIRWELL</small><b id="camera-bank-status-02">NOT VISITED</b></button>
-                  <button id="camera-bank-select-03" class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 03"><span>CAM 03</span><small>UNKNOWN SOURCE</small><b id="camera-bank-status-03">SEALED</b></button>
+                <header class="server-workspace__panel-head"><h2 data-i18n="workspace.cameras">CAMERAS</h2></header>
+                <div id="server-camera-bank" class="server-camera-bank" role="group" aria-label="Select a CCTV camera" data-i18n-aria="server.selectCamera">
+                  <button class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 01"><span>CAM 01</span><small data-i18n="workspace.camera01">SERVICE CORRIDOR</small><b id="camera-bank-status-01">NOT VISITED</b></button>
+                  <button class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 02"><span>CAM 02</span><small data-i18n="workspace.camera02">B1 STAIRWELL</small><b id="camera-bank-status-02">NOT VISITED</b></button>
+                  <button id="camera-bank-select-03" class="server-camera-bank__button" type="button" data-terminal-command="CAMERA 03"><span>CAM 03</span><small data-i18n="workspace.camera03">UNKNOWN SOURCE</small><b id="camera-bank-status-03">SEALED</b></button>
                 </div>
               </section>
               <section id="workspace-anomalies" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-anomalies" data-workspace-panel="anomalies" hidden>
-                <header class="server-workspace__panel-head"><h2>ANOMALY REGISTER</h2><span id="workspace-anomaly-count">NO EVENTS RECORDED</span></header>
+                <header class="server-workspace__panel-head"><h2 data-i18n="server.anomalyRegister">ANOMALY REGISTER</h2><span id="workspace-anomaly-count">NO EVENTS RECORDED</span></header>
                 <ol id="workspace-anomaly-log" class="server-anomaly-log" aria-live="polite"></ol>
               </section>
               <section id="workspace-files" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-files" data-workspace-panel="files" hidden>
-                <header class="server-workspace__panel-head"><h2>FILES</h2></header>
+                <header class="server-workspace__panel-head"><h2 data-i18n="workspace.files">FILES</h2></header>
               </section>
               <section id="workspace-tracking" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-tracking" data-workspace-panel="tracking" hidden>
-                <header class="server-workspace__panel-head"><h2>ENTITY TRACKING</h2><span id="workspace-progress-status">LOCAL SAVE</span></header>
+                <header class="server-workspace__panel-head"><h2 data-i18n="server.entityTracking">ENTITY TRACKING</h2><span id="workspace-progress-status">LOCAL SAVE</span></header>
                 <dl id="workspace-system-readout" class="server-system-readout"></dl>
                 <div id="server-tracking-panel"></div>
                 <div id="server-system-panel">
@@ -446,16 +446,16 @@
                 <div class="transmission-console__terminal"></div>
               </section>
               <section id="workspace-recordings" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-recordings" data-workspace-panel="recordings" hidden>
-                <header class="server-workspace__panel-head"><h2>RECORDINGS</h2></header>
+                <header class="server-workspace__panel-head"><h2 data-i18n="workspace.recordings">RECORDINGS</h2></header>
                 <div id="server-recordings-catalog">
                   <section class="recordings-group" aria-labelledby="video-recordings-title">
-                    <h3 id="video-recordings-title">VIDEO RECORDINGS</h3>
+                    <h3 id="video-recordings-title" data-i18n="recordings.video">VIDEO RECORDINGS</h3>
                     <div id="server-video-recording-list" class="server-video-recording-list"></div>
-                    <h4 class="recordings-group__subhead">CCTV CAMERA FEEDS</h4>
+                    <h4 class="recordings-group__subhead" data-i18n="recordings.cameraFeeds">CCTV CAMERA FEEDS</h4>
                     <div id="server-recording-list" class="server-recording-list"></div>
                   </section>
                   <section class="recordings-group" aria-labelledby="audio-recordings-title">
-                    <h3 id="audio-recordings-title">AUDIO RECORDINGS</h3>
+                    <h3 id="audio-recordings-title" data-i18n="recordings.audio">AUDIO RECORDINGS</h3>
                     <div id="server-audio-recording-list" class="server-audio-recording-list"></div>
                   </section>
                   <details class="recording-mixer">
@@ -483,48 +483,48 @@
                 </div>
                 <section id="server-video-viewer" class="server-video-viewer" aria-labelledby="server-video-viewer-title" hidden>
                   <header class="server-video-viewer__header">
-                    <button id="server-video-viewer-back" class="btn btn--ghost" type="button">BACK TO VIDEO FILES</button>
+                  <button id="server-video-viewer-back" class="btn btn--ghost" type="button" data-i18n="recordings.backToFiles">BACK TO VIDEO FILES</button>
                     <div>
-                      <p id="server-video-viewer-status" class="server-video-viewer__status" aria-live="polite">NO FILE OPEN</p>
-                      <h3 id="server-video-viewer-title">VIDEO FILE VIEWER</h3>
+                      <p id="server-video-viewer-status" class="server-video-viewer__status" aria-live="polite" data-i18n="recordings.noFileOpen">NO FILE OPEN</p>
+                      <h3 id="server-video-viewer-title" data-i18n="recordings.viewerTitle">VIDEO FILE VIEWER</h3>
                       <p id="server-video-viewer-filename" class="server-video-viewer__filename"></p>
                     </div>
                   </header>
                   <div class="server-video-viewer__screen">
-                    <video id="server-video-player" controls playsinline preload="none" aria-label="Selected original video recording"></video>
+                  <video id="server-video-player" controls playsinline preload="none" aria-label="Selected original video recording" data-i18n-aria="recordings.selectedVideo"></video>
                   </div>
-                  <div class="server-video-viewer__controls" role="group" aria-label="Video playback controls">
-                    <button id="server-video-play" class="btn btn--ghost" type="button" disabled>PLAY</button>
-                    <button id="server-video-pause" class="btn btn--ghost" type="button" disabled>PAUSE</button>
-                    <button id="server-video-seek-back" class="btn btn--ghost" type="button" disabled>−10 SEC</button>
+                  <div class="server-video-viewer__controls" role="group" aria-label="Video playback controls" data-i18n-aria="recordings.videoControls">
+                    <button id="server-video-play" class="btn btn--ghost" type="button" disabled data-i18n="recordings.play">PLAY</button>
+                    <button id="server-video-pause" class="btn btn--ghost" type="button" disabled data-i18n="recordings.pause">PAUSE</button>
+                    <button id="server-video-seek-back" class="btn btn--ghost" type="button" disabled data-i18n="recordings.seekBack">−10 SEC</button>
                     <label class="server-video-viewer__seek">
                       <span id="server-video-time">00:00 / 00:00</span>
-                      <input id="server-video-seek" type="range" min="0" max="0" step="0.1" value="0" disabled aria-label="Seek video position">
+                      <input id="server-video-seek" type="range" min="0" max="0" step="0.1" value="0" disabled aria-label="Seek video position" data-i18n-aria="recordings.seekPosition">
                     </label>
-                    <button id="server-video-seek-forward" class="btn btn--ghost" type="button" disabled>+10 SEC</button>
-                    <button id="server-video-fullscreen" class="btn btn--ghost" type="button" disabled>FULLSCREEN</button>
+                    <button id="server-video-seek-forward" class="btn btn--ghost" type="button" disabled data-i18n="recordings.seekForward">+10 SEC</button>
+                    <button id="server-video-fullscreen" class="btn btn--ghost" type="button" disabled data-i18n="recordings.fullscreen">FULLSCREEN</button>
                   </div>
                 </section>
               </section>
               <section id="workspace-signal" class="server-workspace__panel" role="tabpanel" aria-labelledby="workspace-tab-signal" data-workspace-panel="signal" hidden>
-                <header class="server-workspace__panel-head"><h2>SIGNAL</h2><span id="transmission-unread-count" class="server-workspace__badge" hidden></span></header>
+                <header class="server-workspace__panel-head"><h2 data-i18n="workspace.signal">SIGNAL</h2><span id="transmission-unread-count" class="server-workspace__badge" hidden></span></header>
                 <div class="signal-console">
                   <div class="signal-console__controls">
-                    <label>CHANNEL
+                    <label><span data-i18n="workspace.channel">CHANNEL</span>
                       <select id="signal-camera-select">
-                        <option value="01">CAM_01 // SERVICE CORRIDOR</option>
-                        <option value="02">CAM_02 // B1 STAIRWELL</option>
-                        <option value="03">CAM_03 // UNKNOWN SOURCE</option>
+                        <option value="01" data-i18n="workspace.signalCam01">CAM_01 // SERVICE CORRIDOR</option>
+                        <option value="02" data-i18n="workspace.signalCam02">CAM_02 // B1 STAIRWELL</option>
+                        <option value="03" data-i18n="workspace.signalCam03">CAM_03 // UNKNOWN SOURCE</option>
                       </select>
                     </label>
-                    <label>FREQUENCY <output id="signal-frequency-value" for="signal-frequency">480 kHz</output>
+                    <label><span data-i18n="workspace.frequency">FREQUENCY</span> <output id="signal-frequency-value" for="signal-frequency">480 kHz</output>
                       <input id="signal-frequency" type="range" min="0" max="1000" step="1" value="480" />
                     </label>
-                    <label>GAIN <output id="signal-gain-value" for="signal-gain">62%</output>
+                    <label><span data-i18n="workspace.gain">GAIN</span> <output id="signal-gain-value" for="signal-gain">62%</output>
                       <input id="signal-gain" type="range" min="0" max="100" step="1" value="62" />
                     </label>
-                    <button id="signal-lock-button" class="btn btn--primary" type="button">LOCK CARRIER</button>
-                    <p id="signal-status" class="signal-console__status" aria-live="polite">NO CARRIER // SELECT A CHANNEL YOU HAVE REVIEWED</p>
+                    <button id="signal-lock-button" class="btn btn--primary" type="button" data-i18n="workspace.lockCarrier">LOCK CARRIER</button>
+                    <p id="signal-status" class="signal-console__status" aria-live="polite" data-i18n="workspace.noCarrierDefault">NO CARRIER // SELECT A CHANNEL YOU HAVE REVIEWED</p>
                   </div>
                   <div id="signal-preview" class="signal-console__preview" data-state="searching">
                     <img id="signal-preview-image" alt="" width="960" height="720" decoding="async" />
@@ -533,13 +533,14 @@
                     <p id="signal-preview-readout">SIGNAL SEARCH // 00.0 kHz</p>
                   </div>
                 </div>
-                <section class="transmission-console" aria-label="Signal message archive">
+                <section class="transmission-console" aria-label="Signal message archive" data-i18n-aria="workspace.signalMessages">
+                  <h3 class="transmission-console__title" data-i18n="workspace.signalMessages">SIGNAL MESSAGES</h3>
                   <ol id="transmission-list" class="transmission-list" aria-live="polite"></ol>
                   <article id="transmission-detail" class="transmission-detail" hidden></article>
                 </section>
               </section>
             </div>
-            <button id="workspace-back" class="workspace-back" type="button" aria-label="Back to previous screen" hidden>BACK</button>
+            <button id="workspace-back" class="workspace-back" type="button" aria-label="Back to previous screen" data-i18n="workspace.back" data-i18n-aria="workspace.back" hidden>BACK</button>
             <div class="server-interface__story-hud">
               <p id="server-chapter" class="server-interface__chapter-kicker">BÖLÜM 1 // BAĞLANTI</p>
               <p><span class="server-interface__hud-label" data-i18n="server.nextObjective">SONRAKİ HEDEF</span><span id="server-objective">Araştırmayı başlat.</span></p>
@@ -586,25 +587,25 @@
               <header class="file-manager__titlebar">
                 <div class="file-manager__app-mark" aria-hidden="true">DN</div>
                 <div class="file-manager__title-group">
-                  <h2 id="document-archive-title">FILE EXPLORER</h2>
+                  <h2 id="document-archive-title" data-i18n="workspace.filesExplorer">FILE EXPLORER</h2>
                 </div>
-                <button id="document-archive-close" class="file-manager__window-close" type="button" aria-label="Close file manager">×</button>
+                <button id="document-archive-close" class="file-manager__window-close" type="button" aria-label="Close file manager" data-i18n-aria="archive.closeArchive">×</button>
               </header>
               <div class="file-manager__toolbar">
-                <button id="file-manager-up" class="file-manager__up" type="button" aria-label="Open parent folder" disabled>↑</button>
-                <nav id="file-manager-breadcrumbs" class="file-manager__breadcrumbs" aria-label="Current folder"></nav>
+                <button id="file-manager-up" class="file-manager__up" type="button" aria-label="Open parent folder" data-i18n-aria="archive.openParent" disabled>↑</button>
+                <nav id="file-manager-breadcrumbs" class="file-manager__breadcrumbs" aria-label="Current folder" data-i18n-aria="archive.currentFolder"></nav>
                 <label class="file-manager__search">
-                  <span class="sr-only">SEARCH THIS DISK</span>
-                  <input id="document-archive-search" type="search" placeholder="Search this disk..." autocomplete="off" />
+                  <span class="sr-only" data-i18n="archive.searchDisk">SEARCH THIS DISK</span>
+                  <input id="document-archive-search" type="search" placeholder="Search this disk..." data-i18n-placeholder="archive.searchPlaceholder" autocomplete="off" />
                 </label>
               </div>
               <div class="file-manager__columns" aria-hidden="true">
-                <span>NAME</span><span>TYPE</span><span>DATE MODIFIED</span><span>SIZE</span><span>ACCESS</span>
+                <span data-i18n="archive.columnName">NAME</span><span data-i18n="archive.columnType">TYPE</span><span data-i18n="archive.columnModified">DATE MODIFIED</span><span data-i18n="archive.columnSize">SIZE</span><span data-i18n="archive.columnAccess">ACCESS</span>
               </div>
-              <div id="file-manager-items" class="file-manager__items" role="listbox" aria-label="Local evidence files"></div>
-              <p id="file-manager-status" class="file-manager__status" aria-live="polite">DOUBLE-CLICK A FILE TO OPEN</p>
+              <div id="file-manager-items" class="file-manager__items" role="listbox" aria-label="Local evidence files" data-i18n-aria="archive.localEvidence"></div>
+              <p id="file-manager-status" class="file-manager__status" aria-live="polite" data-i18n="archive.openInstruction">DOUBLE-CLICK A FILE TO OPEN</p>
               <p id="document-archive-count" class="document-archive__count" aria-live="polite"></p>
-              <div id="document-archive-list" class="document-archive__list" role="list" aria-label="Personal memory file"></div>
+              <div id="document-archive-list" class="document-archive__list" role="list" aria-label="Personal memory file" data-i18n-aria="archive.personalFile"></div>
             </section>
             <div id="server-story-choices" class="server-interface__choices" role="group" data-i18n-aria="server.storyChoices" aria-label="Hikâye seçimleri" hidden></div>
           <section id="server-camera" class="server-interface__camera" data-i18n-aria="server.cameraSection" aria-label="Kurmaca CCTV kaydı" hidden>
@@ -732,7 +733,7 @@
         <header class="computer-app__titlebar">
           <div class="computer-app__brand"><span id="archive-viewer-app">DOCUMENT VIEWER</span><span id="archive-viewer-meta" class="archive-viewer__meta"></span></div>
           <h2 id="archive-viewer-title">DOCUMENT</h2>
-          <button id="archive-viewer-close" class="file-manager__window-close" type="button" aria-label="Close document window">×</button>
+          <button id="archive-viewer-close" class="file-manager__window-close" type="button" aria-label="Close document window" data-i18n-aria="archive.closeDocument">×</button>
         </header>
         <div id="archive-viewer-content" class="archive-viewer__content"></div>
       </section>

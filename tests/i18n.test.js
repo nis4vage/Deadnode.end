@@ -22,7 +22,7 @@ import {
   STORY_CLUES,
   STORY_STORAGE_KEY,
 } from "../server-story.js";
-import { getArchiveDocumentForStoryFile } from "../document-archive.js";
+import { ARCHIVE_DOCUMENTS, getArchiveDocumentForStoryFile } from "../document-archive.js";
 
 const memoryStorage = () => {
   const values = new Map();
@@ -40,7 +40,11 @@ function makeEndingReadyStoryState({ ending } = {}) {
     return recordArchiveDocumentRead(opened, id);
   }, state);
   const openStoryFile = (state, fileId) => {
-    const doc = getArchiveDocumentForStoryFile(fileId);
+    const normalized = String(fileId).toUpperCase();
+    const doc = ARCHIVE_DOCUMENTS.find((entry) =>
+      entry.storyFile?.toUpperCase() === normalized
+      || entry.fileName.replace(/\.[^.]+$/, "").toUpperCase() === normalized,
+    ) ?? getArchiveDocumentForStoryFile(fileId);
     if (!doc) return state;
     const opened = recordArchiveDocumentOpened(state, doc.id);
     return processServerCommand(opened, `READ ${doc.fileName}`).state;
