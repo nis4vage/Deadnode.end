@@ -270,6 +270,29 @@ export function getSignalNoise(cameraId, frequency, gain, unlocked = false) {
   return Math.max(6, Math.min(100, Math.round(frequencyError + gainError)));
 }
 
+export function getSignalTuningFeedback(cameraId, frequency, gain, previousNoise = null) {
+  const channel = SIGNAL_CHANNELS[cameraId];
+  const numericFrequency = Number(frequency);
+  const numericGain = Number(gain);
+  if (!channel || !Number.isFinite(numericFrequency) || !Number.isFinite(numericGain)) {
+    return "workspace.signalFeedback.adjust";
+  }
+  if (isSignalCarrierLocked(cameraId, numericFrequency, numericGain)) {
+    return "workspace.signalFeedback.stable";
+  }
+  if (Math.abs(numericFrequency - channel.target) <= 3 && numericGain < 72) {
+    return "workspace.signalFeedback.raiseGain";
+  }
+  const noise = getSignalNoise(cameraId, numericFrequency, numericGain);
+  if (previousNoise !== null && previousNoise !== undefined && Number.isFinite(Number(previousNoise))) {
+    if (noise < Number(previousNoise)) return "workspace.signalFeedback.noiseFalling";
+    if (noise > Number(previousNoise)) return "workspace.signalFeedback.noiseRising";
+  }
+  return numericGain < 72
+    ? "workspace.signalFeedback.sweepGain"
+    : "workspace.signalFeedback.sweepFrequency";
+}
+
 export function getFileManagerEntries(documents, currentFolder = [], query = "") {
   const folders = Array.isArray(currentFolder) ? currentFolder : [];
   const normalizedQuery = String(query).trim().toLowerCase();
@@ -311,6 +334,8 @@ export function formatLogRows(content) {
 export function getTransmissionMessages(storyState, consoleState) {
   const state = normalizeConsoleState(consoleState);
   const available = [];
+  const puzzles = storyState?.investigationPuzzles;
+  const puzzleMessagesEnabled = puzzles?.version === 1;
   const add = (id, title, body, timestamp, condition) => {
     if (condition) available.push({ id, title, body, timestamp, read: state.readTransmissions.includes(id) });
   };
@@ -319,10 +344,13 @@ export function getTransmissionMessages(storyState, consoleState) {
     "03:17:08", storyState.gameStarted);
   add("corridor-echo", "NISA // SERVICE CHANNEL",
     ["Koridordaki gölge, ışık kesilmeden önce hareket etti.", "The corridor shadow moved before the light failed."],
-    "03:51:12", storyState.cameraViews.includes("01"));
+    "03:51:12", storyState.cameraViews.includes("01") && (!puzzleMessagesEnabled || puzzles.personnelDiscrepancySolved));
   add("rack-return", "NODE_57 // RETURN PACKET",
     ["Yansıma, rafın yer değiştirmesinden önce geri döndü.", "The reflection returned before the rack moved."],
-    "03:14:32", storyState.cameraViews.includes("01") && storyState.cameraViews.includes("02"));
+    "03:14:32",
+    storyState.cameraViews.includes("01")
+      && storyState.cameraViews.includes("02")
+      && (!puzzleMessagesEnabled || puzzles.cameraOrderSolved));
   add("carrier-lock", "UNASSIGNED // CARRIER 057",
     ["Frekans kilitlendi. Bu yanıt sunucu kayıtlarından gelmiyor.", "Carrier locked. This reply did not come from the server logs."],
     "03:20:57", state.signalFindings.length > 0);
@@ -333,6 +361,8 @@ export function getTransmissionMessages(storyState, consoleState) {
     "03:22:45", storyState.cameraViews.includes("03"));
   add("contact-reply", "UNKNOWN SOURCE // CONTACT REPLY",
     ["Temas kaydedildi. Olaydan sonra arşiv yanıt verdi.", "Contact archived. The archive replied after the event."],
-    "03:22:52", storyState.cameraEvidence.includes("CAM03_ENTITY_CONTACT"));
+    "03:22:52",
+    storyState.cameraEvidence.includes("CAM03_ENTITY_CONTACT")
+      && (!puzzleMessagesEnabled || puzzles.routeLoopSolved));
   return available;
 }

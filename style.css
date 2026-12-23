@@ -5928,6 +5928,74 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
   cursor: not-allowed;
 }
 
+.audio-spectrum {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid rgba(111, 148, 119, 0.24);
+  background: rgba(8, 15, 10, 0.8);
+}
+
+.audio-spectrum h5 {
+  margin: 0;
+  color: #9db6a2;
+  font: 600 0.53rem/1.4 var(--font-mono);
+  letter-spacing: 0.11em;
+}
+
+.audio-spectrum__bars {
+  display: flex;
+  align-items: end;
+  gap: 2px;
+  min-width: 0;
+  height: 54px;
+  padding: 5px 4px 3px;
+  border: 1px solid rgba(111, 148, 119, 0.2);
+  background: #050906;
+}
+
+.audio-spectrum__bar {
+  flex: 1 1 0;
+  min-width: 1px;
+  background: linear-gradient(0deg, #354a39, #91ba8e);
+  opacity: 0.82;
+  transition: height 90ms linear;
+}
+
+.audio-spectrum__readout {
+  min-height: 1.4em;
+  color: #9eb2a2;
+  font: 0.51rem/1.45 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.audio-spectrum__controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.audio-spectrum__controls .btn {
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px;
+  font-size: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.audio-spectrum__controls .btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.server-interface__ending-evidence {
+  color: #8ea694;
+  font: 0.58rem/1.6 var(--font-mono);
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
 .recording-mixer {
   margin-top: 10px;
   padding: 10px 12px;
@@ -6156,6 +6224,104 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
   border-top: 1px solid var(--console-line);
 }
 
+.investigation-puzzles {
+  display: grid;
+  gap: 10px;
+  margin-block: 14px;
+  padding: 13px;
+  border: 1px solid rgba(113, 148, 122, 0.35);
+  background: linear-gradient(145deg, rgba(12, 20, 14, 0.88), rgba(4, 8, 5, 0.94));
+}
+
+.investigation-puzzles[hidden] {
+  display: none;
+}
+
+.investigation-puzzles__header,
+.investigation-puzzle > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.investigation-puzzles__header h3,
+.investigation-puzzle h4 {
+  margin: 0;
+  color: #c8d7cb;
+  font: 600 0.61rem/1.4 var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+.investigation-puzzles__header > span,
+.investigation-puzzle > header > span {
+  color: #8caa94;
+  font: 0.5rem/1.4 var(--font-mono);
+  text-align: right;
+}
+
+.investigation-puzzles__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.investigation-puzzle {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid rgba(95, 121, 100, 0.3);
+  background: rgba(3, 7, 4, 0.72);
+}
+
+.investigation-puzzle[data-status="solved"] {
+  border-color: rgba(117, 228, 158, 0.48);
+}
+
+.investigation-puzzle p {
+  margin: 0;
+  color: #8e9f92;
+  font: 0.54rem/1.6 var(--font-mono);
+}
+
+.investigation-puzzle__form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.investigation-puzzle__field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: #8fa295;
+  font: 0.5rem/1.4 var(--font-mono);
+}
+
+.investigation-puzzle__field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 5px;
+  border: 1px solid rgba(106, 137, 112, 0.4);
+  border-radius: 0;
+  color: #c3d1c7;
+  background: #080d09;
+  font: 0.5rem/1.3 var(--font-mono);
+}
+
+.investigation-puzzle__form .btn {
+  grid-column: 1 / -1;
+  min-height: 36px;
+  font-size: 0.52rem;
+}
+
+.investigation-puzzle__feedback {
+  color: #e4a18d !important;
+}
+
 @media (max-width: 760px) {
   .server-workspace__nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #server-tracking-panel,
@@ -6167,6 +6333,8 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
   .server-video-viewer__controls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .server-video-viewer__seek { grid-column: 1 / -1; grid-row: 2; }
   .server-audio-recording__controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .investigation-puzzles__list { grid-template-columns: 1fr; }
+  .investigation-puzzle__form { grid-template-columns: 1fr; }
   .signal-console { grid-template-columns: 1fr; }
   .file-manager__columns,
   .file-manager__row {

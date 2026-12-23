@@ -12,6 +12,7 @@ import {
   getFileManagerEntries,
   getFileViewerApplication,
   getSignalNoise,
+  getSignalTuningFeedback,
   getTransmissionMessages,
   isSignalCarrierLocked,
   loadConsoleState,
@@ -174,6 +175,8 @@ test("signal tuner changes noise and reveals only within the camera channel targ
   assert.equal(getSignalNoise("02", 417, 80, true), 0);
   const tuned = updateSignalTuning(createConsoleState(), { cameraId: "02", frequency: 2000, gain: -4 });
   assert.deepEqual(tuned.signalTuning, { cameraId: "02", frequency: 1000, gain: 0 });
+  assert.equal(getSignalTuningFeedback("02", 417, 60), "workspace.signalFeedback.raiseGain");
+  assert.equal(getSignalTuningFeedback("02", 400, 80, 75), "workspace.signalFeedback.noiseFalling");
 });
 
 test("transmissions appear only after their story conditions and can be read once", () => {
@@ -194,4 +197,58 @@ test("transmissions appear only after their story conditions and can be read onc
     camera03ScarePlayed: false,
   }, readState);
   assert.equal(afterRead.find(({ id }) => id === "rack-return").read, true);
+});
+
+test("new investigation deductions reveal existing channel messages while legacy saves keep old access", () => {
+  const puzzleAwareStory = {
+    gameStarted: true,
+    cameraViews: ["01", "02", "03"],
+    cameraEvidence: ["CAM03_ENTITY_CONTACT"],
+    camera03ScarePlayed: true,
+    investigationPuzzles: {
+      version: 1,
+      personnelDiscrepancySolved: false,
+      cameraOrderSolved: false,
+      routeLoopSolved: false,
+    },
+  };
+  const messagesFor = (story) => getTransmissionMessages(story, createConsoleState()).map(({ id }) => id);
+  let messages = messagesFor(puzzleAwareStory);
+  assert.ok(!messages.includes("corridor-echo"));
+  assert.ok(!messages.includes("rack-return"));
+  assert.ok(!messages.includes("contact-reply"));
+
+  messages = messagesFor({
+    ...puzzleAwareStory,
+    investigationPuzzles: { ...puzzleAwareStory.investigationPuzzles, personnelDiscrepancySolved: true },
+  });
+  assert.ok(messages.includes("corridor-echo"));
+  assert.ok(!messages.includes("rack-return"));
+
+  messages = messagesFor({
+    ...puzzleAwareStory,
+    investigationPuzzles: {
+      ...puzzleAwareStory.investigationPuzzles,
+      personnelDiscrepancySolved: true,
+      cameraOrderSolved: true,
+    },
+  });
+  assert.ok(messages.includes("rack-return"));
+  assert.ok(!messages.includes("contact-reply"));
+
+  messages = messagesFor({
+    ...puzzleAwareStory,
+    investigationPuzzles: { ...puzzleAwareStory.investigationPuzzles, routeLoopSolved: true },
+  });
+  assert.ok(messages.includes("contact-reply"));
+
+  const legacy = {
+    gameStarted: true,
+    cameraViews: ["01", "02", "03"],
+    cameraEvidence: ["CAM03_ENTITY_CONTACT"],
+    camera03ScarePlayed: true,
+  };
+  for (const id of ["corridor-echo", "rack-return", "contact-reply"]) {
+    assert.ok(messagesFor(legacy).includes(id), `legacy message remains visible: ${id}`);
+  }
 });

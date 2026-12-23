@@ -438,6 +438,13 @@
                 <header class="server-workspace__panel-head"><h2 data-i18n="server.entityTracking">ENTITY TRACKING</h2><span id="workspace-progress-status">LOCAL SAVE</span></header>
                 <dl id="workspace-system-readout" class="server-system-readout"></dl>
                 <div id="server-tracking-panel"></div>
+                <section id="investigation-puzzles" class="investigation-puzzles" aria-labelledby="investigation-puzzles-title" hidden>
+                  <header class="investigation-puzzles__header">
+                    <h3 id="investigation-puzzles-title" data-i18n="puzzles.title">INVESTIGATION DEDUCTIONS</h3>
+                    <span id="investigation-puzzles-count">0/3</span>
+                  </header>
+                  <div id="investigation-puzzle-list" class="investigation-puzzles__list"></div>
+                </section>
                 <div id="server-system-panel">
                   <button id="server-motion-toggle" class="btn btn--ghost" type="button" aria-pressed="false" data-i18n="server.motionReduce">HAREKETİ AZALT</button>
                   <button id="server-new-game-btn" class="btn btn--ghost" type="button" data-i18n="server.newGame">YENİ OYUN / HİKÂYEYİ SIFIRLA</button>
@@ -525,6 +532,7 @@
                     </label>
                     <button id="signal-lock-button" class="btn btn--primary" type="button" data-i18n="workspace.lockCarrier">LOCK CARRIER</button>
                     <p id="signal-status" class="signal-console__status" aria-live="polite" data-i18n="workspace.noCarrierDefault">NO CARRIER // SELECT A CHANNEL YOU HAVE REVIEWED</p>
+                    <p id="signal-search-feedback" class="signal-console__feedback" aria-live="polite" data-i18n="workspace.signalFeedback.adjust">Sweep the frequency slowly and compare the noise response.</p>
                   </div>
                   <div id="signal-preview" class="signal-console__preview" data-state="searching">
                     <img id="signal-preview-image" alt="" width="960" height="720" decoding="async" />
@@ -713,6 +721,7 @@
               <h2 id="server-ending-title" data-i18n="server.ending" tabindex="-1">SON</h2>
               <p id="server-ending-copy"></p>
               <p id="server-ending-afterword" class="server-interface__ending-afterword"></p>
+              <p id="server-ending-evidence" class="server-interface__ending-evidence" aria-live="polite"></p>
               <button id="ending-new-game-btn" class="btn btn--primary" type="button" data-i18n="server.playAgain">YENİDEN OYNA // YENİ OYUN</button>
             </section>
             <form id="server-terminal-form" class="server-interface__command-form" autocomplete="off" novalidate>

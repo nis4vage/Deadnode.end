@@ -8,6 +8,7 @@ import {
   getArchiveReviewRequirement,
   VISIBLE_ARCHIVE_DOCUMENT_IDS,
 } from "./document-archive.js";
+import { AUDIO_RECORDINGS, isSignalCarrierLocked } from "./console-systems.js";
 
 export const SECRET_FILES = [
   {
@@ -163,6 +164,7 @@ const CAMERA_IDS = new Set(Object.keys(CAMERA_FEEDS));
 const CAMERA_EVIDENCE_IDS = new Set(CAMERA_EVIDENCE_BY_ID.keys());
 const CLUE_IDS = new Set(STORY_CLUES.map(({ id }) => id));
 const ENDINGS = new Set(["RESCUE NISA", "SHUT DOWN NODE", "PUBLISH EVIDENCE"]);
+const AUDIO_RECORDING_IDS = new Set(AUDIO_RECORDINGS.map(({ id }) => id));
 const CHOICE_VALUES = {
   nisa: new Set(["trust", "report"]),
   evidence: new Set(["preserve", "purge"]),
@@ -205,6 +207,14 @@ export function createStoryState() {
     finalScarePlayed: false,
     openedDocumentIds: [],
     readDocumentIds: [],
+    investigationPuzzles: {
+      version: 1,
+      personnelDiscrepancySolved: false,
+      cameraOrderSolved: false,
+      routeLoopSolved: false,
+      carrierLocks: [],
+      audioSpectrumSamples: [],
+    },
   };
 }
 
@@ -309,6 +319,35 @@ export function normalizeStoryState(value) {
   readDocumentIds.forEach((id) => {
     if (!openedDocumentIds.includes(id)) openedDocumentIds.push(id);
   });
+  const savedPuzzles = state.investigationPuzzles && typeof state.investigationPuzzles === "object"
+    ? state.investigationPuzzles
+    : {};
+  const carrierLocks = safeUniqueList(savedPuzzles.carrierLocks, CAMERA_IDS)
+    .filter((id) => cameraViews.includes(id));
+  const audioSpectrumSamples = Array.isArray(savedPuzzles.audioSpectrumSamples)
+    ? savedPuzzles.audioSpectrumSamples
+      .filter((sample) =>
+        sample
+        && AUDIO_RECORDING_IDS.has(sample.recordingId)
+        && Number.isFinite(Number(sample.peakHz))
+        && Number(sample.peakHz) > 0
+        && Number(sample.peakHz) <= 20_000
+        && Number.isFinite(Number(sample.playbackSeconds))
+        && Number(sample.playbackSeconds) >= 2.5,
+      )
+      .reduce((samples, sample) => {
+        const normalized = {
+          recordingId: sample.recordingId,
+          peakHz: Math.round(Number(sample.peakHz)),
+          playbackSeconds: Math.round(Number(sample.playbackSeconds) * 10) / 10,
+        };
+        const existingIndex = samples.findIndex(({ recordingId }) => recordingId === normalized.recordingId);
+        if (existingIndex >= 0) samples[existingIndex] = normalized;
+        else samples.push(normalized);
+        return samples;
+      }, [])
+      .slice(-AUDIO_RECORDING_IDS.size)
+    : [];
   return {
     fileExplorerProgressVersion: FILE_EXPLORER_PROGRESS_VERSION,
     gameStarted: Boolean(state.gameStarted || discoveredFiles.length || cameraViews.length || state.ending || state.traceVisited || Object.values(choices).some(Boolean)),
@@ -330,6 +369,147 @@ export function normalizeStoryState(value) {
     finalScarePlayed,
     openedDocumentIds,
     readDocumentIds,
+    investigationPuzzles: {
+      version: savedPuzzles.version === 1 ? 1 : 0,
+      personnelDiscrepancySolved: savedPuzzles.personnelDiscrepancySolved === true,
+      cameraOrderSolved: savedPuzzles.cameraOrderSolved === true,
+      routeLoopSolved: savedPuzzles.routeLoopSolved === true,
+      carrierLocks,
+      audioSpectrumSamples,
+    },
+  };
+}
+
+const PUZZLE_PREREQUISITES = {
+  personnelDiscrepancy: (state) =>
+    state.gameStarted && hasArchiveDocumentBeenRead(state, "personnel-disappearance"),
+  cameraOrder: (state) =>
+    state.gameStarted
+    && hasArchiveDocumentBeenRead(state, "surveillance-log-004")
+    && ["CAM01_RELOCATED_SHADOW", "CAM02_FALSE_REFLECTION"].every((id) => state.cameraEvidence.includes(id)),
+  routeLoop: (state) =>
+    state.gameStarted
+    && hasArchiveDocumentBeenRead(state, "mirror-map")
+    && state.traceVisited,
+};
+
+export function getInvestigationPuzzleStatuses(previousState) {
+  const state = normalizeStoryState(previousState);
+  const puzzleState = state.investigationPuzzles;
+  return {
+    personnelDiscrepancy: puzzleState.personnelDiscrepancySolved
+      ? "solved"
+      : PUZZLE_PREREQUISITES.personnelDiscrepancy(state) ? "available" : "locked",
+    cameraOrder: puzzleState.cameraOrderSolved
+      ? "solved"
+      : PUZZLE_PREREQUISITES.cameraOrder(state) ? "available" : "locked",
+    routeLoop: puzzleState.routeLoopSolved
+      ? "solved"
+      : PUZZLE_PREREQUISITES.routeLoop(state) ? "available" : "locked",
+  };
+}
+
+export function submitInvestigationPuzzleAnswer(previousState, puzzleId, answer = {}) {
+  const state = normalizeStoryState(previousState);
+  const status = getInvestigationPuzzleStatuses(state)[puzzleId];
+  if (!status) return { state, solved: false, alreadySolved: false, reason: "unknown-puzzle" };
+  if (status === "locked") return { state, solved: false, alreadySolved: false, reason: "prerequisite" };
+  if (status === "solved") return { state, solved: true, alreadySolved: true, reason: null };
+
+  const normalizedAnswer = Object.fromEntries(
+    Object.entries(answer).map(([key, value]) => [key, String(value ?? "").trim().toLowerCase()]),
+  );
+  const solutions = {
+    personnelDiscrepancy: {
+      departures: "3",
+      silhouettes: "4",
+      credential: "disabled-account",
+      identity: "not-proven",
+    },
+    cameraOrder: {
+      cam01: "shadow-before-cart",
+      cam02: "reflection-before-shadow",
+      clockBasis: "within-feed-order",
+    },
+    routeLoop: {
+      firstNode: "node_57",
+      mirrorSegment: "mirror_segment_7",
+      leavesArchive: "no",
+      returnNode: "node_57",
+    },
+  }[puzzleId];
+  const correct = Object.entries(solutions).every(([key, value]) => normalizedAnswer[key] === value);
+  if (!correct) return { state, solved: false, alreadySolved: false, reason: "review-source" };
+
+  const progressKeys = {
+    personnelDiscrepancy: "personnelDiscrepancySolved",
+    cameraOrder: "cameraOrderSolved",
+    routeLoop: "routeLoopSolved",
+  };
+  state.investigationPuzzles[progressKeys[puzzleId]] = true;
+  return { state: normalizeStoryState(state), solved: true, alreadySolved: false, reason: null };
+}
+
+export function recordInvestigationCarrierLock(previousState, cameraId, frequency, gain) {
+  const state = normalizeStoryState(previousState);
+  if (
+    !state.gameStarted
+    || !CAMERA_IDS.has(cameraId)
+    || !state.cameraViews.includes(cameraId)
+    || !isSignalCarrierLocked(cameraId, frequency, gain)
+    || state.investigationPuzzles.carrierLocks.includes(cameraId)
+  ) return state;
+  state.investigationPuzzles.carrierLocks.push(cameraId);
+  return normalizeStoryState(state);
+}
+
+export function recordInvestigationSpectrumSample(previousState, {
+  recordingId,
+  peakHz,
+  playbackSeconds,
+} = {}) {
+  const state = normalizeStoryState(previousState);
+  const peak = Number(peakHz);
+  const duration = Number(playbackSeconds);
+  if (
+    !state.gameStarted
+    || !AUDIO_RECORDING_IDS.has(recordingId)
+    || !Number.isFinite(peak)
+    || peak <= 0
+    || peak > 20_000
+    || !Number.isFinite(duration)
+    || duration < 2.5
+  ) return state;
+  const samples = state.investigationPuzzles.audioSpectrumSamples;
+  const existingIndex = samples.findIndex((sample) => sample.recordingId === recordingId);
+  const sample = {
+    recordingId,
+    peakHz: Math.round(peak),
+    playbackSeconds: Math.round(duration * 10) / 10,
+  };
+  if (existingIndex >= 0) samples[existingIndex] = sample;
+  else samples.push(sample);
+  return normalizeStoryState(state);
+}
+
+export function getEndingEvidenceContext(previousState) {
+  const state = normalizeStoryState(previousState);
+  const puzzles = state.investigationPuzzles;
+  const deductions = [
+    puzzles.personnelDiscrepancySolved,
+    puzzles.cameraOrderSolved,
+    puzzles.routeLoopSolved,
+  ].filter(Boolean).length;
+  return {
+    deductions,
+    deductionTotal: 3,
+    spectrumSamples: puzzles.audioSpectrumSamples.length,
+    spectrumSampleTotal: AUDIO_RECORDING_IDS.size,
+    carrierLocks: puzzles.carrierLocks.length,
+    carrierLockTotal: CAMERA_IDS.size,
+    personnelDiscrepancySolved: puzzles.personnelDiscrepancySolved,
+    cameraOrderSolved: puzzles.cameraOrderSolved,
+    routeLoopSolved: puzzles.routeLoopSolved,
   };
 }
 

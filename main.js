@@ -4,6 +4,8 @@ import {
   CAMERA_EVIDENCE_DEFINITIONS,
   canOpenCamera03,
   getCurrentChapter,
+  getEndingEvidenceContext,
+  getInvestigationPuzzleStatuses,
   getInvestigationTasks,
   getNextObjective,
   getPendingStoryActions,
@@ -15,6 +17,9 @@ import {
   recordCameraEvidence,
   saveStoryState,
   recordArchiveDocumentOpened,
+  recordInvestigationCarrierLock,
+  recordInvestigationSpectrumSample,
+  submitInvestigationPuzzleAnswer,
   STORY_CLUES,
   STORY_STORAGE_KEY,
 } from "./server-story.js";
@@ -27,6 +32,7 @@ import {
   renderArchiveTextContent,
 } from "./document-archive.js";
 import { createHorrorAudioSystem } from "./audio-system.js";
+import { createAudioSpectrumAnalyzer } from "./audio-spectrum.js";
 import { CAMERA_ANOMALY_SFX, createSoundtrackManager } from "./soundtrack-manager.js";
 import { createOpeningSequence } from "./opening-sequence.js";
 import { CAMERA_PROFILES, createCctvAnimator, getCameraEscalation } from "./cctv-animator.js";
@@ -49,6 +55,7 @@ import {
   getFileViewerApplication,
   getAvailableAudioRecordings,
   getSignalNoise,
+  getSignalTuningFeedback,
   getTransmissionMessages,
   isSignalCarrierLocked,
   loadConsoleState,
@@ -815,6 +822,7 @@ const signalGain = $("#signal-gain");
 const signalGainValue = $("#signal-gain-value");
 const signalLockButton = $("#signal-lock-button");
 const signalStatus = $("#signal-status");
+const signalSearchFeedback = $("#signal-search-feedback");
 const signalPreview = $("#signal-preview");
 const signalPreviewImage = $("#signal-preview-image");
 const signalPreviewReveal = $("#signal-preview-reveal");
@@ -833,6 +841,9 @@ const anomalyCount = $("#workspace-anomaly-count");
 const systemReadout = $("#workspace-system-readout");
 const trackingProgressStatus = $("#workspace-progress-status");
 const serverTrackingPanel = $("#server-tracking-panel");
+const investigationPuzzlePanel = $("#investigation-puzzles");
+const investigationPuzzleList = $("#investigation-puzzle-list");
+const investigationPuzzleCount = $("#investigation-puzzles-count");
 const serverSystemPanel = $("#server-system-panel");
 const transmissionTerminalPanel = $(".transmission-console__terminal");
 const serverQuickCommands = $(".server-interface__quick-commands");
@@ -851,6 +862,10 @@ let archiveViewerLoadToken = 0;
 let openTransmissionId = null;
 let cameraReturnTab = null;
 let activeRecordingPlayback = null;
+let liveSpectrumSession = null;
+let spectrumErrorId = null;
+let puzzleFeedback = null;
+const spectrumAnalyzer = createAudioSpectrumAnalyzer();
 let activeVideoPlayback = null;
 let selectedVideoRecording = null;
 const archiveRecordingVolumes = new Map();
@@ -892,6 +907,7 @@ const serverEndingCopy = $("#server-ending-copy");
 const endingNewGameBtn = $("#ending-new-game-btn");
 const serverEndingArt = $("#server-ending-art");
 const endingAfterword = $("#server-ending-afterword");
+const serverEndingEvidence = $("#server-ending-evidence");
 const cctvAnimator = createCctvAnimator();
 
 let connecting = false;
@@ -932,6 +948,7 @@ const SIGNAL_LABELS = {
 };
 const SIGNAL_TIMES = { "01": "03:51:12", "02": "03:14:32", "03": "03:22:52" };
 const AUDIO_RECORDING_KEYS = AUDIO_RECORDINGS.map(({ id }) => id);
+const signalNoiseReadings = new Map();
 
 function persistConsoleState() {
   consoleSaveAvailable = saveConsoleState(consoleState);
@@ -1413,6 +1430,8 @@ function resumeArchiveSoundscape() {
 
 function stopAudioRecordingPlayback({ resumeSoundscape = true } = {}) {
   const playback = activeRecordingPlayback;
+  spectrumAnalyzer.stop();
+  liveSpectrumSession = null;
   if (playback?.audio && playback.listeners) {
     for (const [eventName, listener] of Object.entries(playback.listeners)) {
       playback.audio.removeEventListener(eventName, listener);
@@ -1603,6 +1622,16 @@ function updateSignalConsole() {
            ? "workspace.carrierStable"
            : "workspace.searchingCarrier", currentLanguage, { camera: cameraId });
   }
+  if (signalSearchFeedback) {
+    const previousNoise = signalNoiseReadings.get(cameraId);
+    const feedbackKey = !visited
+      ? "workspace.signalFeedback.adjust"
+      : locked
+      ? "workspace.signalFeedback.stable"
+      : getSignalTuningFeedback(cameraId, frequency, gain, previousNoise);
+    signalSearchFeedback.textContent = t(feedbackKey, currentLanguage);
+    if (visited && !locked) signalNoiseReadings.set(cameraId, noise);
+  }
   if (signalLockButton) {
     signalLockButton.disabled = !visited || locked;
      signalLockButton.textContent = t(locked ? "workspace.frameRecovered" : "workspace.lockCarrier", currentLanguage);
@@ -1639,6 +1668,8 @@ function lockSignalCarrier() {
   if (consoleState.signalFindings.includes(cameraId)) return;
   const definition = SIGNAL_CHANNELS[cameraId];
   consoleState = recordSignalFinding(consoleState, cameraId);
+  serverStoryState = recordInvestigationCarrierLock(serverStoryState, cameraId, frequency, gain);
+  storyPersistenceAvailable = saveStoryState(serverStoryState);
   addConsoleAnomaly({
     id: `CAM${cameraId}:${definition.anomalyId}`,
     cameraId,
@@ -1747,9 +1778,172 @@ function renderAudioRecordingList() {
       makeControl("replay", "REPLAY"),
     );
 
-    card.append(top, heading, meta, duration, progress, timer, volumeLabel, controls);
+    const spectrumPanel = document.createElement("section");
+    spectrumPanel.className = "audio-spectrum";
+    spectrumPanel.setAttribute("aria-label", t("recordings.spectrumTitle", currentLanguage));
+    spectrumPanel.dataset.spectrumRecording = recording.id;
+    const spectrumHeading = document.createElement("h5");
+    spectrumHeading.textContent = t("recordings.spectrumTitle", currentLanguage);
+    const spectrumBars = document.createElement("div");
+    spectrumBars.className = "audio-spectrum__bars";
+    spectrumBars.setAttribute("role", "img");
+    spectrumBars.setAttribute("aria-label", t("recordings.spectrumIdle", currentLanguage));
+    for (let index = 0; index < 32; index += 1) {
+      const bar = document.createElement("i");
+      bar.className = "audio-spectrum__bar";
+      bar.style.height = "4%";
+      spectrumBars.appendChild(bar);
+    }
+    const spectrumReadout = document.createElement("output");
+    spectrumReadout.className = "audio-spectrum__readout";
+    spectrumReadout.dataset.spectrumReadout = recording.id;
+    const savedSample = serverStoryState.investigationPuzzles.audioSpectrumSamples
+      .find((sample) => sample.recordingId === recording.id);
+    if (spectrumErrorId === recording.id) {
+      spectrumReadout.textContent = t("recordings.spectrumUnavailable", currentLanguage);
+    } else if (liveSpectrumSession?.recordingId === recording.id && liveSpectrumSession.latestPeakHz > 0) {
+      spectrumReadout.textContent = t("recordings.spectrumPeak", currentLanguage, {
+        frequency: liveSpectrumSession.latestPeakHz,
+      });
+    } else if (savedSample) {
+      spectrumReadout.textContent = `${t("recordings.spectrumSaved", currentLanguage)} // ${t("recordings.spectrumPeak", currentLanguage, { frequency: savedSample.peakHz })}`;
+    } else {
+      spectrumReadout.textContent = t("recordings.spectrumIdle", currentLanguage);
+    }
+    const spectrumControls = document.createElement("div");
+    spectrumControls.className = "audio-spectrum__controls";
+    const analyze = document.createElement("button");
+    analyze.type = "button";
+    analyze.className = "btn btn--ghost";
+    analyze.dataset.audioSpectrum = recording.id;
+    analyze.dataset.spectrumAction = "toggle";
+    analyze.disabled = !recording.unlocked || !isActive || activeRecordingPlayback.status !== "playing";
+    analyze.textContent = t(
+      liveSpectrumSession?.recordingId === recording.id
+        ? "recordings.spectrumStop"
+        : "recordings.spectrumAnalyze",
+      currentLanguage,
+    );
+    const saveSample = document.createElement("button");
+    saveSample.type = "button";
+    saveSample.className = "btn btn--ghost";
+    saveSample.dataset.audioSpectrum = recording.id;
+    saveSample.dataset.spectrumAction = "save";
+    saveSample.disabled = !liveSpectrumSession
+      || liveSpectrumSession.recordingId !== recording.id
+      || !liveSpectrumSession.latestPeakHz
+      || activeRecordingPlayback.audio.currentTime - liveSpectrumSession.startedAt < 2.5
+      || Boolean(savedSample);
+    saveSample.textContent = savedSample
+      ? t("recordings.spectrumSaved", currentLanguage)
+      : t("recordings.spectrumSave", currentLanguage);
+    const spectrumNote = document.createElement("p");
+    spectrumNote.className = "audio-spectrum__note";
+    spectrumNote.textContent = t("recordings.spectrumIdle", currentLanguage);
+    spectrumControls.append(analyze, saveSample);
+    spectrumPanel.append(spectrumHeading, spectrumBars, spectrumReadout, spectrumControls, spectrumNote);
+
+    card.append(top, heading, meta, duration, progress, timer, volumeLabel, controls, spectrumPanel);
     audioRecordingList.appendChild(card);
   });
+  if (liveSpectrumSession?.summary) {
+    updateLiveSpectrumReadout(liveSpectrumSession.recordingId, liveSpectrumSession.summary);
+  }
+}
+
+function updateLiveSpectrumReadout(recordingId, summary) {
+  const card = audioRecordingList?.querySelector(`[data-spectrum-recording="${recordingId}"]`);
+  if (!card) return;
+  const bars = card.querySelectorAll(".audio-spectrum__bar");
+  summary.bars.forEach((level, index) => {
+    if (bars[index]) bars[index].style.height = `${Math.max(4, level * 100)}%`;
+  });
+  const readout = card.querySelector(`[data-spectrum-readout="${recordingId}"]`);
+  if (readout) {
+    readout.textContent = summary.peakHz
+      ? t("recordings.spectrumPeak", currentLanguage, { frequency: summary.peakHz })
+      : t("recordings.spectrumNoPeak", currentLanguage);
+  }
+  const image = card.querySelector(".audio-spectrum__bars");
+  image?.setAttribute("aria-label", summary.peakHz
+    ? t("recordings.spectrumPeak", currentLanguage, { frequency: summary.peakHz })
+    : t("recordings.spectrumNoPeak", currentLanguage));
+  const saveButton = card.querySelector('[data-spectrum-action="save"]');
+  const alreadySaved = serverStoryState.investigationPuzzles.audioSpectrumSamples
+    .some((sample) => sample.recordingId === recordingId);
+  if (saveButton) {
+    saveButton.disabled = !summary.peakHz
+      || !activeRecordingPlayback
+      || activeRecordingPlayback.id !== recordingId
+      || activeRecordingPlayback.audio.currentTime - liveSpectrumSession.startedAt < 2.5
+      || alreadySaved;
+  }
+  const note = card.querySelector(".audio-spectrum__note");
+  if (note) {
+    const elapsed = activeRecordingPlayback?.id === recordingId
+      ? activeRecordingPlayback.audio.currentTime - liveSpectrumSession.startedAt
+      : 0;
+    note.textContent = elapsed < 2.5
+      ? t("recordings.spectrumNeedTime", currentLanguage)
+      : t("recordings.spectrumIdle", currentLanguage);
+  }
+}
+
+async function toggleLiveSpectrum(recordingId) {
+  const playback = activeRecordingPlayback;
+  if (!playback || playback.id !== recordingId || playback.status !== "playing") return;
+  if (liveSpectrumSession?.recordingId === recordingId) {
+    spectrumAnalyzer.stop();
+    liveSpectrumSession = null;
+    renderAudioRecordingList();
+    return;
+  }
+  spectrumAnalyzer.stop();
+  liveSpectrumSession = {
+    recordingId,
+    playback,
+    startedAt: playback.audio.currentTime || 0,
+    latestPeakHz: 0,
+    summary: null,
+  };
+  spectrumErrorId = null;
+  try {
+    await spectrumAnalyzer.start(playback.audio, (summary) => {
+      if (liveSpectrumSession?.playback !== playback) return;
+      liveSpectrumSession.latestPeakHz = summary.peakHz;
+      liveSpectrumSession.summary = summary;
+      updateLiveSpectrumReadout(recordingId, summary);
+    });
+    renderAudioRecordingList();
+  } catch {
+    spectrumAnalyzer.stop();
+    liveSpectrumSession = null;
+    spectrumErrorId = recordingId;
+    renderAudioRecordingList();
+  }
+}
+
+function saveLiveSpectrumSample(recordingId) {
+  const session = liveSpectrumSession;
+  const playback = activeRecordingPlayback;
+  if (!session || !playback || session.recordingId !== recordingId || session.playback !== playback) return;
+  const playbackSeconds = (playback.audio.currentTime || 0) - session.startedAt;
+  const alreadySaved = serverStoryState.investigationPuzzles.audioSpectrumSamples
+    .some((sample) => sample.recordingId === recordingId);
+  if (playbackSeconds < 2.5 || !session.latestPeakHz || alreadySaved) return;
+  const nextState = recordInvestigationSpectrumSample(serverStoryState, {
+    recordingId,
+    peakHz: session.latestPeakHz,
+    playbackSeconds,
+  });
+  serverStoryState = nextState;
+  storyPersistenceAvailable = saveStoryState(serverStoryState);
+  if (!storyPersistenceAvailable) {
+    appendServerTerminalLine(t("recordings.spectrumSaveFailed", currentLanguage), "red");
+  }
+  renderAudioRecordingList();
+  renderInvestigationPuzzlePanel();
+  renderEnding();
 }
 
 function getArchiveRecordingVolume(recordingId) {
@@ -1791,6 +1985,10 @@ function startAudioRecordingPlayback(recording) {
   };
   const onPause = () => {
     if (activeRecordingPlayback !== playback || audio.ended) return;
+    if (liveSpectrumSession?.playback === playback) {
+      spectrumAnalyzer.stop();
+      liveSpectrumSession = null;
+    }
     playback.status = "paused";
     renderAudioRecordingList();
   };
@@ -1825,6 +2023,9 @@ function handleAudioRecording(recordingId, action) {
   const recording = getAvailableAudioRecordings(serverStoryState, consoleState)
     .find((entry) => entry.id === recordingId);
   if (!recording?.unlocked) return;
+  if (action === "play" || action === "replay") {
+    void spectrumAnalyzer.resumePlaybackContext().catch(() => {});
+  }
 
   if (action === "pause") {
     if (activeRecordingPlayback?.id !== recordingId) return;
@@ -2109,6 +2310,190 @@ document.addEventListener("click", (event) => {
   if (button) setLanguage(button.dataset.language);
 });
 
+function makePuzzleSelect(name, labelKey, options) {
+  const label = document.createElement("label");
+  label.className = "investigation-puzzle__field";
+  const caption = document.createElement("span");
+  caption.textContent = t(labelKey, currentLanguage);
+  const select = document.createElement("select");
+  select.name = name;
+  select.required = true;
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = t("puzzles.option.choose", currentLanguage);
+  placeholder.disabled = true;
+  placeholder.selected = true;
+  select.appendChild(placeholder);
+  options.forEach(({ value, key }) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = t(key, currentLanguage);
+    select.appendChild(option);
+  });
+  label.append(caption, select);
+  return label;
+}
+
+function buildPuzzleFields(puzzleId) {
+  const option = (value, key) => ({ value, key });
+  const threeFourUnknown = [
+    option("3", "puzzles.option.three"),
+    option("4", "puzzles.option.four"),
+    option("unknown", "puzzles.option.unknown"),
+  ];
+  if (puzzleId === "personnelDiscrepancy") {
+    return [
+      makePuzzleSelect("departures", "puzzles.personnel.departures", threeFourUnknown),
+      makePuzzleSelect("silhouettes", "puzzles.personnel.silhouettes", threeFourUnknown),
+      makePuzzleSelect("credential", "puzzles.personnel.credential", [
+        option("disabled-account", "puzzles.option.disabled"),
+        option("active-account", "puzzles.option.enabled"),
+      ]),
+      makePuzzleSelect("identity", "puzzles.personnel.identity", [
+        option("not-proven", "puzzles.option.notProven"),
+        option("proven", "puzzles.option.proven"),
+      ]),
+    ];
+  }
+  if (puzzleId === "cameraOrder") {
+    return [
+      makePuzzleSelect("cam01", "puzzles.camera.cam01", [
+        option("shadow-before-cart", "puzzles.option.shadowBeforeCart"),
+        option("cart-before-shadow", "puzzles.option.cartBeforeShadow"),
+      ]),
+      makePuzzleSelect("cam02", "puzzles.camera.cam02", [
+        option("reflection-before-shadow", "puzzles.option.reflectionBeforeShadow"),
+        option("shadow-before-reflection", "puzzles.option.shadowBeforeReflection"),
+      ]),
+      makePuzzleSelect("clockBasis", "puzzles.camera.clockBasis", [
+        option("within-feed-order", "puzzles.option.withinFeed"),
+        option("raw-wall-clock", "puzzles.option.wallClock"),
+      ]),
+    ];
+  }
+  return [
+    makePuzzleSelect("firstNode", "puzzles.route.firstNode", [
+      option("node_57", "puzzles.option.node57"),
+      option("archive_local", "puzzles.option.archiveLocal"),
+      option("relay_ice_01", "puzzles.option.relayIce"),
+    ]),
+    makePuzzleSelect("mirrorSegment", "puzzles.route.segment", [
+      option("mirror_segment_7", "puzzles.option.mirror7"),
+      option("relay_ice_01", "puzzles.option.relayIce"),
+      option("archive_local", "puzzles.option.archiveLocal"),
+    ]),
+    makePuzzleSelect("leavesArchive", "puzzles.route.leavesArchive", [
+      option("no", "puzzles.option.no"),
+      option("yes", "puzzles.option.yes"),
+    ]),
+    makePuzzleSelect("returnNode", "puzzles.route.returnNode", [
+      option("node_57", "puzzles.option.node57"),
+      option("archive_local", "puzzles.option.archiveLocal"),
+      option("relay_ice_01", "puzzles.option.relayIce"),
+    ]),
+  ];
+}
+
+function renderInvestigationPuzzlePanel() {
+  if (!investigationPuzzlePanel || !investigationPuzzleList) return;
+  investigationPuzzlePanel.hidden = !serverStoryState.gameStarted;
+  investigationPuzzleList.replaceChildren();
+  if (!serverStoryState.gameStarted) return;
+  const statuses = getInvestigationPuzzleStatuses(serverStoryState);
+  const puzzleDefinitions = [
+    {
+      id: "personnelDiscrepancy",
+      titleKey: "puzzles.personnel.title",
+      promptKey: "puzzles.personnel.prompt",
+    },
+    {
+      id: "cameraOrder",
+      titleKey: "puzzles.camera.title",
+      promptKey: "puzzles.camera.prompt",
+    },
+    {
+      id: "routeLoop",
+      titleKey: "puzzles.route.title",
+      promptKey: "puzzles.route.prompt",
+    },
+  ];
+  const solvedCount = puzzleDefinitions.filter(({ id }) => statuses[id] === "solved").length;
+  if (investigationPuzzleCount) investigationPuzzleCount.textContent = `${solvedCount}/${puzzleDefinitions.length}`;
+
+  puzzleDefinitions.forEach((definition) => {
+    const status = statuses[definition.id];
+    const card = document.createElement("article");
+    card.className = "investigation-puzzle";
+    card.dataset.puzzle = definition.id;
+    card.dataset.status = status;
+    const header = document.createElement("header");
+    const title = document.createElement("h4");
+    title.textContent = t(definition.titleKey, currentLanguage);
+    const statusLabel = document.createElement("span");
+    statusLabel.textContent = t(`puzzles.${status}`, currentLanguage);
+    header.append(title, statusLabel);
+    card.appendChild(header);
+    if (status === "locked") {
+      const locked = document.createElement("p");
+      locked.textContent = t("puzzles.locked", currentLanguage);
+      card.appendChild(locked);
+    } else if (status === "solved") {
+      const solved = document.createElement("p");
+      solved.textContent = t("puzzles.solved", currentLanguage);
+      card.appendChild(solved);
+    } else {
+      const prompt = document.createElement("p");
+      prompt.textContent = t(definition.promptKey, currentLanguage);
+      const form = document.createElement("form");
+      form.dataset.investigationPuzzle = definition.id;
+      form.className = "investigation-puzzle__form";
+      buildPuzzleFields(definition.id).forEach((field) => form.appendChild(field));
+      const submit = document.createElement("button");
+      submit.type = "submit";
+      submit.className = "btn btn--ghost";
+      submit.textContent = t("puzzles.submit", currentLanguage);
+      form.appendChild(submit);
+      card.append(prompt, form);
+      if (puzzleFeedback?.id === definition.id) {
+        const feedback = document.createElement("p");
+        feedback.className = "investigation-puzzle__feedback";
+        feedback.setAttribute("role", "status");
+        feedback.textContent = t(puzzleFeedback.key, currentLanguage);
+        card.appendChild(feedback);
+      }
+    }
+    investigationPuzzleList.appendChild(card);
+  });
+}
+
+serverInterface.addEventListener("submit", (event) => {
+  const form = event.target instanceof HTMLFormElement
+    ? event.target.closest("[data-investigation-puzzle]")
+    : null;
+  if (!form) return;
+  event.preventDefault();
+  const answer = Object.fromEntries(new FormData(form).entries());
+  const result = submitInvestigationPuzzleAnswer(
+    serverStoryState,
+    form.dataset.investigationPuzzle,
+    answer,
+  );
+  if (result.solved) {
+    serverStoryState = result.state;
+    puzzleFeedback = null;
+    storyPersistenceAvailable = saveStoryState(serverStoryState);
+    if (!result.alreadySolved) {
+      appendServerTerminalLine(t("puzzles.recorded", currentLanguage), "green");
+    }
+  } else {
+    puzzleFeedback = {
+      id: form.dataset.investigationPuzzle,
+      key: result.reason === "prerequisite" ? "puzzles.locked" : "puzzles.incorrect",
+    };
+  }
+  renderStoryProgress();
+});
+
 function renderStoryProgress() {
   const chapter = getCurrentChapter(serverStoryState);
   updateCamera03Access();
@@ -2178,6 +2563,7 @@ function renderStoryProgress() {
   renderTrackingPanel();
   renderRecordingList();
   updateCameraBankStatus();
+  renderInvestigationPuzzlePanel();
   renderTransmissionList();
   updateSignalConsole();
   serverTutorial.hidden = serverStoryState.gameStarted;
@@ -2193,6 +2579,7 @@ function renderEnding() {
     serverEnding.removeAttribute("data-ending");
     serverEnding.classList.remove("server-interface__ending--arriving");
     serverEndingArt?.removeAttribute("data-ending");
+    if (serverEndingEvidence) serverEndingEvidence.textContent = "";
     return;
   }
   const endingKey = ending.toLowerCase().replaceAll(" ", "-");
@@ -2202,6 +2589,10 @@ function renderEnding() {
   setLocalizedKey(serverEndingTitle, presentation.title);
   setLocalizedKey(serverEndingCopy, presentation.copy);
   setLocalizedKey(endingAfterword, presentation.afterword);
+  if (serverEndingEvidence) {
+    const evidence = getEndingEvidenceContext(serverStoryState);
+    serverEndingEvidence.textContent = `${t("puzzles.endingEvidence", currentLanguage, evidence)} // ${t("puzzles.endingEvidenceNote", currentLanguage)}`;
+  }
   serverEnding.hidden = false;
   if (newlyShown) serverEnding.classList.add("server-interface__ending--arriving");
   if (activeWorkspaceTab !== "tracking") setWorkspaceTab("tracking");
@@ -3712,6 +4103,15 @@ serverInterface.addEventListener("click", (event) => {
   const audioButton = target.closest("[data-audio-recording][data-audio-action]");
   if (audioButton) {
     handleAudioRecording(audioButton.dataset.audioRecording, audioButton.dataset.audioAction);
+    return;
+  }
+  const spectrumButton = target.closest("[data-audio-spectrum][data-spectrum-action]");
+  if (spectrumButton) {
+    if (spectrumButton.dataset.spectrumAction === "save") {
+      saveLiveSpectrumSample(spectrumButton.dataset.audioSpectrum);
+    } else {
+      void toggleLiveSpectrum(spectrumButton.dataset.audioSpectrum);
+    }
     return;
   }
   const openCameraButton = target.closest("[data-open-camera]");

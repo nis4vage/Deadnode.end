@@ -118,6 +118,49 @@ test("all static localization keys in the page have Turkish and English values",
   }
 });
 
+test("investigation puzzles, spectrum analysis, and tuning feedback are localized in both languages", () => {
+  const keys = [
+    "workspace.signalFeedback.adjust",
+    "workspace.signalFeedback.sweepFrequency",
+    "workspace.signalFeedback.sweepGain",
+    "workspace.signalFeedback.noiseFalling",
+    "workspace.signalFeedback.noiseRising",
+    "workspace.signalFeedback.raiseGain",
+    "workspace.signalFeedback.stable",
+    "puzzles.title",
+    "puzzles.locked",
+    "puzzles.available",
+    "puzzles.solved",
+    "puzzles.submit",
+    "puzzles.recorded",
+    "puzzles.incorrect",
+    "puzzles.personnel.title",
+    "puzzles.personnel.prompt",
+    "puzzles.camera.title",
+    "puzzles.camera.prompt",
+    "puzzles.route.title",
+    "puzzles.route.prompt",
+    "puzzles.endingEvidence",
+    "puzzles.endingEvidenceNote",
+    "recordings.spectrumTitle",
+    "recordings.spectrumAnalyze",
+    "recordings.spectrumStop",
+    "recordings.spectrumPeak",
+    "recordings.spectrumNoPeak",
+    "recordings.spectrumSave",
+    "recordings.spectrumNeedTime",
+    "recordings.spectrumSaved",
+    "recordings.spectrumUnavailable",
+    "recordings.spectrumIdle",
+    "recordings.spectrumSaveFailed",
+  ];
+  for (const key of keys) {
+    assert.ok(UI_TEXT[key], `missing translation key: ${key}`);
+    assert.notEqual(t(key, "tr"), key, `missing Turkish value: ${key}`);
+    assert.notEqual(t(key, "en"), key, `missing English value: ${key}`);
+  }
+});
+
 test("canonical, sharing metadata, robots, and sitemap use the live home URL consistently", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const sitemap = await readFile(new URL("../public/sitemap.xml", import.meta.url), "utf8");

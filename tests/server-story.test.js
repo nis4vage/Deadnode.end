@@ -4,9 +4,12 @@ import {
   createStoryState,
   getInvestigationTasks,
   getCurrentChapter,
+  getEndingEvidenceContext,
+  getInvestigationPuzzleStatuses,
   getNextObjective,
   getPendingSignalActions,
   getPendingStoryActions,
+  hasArchiveDocumentBeenRead,
   canOpenCamera03,
   loadStoryState,
   normalizeStoryState,
@@ -19,6 +22,9 @@ import {
   recordFinalScareStarted,
   recordArchiveDocumentOpened,
   recordArchiveDocumentRead,
+  recordInvestigationCarrierLock,
+  recordInvestigationSpectrumSample,
+  submitInvestigationPuzzleAnswer,
   saveStoryState,
   SECRET_FILES,
   STORY_CLUES,
@@ -851,4 +857,130 @@ test("FILES opens the archive without adding a general Nisahmet decision button"
   assert.equal(opened.personalPhoto, undefined);
   assert.match(opened.lines[0].text, /OPEN NISAHMET🤍 FROM ITS PERSONAL FILE CARD IN FILES/);
   assert.deepEqual(opened.state, state);
+});
+
+test("legacy saves gain separate unsolved puzzle state without losing existing progress", () => {
+  const legacy = {
+    ...startGame(),
+    readDocumentIds: ["personnel-disappearance"],
+    choices: { nisa: "trust" },
+  };
+  delete legacy.investigationPuzzles;
+  const normalized = normalizeStoryState(legacy);
+  assert.deepEqual(normalized.investigationPuzzles, {
+    version: 0,
+    personnelDiscrepancySolved: false,
+    cameraOrderSolved: false,
+    routeLoopSolved: false,
+    carrierLocks: [],
+    audioSpectrumSamples: [],
+  });
+  assert.deepEqual(normalized.readDocumentIds, ["personnel-disappearance"]);
+  assert.equal(normalized.choices.nisa, "trust");
+  assert.equal(normalized.gameStarted, true);
+});
+
+test("reading a source document does not automatically solve an investigation puzzle", () => {
+  const state = readArchiveDocuments(startGame(), "personnel-disappearance");
+  assert.equal(getInvestigationPuzzleStatuses(state).personnelDiscrepancy, "available");
+  assert.equal(state.investigationPuzzles.personnelDiscrepancySolved, false);
+  const failed = submitInvestigationPuzzleAnswer(state, "personnelDiscrepancy", {
+    departures: "4",
+    silhouettes: "3",
+    credential: "active-account",
+    identity: "proven",
+  });
+  assert.equal(failed.solved, false);
+  assert.equal(failed.reason, "review-source");
+  assert.equal(failed.state.investigationPuzzles.personnelDiscrepancySolved, false);
+});
+
+test("personnel discrepancy accepts only the evidence-supported deduction and saves it", () => {
+  const state = readArchiveDocuments(startGame(), "personnel-disappearance");
+  const result = submitInvestigationPuzzleAnswer(state, "personnelDiscrepancy", {
+    departures: "3",
+    silhouettes: "4",
+    credential: "disabled-account",
+    identity: "not-proven",
+  });
+  assert.equal(result.solved, true);
+  assert.equal(result.state.investigationPuzzles.personnelDiscrepancySolved, true);
+  assert.equal(getInvestigationPuzzleStatuses(result.state).personnelDiscrepancy, "solved");
+  assert.deepEqual(result.state.readDocumentIds, state.readDocumentIds);
+});
+
+test("camera timeline deduction waits for both critical frames and the surveillance log", () => {
+  const early = submitInvestigationPuzzleAnswer(startGame(), "cameraOrder", {
+    cam01: "shadow-before-cart",
+    cam02: "reflection-before-shadow",
+    clockBasis: "within-feed-order",
+  });
+  assert.equal(early.reason, "prerequisite");
+  let state = advanceToIncident(startGame());
+  assert.equal(getInvestigationPuzzleStatuses(state).cameraOrder, "available");
+  const result = submitInvestigationPuzzleAnswer(state, "cameraOrder", {
+    cam01: "shadow-before-cart",
+    cam02: "reflection-before-shadow",
+    clockBasis: "within-feed-order",
+  });
+  assert.equal(result.solved, true);
+  assert.equal(result.state.investigationPuzzles.cameraOrderSolved, true);
+});
+
+test("route loop deduction requires TRACE and MIRROR_MAP without changing its unlock conditions", () => {
+  const early = getInvestigationPuzzleStatuses(startGame());
+  assert.equal(early.routeLoop, "locked");
+  const state = reachMirrorMap(startGame());
+  assert.equal(state.traceVisited, true);
+  assert.equal(hasArchiveDocumentBeenRead(state, "mirror-map"), true);
+  const result = submitInvestigationPuzzleAnswer(state, "routeLoop", {
+    firstNode: "NODE_57",
+    mirrorSegment: "MIRROR_SEGMENT_7",
+    leavesArchive: "no",
+    returnNode: "NODE_57",
+  });
+  assert.equal(result.solved, true);
+  assert.equal(result.state.investigationPuzzles.routeLoopSolved, true);
+  assert.equal(canOpenCamera03(result.state), canOpenCamera03(state));
+});
+
+test("spectrum samples require a real known recording, a measured peak, and playback time", () => {
+  const state = startGame();
+  const tooShort = recordInvestigationSpectrumSample(state, {
+    recordingId: "ORIGINAL-AUD-001",
+    peakHz: 440,
+    playbackSeconds: 2.4,
+  });
+  assert.deepEqual(tooShort.investigationPuzzles.audioSpectrumSamples, []);
+  const unknown = recordInvestigationSpectrumSample(state, {
+    recordingId: "SYNTHETIC-AUD-001",
+    peakHz: 440,
+    playbackSeconds: 3,
+  });
+  assert.deepEqual(unknown.investigationPuzzles.audioSpectrumSamples, []);
+  const sampled = recordInvestigationSpectrumSample(state, {
+    recordingId: "ORIGINAL-AUD-001",
+    peakHz: 438.7,
+    playbackSeconds: 3.4,
+  });
+  assert.deepEqual(sampled.investigationPuzzles.audioSpectrumSamples, [{
+    recordingId: "ORIGINAL-AUD-001",
+    peakHz: 439,
+    playbackSeconds: 3.4,
+  }]);
+  assert.deepEqual(sampled.readDocumentIds, state.readDocumentIds);
+  assert.equal(sampled.ending, null);
+});
+
+test("carrier lock discoveries are validated separately from ending eligibility", () => {
+  const state = run(startGame(), "CAMERA 01").state;
+  const invalid = recordInvestigationCarrierLock(state, "01", 417, 100);
+  assert.deepEqual(invalid.investigationPuzzles.carrierLocks, []);
+  const locked = recordInvestigationCarrierLock(state, "01", 313, 72);
+  assert.deepEqual(locked.investigationPuzzles.carrierLocks, ["01"]);
+  const context = getEndingEvidenceContext(locked);
+  assert.equal(context.carrierLocks, 1);
+  assert.equal(context.deductions, 0);
+  assert.equal(locked.ending, null);
+  assert.deepEqual(locked.choices, state.choices);
 });
