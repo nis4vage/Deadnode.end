@@ -69,12 +69,12 @@ function makeEndingReadyStoryState({ ending } = {}) {
   state = recordCameraEvidence(state, "CAM02_FALSE_REFLECTION");
   state = readDocs(state, "surveillance-log-004");
   state = run(state, "TRACE");
-  state = run(state, `CHOOSE ${route.signal}`);
   state = openStoryFile(state, "MIRROR_MAP");
   state = run(state, "CAMERA 03");
   state = run(state, "CAMERA 03");
   state = recordCameraEvidence(state, "CAM03_POSITION_SHIFT");
   state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
+  state = run(state, `CHOOSE ${route.signal}`);
   state = run(state, "CHOOSE PRESERVE FOOTAGE");
   return ending ? processServerCommand(state, `CHOOSE ${ending}`) : state;
 }

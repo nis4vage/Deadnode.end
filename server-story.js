@@ -650,14 +650,19 @@ export function getNextObjective(state) {
   if (!hasArchiveDocumentBeenRead(state, "surveillance-log-004")) {
     return `Read ${archiveFileName("surveillance-log-004")} to review the two critical camera events.`;
   }
-  if (!state.traceVisited || !state.choices.signal) return "Run TRACE, then choose FOLLOW SIGNAL or SEVER LINK.";
+  if (!state.traceVisited) return "Run TRACE to reveal the mirror route.";
   if (!hasArchiveDocumentBeenRead(state, "mirror-map")) {
-    if (state.choices.nisa === "trust" && state.choices.signal !== "follow") return "Change the trace decision to FOLLOW SIGNAL to honor Nisa's route.";
-    if (state.choices.nisa === "report" && state.choices.signal !== "sever") return "Change the trace decision to SEVER LINK to quarantine the reported node.";
-    return `Read ${storyFileName("MIRROR_MAP")} in FILES to examine the selected route and unlock CAM_03.`;
+    return `Read ${storyFileName("MIRROR_MAP")} in FILES to examine the route and unlock CAM_03.`;
   }
   if (!state.cameraViews.includes("03")) return "Open CAMERA 03 and inspect the unassigned source.";
   if (!state.camera03ScarePlayed) return "Replay CAMERA 03 to capture the second-visit entity contact event.";
+  if (!state.choices.signal) return "Choose FOLLOW SIGNAL or SEVER LINK in TRACKING.";
+  const requiredSignal = state.choices.nisa === "trust" ? "follow" : "sever";
+  if (state.choices.signal !== requiredSignal) {
+    return requiredSignal === "follow"
+      ? "Change the trace decision to FOLLOW SIGNAL to honor Nisa's route."
+      : "Change the trace decision to SEVER LINK to quarantine the reported node.";
+  }
   if (!state.choices.evidence) return "Choose PRESERVE FOOTAGE or PURGE FOOTAGE for CAMERA 03.";
   const endings = getEndingActions(state).filter(({ disabled }) => !disabled).map(({ label }) => label);
   if (endings.length) return `Choose an ending: ${endings.join(" / ")}.`;
@@ -670,6 +675,10 @@ export function getPendingSignalActions(previousState) {
     !state.gameStarted
     || !hasArchiveDocumentBeenRead(state, "surveillance-log-004")
     || !state.traceVisited
+    || !hasArchiveDocumentBeenRead(state, "mirror-map")
+    || !state.cameraViews.includes("03")
+    || !state.camera03ScarePlayed
+    || !state.cameraEvidence.includes("CAM03_ENTITY_CONTACT")
     || state.choices.signal
     || state.ending
   ) return [];
@@ -683,20 +692,27 @@ export function getPendingStoryActions(previousState) {
   const state = normalizeStoryState(previousState);
   if (!state.gameStarted) return [];
   if (state.ending) return getEndingActions(state);
+  const personnelDocument = getArchiveDocument("personnel-disappearance");
+  if (
+    state.openedDocumentIds.includes(personnelDocument.id)
+    && !hasArchiveDocumentBeenRead(state, personnelDocument.id)
+    && !getStoryReviewRequirement(personnelDocument, state)
+  ) {
+    return [{ label: `READ ${personnelDocument.fileName}`, command: `READ ${personnelDocument.fileName}` }];
+  }
   if (!state.choices.nisa && hasArchiveDocumentBeenRead(state, "personnel-disappearance")) {
     return [
       { label: "TRUST NISA", command: "CHOOSE TRUST NISA" },
       { label: "REPORT NISA", command: "CHOOSE REPORT NISA" },
     ];
   }
-  const pendingSignal = getPendingSignalActions(state);
-  if (pendingSignal.length) return pendingSignal;
-  if (state.choices.nisa && state.choices.signal) {
-    const requiredSignal = state.choices.nisa === "trust" ? "follow" : "sever";
-    if (state.choices.signal !== requiredSignal) {
-      const label = requiredSignal === "follow" ? "FOLLOW SIGNAL" : "SEVER LINK";
-      return [{ label, command: `CHOOSE ${label}` }];
-    }
+  const surveillanceDocument = getArchiveDocument("surveillance-log-004");
+  if (
+    !hasArchiveDocumentBeenRead(state, surveillanceDocument.id)
+    && state.openedDocumentIds.includes(surveillanceDocument.id)
+    && !getStoryReviewRequirement(surveillanceDocument, state)
+  ) {
+    return [{ label: `READ ${surveillanceDocument.fileName}`, command: `READ ${surveillanceDocument.fileName}` }];
   }
   const mirrorMap = getArchiveDocument("mirror-map");
   if (!hasArchiveDocumentBeenRead(state, "mirror-map")) {
@@ -713,6 +729,15 @@ export function getPendingStoryActions(previousState) {
   }
   if (!state.camera03ScarePlayed) {
     return [{ label: "CAMERA 03", command: "CAMERA 03" }];
+  }
+  const pendingSignal = getPendingSignalActions(state);
+  if (pendingSignal.length) return pendingSignal;
+  if (state.choices.nisa && state.choices.signal) {
+    const requiredSignal = state.choices.nisa === "trust" ? "follow" : "sever";
+    if (state.choices.signal !== requiredSignal) {
+      const label = requiredSignal === "follow" ? "FOLLOW SIGNAL" : "SEVER LINK";
+      return [{ label, command: `CHOOSE ${label}` }];
+    }
   }
   if (!state.choices.evidence && state.camera03ScarePlayed) {
     return [
@@ -758,7 +783,7 @@ export function getInvestigationTasks(state) {
       id: "mirror-route",
       titleKey: "server.task.incidentRoute",
       requiredDocumentIds: ["mirror-map"],
-      unlocked: hasRead("surveillance-log-004") && state.traceVisited && Boolean(state.choices.signal),
+      unlocked: hasRead("surveillance-log-004") && state.traceVisited,
       complete: hasRead("mirror-map"),
     },
     {
@@ -1399,8 +1424,15 @@ export function processServerCommand(previousState, rawCommand) {
       return result;
     }
     if (choice === "FOLLOW SIGNAL" || choice === "SEVER LINK") {
-      if (!state.traceVisited) {
-        result.lines.push(line("! DECISION UNAVAILABLE // RUN TRACE FIRST.", "red"));
+      if (
+        !hasArchiveDocumentBeenRead(state, "surveillance-log-004")
+        || !state.traceVisited
+        || !hasArchiveDocumentBeenRead(state, "mirror-map")
+        || !state.cameraViews.includes("03")
+        || !state.camera03ScarePlayed
+        || !state.cameraEvidence.includes("CAM03_ENTITY_CONTACT")
+      ) {
+        result.lines.push(line("! DECISION UNAVAILABLE // COMPLETE THE CAMERA 03 CONTACT EVENT AFTER READING MIRROR_MAP.", "red"));
         return result;
       }
       const decision = choice === "FOLLOW SIGNAL" ? "follow" : "sever";

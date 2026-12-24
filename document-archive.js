@@ -17,10 +17,6 @@ function mirrorMapUnlockReason(state) {
   if (!state.readDocumentIds.includes("surveillance-log-004")) return "READ SURVEILLANCE_LOG_004.log";
   if (!state.traceVisited) return "RUN TRACE";
   if (!state.choices.nisa) return "CHOOSE NISA'S ROUTE";
-  const requiredSignal = state.choices.nisa === "trust" ? "FOLLOW SIGNAL" : "SEVER LINK";
-  if (state.choices.signal !== (requiredSignal === "FOLLOW SIGNAL" ? "follow" : "sever")) {
-    return `CHOOSE ${requiredSignal} FOR THE SELECTED NISA ROUTE`;
-  }
   return null;
 }
 

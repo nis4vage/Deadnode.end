@@ -97,19 +97,17 @@ function advanceToIncident(state) {
   return state;
 }
 
-function reachMirrorMap(state, signal = state.choices.nisa === "report" ? "SEVER LINK" : "FOLLOW SIGNAL") {
+function reachMirrorMap(state) {
   state = advanceToIncident(state);
   state = run(state, "TRACE").state;
-  state = run(state, `CHOOSE ${signal}`).state;
   return openStoryFile(state, "MIRROR_MAP");
 }
 
-function stateAtCamera03FirstVisit({ nisa = "TRUST NISA", signal = nisa === "REPORT NISA" ? "SEVER LINK" : "FOLLOW SIGNAL" } = {}) {
+function stateAtCamera03FirstVisit({ nisa = "TRUST NISA" } = {}) {
   let state = openStoryFile(startGame(), "PERSONNEL_DISAPPEARANCE");
   state = run(state, `CHOOSE ${nisa}`).state;
   state = advanceToIncident(state);
   state = run(state, "TRACE").state;
-  state = run(state, `CHOOSE ${signal}`).state;
   state = openStoryFile(state, "MIRROR_MAP");
   return run(state, "CAMERA 03").state;
 }
@@ -121,8 +119,9 @@ function unlockEndingPath({
 } = {}) {
   let state = stateAtCamera03FirstVisit({ nisa, signal });
   state = run(state, "CAMERA 03").state;
-  state = recordCameraEvidence(state, "CAM03_POSITION_SHIFT");
+  state = recordCameraEvidence(state, "CAM03_POSITION_SHIFT", { timestamp: "03:22:55" });
   state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
+  state = run(state, `CHOOSE ${signal}`).state;
   state = run(state, `CHOOSE ${evidence}`).state;
   return state;
 }
@@ -169,7 +168,7 @@ test("FILES exposes only the selected real story documents without changing prog
   assert.match(getNextObjective(state), /PERSONNEL_DISAPPEARANCE\.pdf/);
 });
 
-test("file access is available before story review, but MIRROR_MAP keeps its story prerequisite", () => {
+test("file access is available before story review, but MIRROR_MAP keeps its camera, log, TRACE, and Nisa prerequisites", () => {
   let state = startGame();
   const openedMap = recordArchiveDocumentOpened(state, "mirror-map");
   assert.equal(canOpenCamera03(openedMap), false, "opening the asset must not unlock CAMERA 03");
@@ -177,16 +176,15 @@ test("file access is available before story review, but MIRROR_MAP keeps its sto
   assert.match(run(openedMap, "READ MIRROR_MAP").lines[0].text, /STORY REVIEW WAITS FOR: CAPTURE BOTH/);
   state = advanceToIncident(openedMap);
   state = run(state, "TRACE").state;
-  state = run(state, "CHOOSE FOLLOW SIGNAL").state;
   assert.match(run(state, "READ MIRROR_MAP").lines.map(({ text }) => text).join(" "), /MIRROR_MAP \/\/ ROUTE TABLE/);
   state = run(state, "READ MIRROR_MAP").state;
   assert.equal(canOpenCamera03(state), true);
+  assert.equal(state.choices.signal, null, "reading MIRROR_MAP must precede the Tracking decision");
 });
 
 test("MIRROR_MAP review and CAMERA 03 commands stay visible at their real progression stages", () => {
   let state = advanceToIncident(startGame());
   state = run(state, "TRACE").state;
-  state = run(state, "CHOOSE FOLLOW SIGNAL").state;
   state = recordArchiveDocumentOpened(state, "mirror-map");
 
   assert.deepEqual(getPendingStoryActions(state), [{
@@ -210,18 +208,21 @@ test("MIRROR_MAP review and CAMERA 03 commands stay visible at their real progre
   }], "the existing camera command remains available for its critical second visit");
 });
 
-test("signal-route correction remains visible when it is required to review MIRROR_MAP", () => {
-  let state = advanceToIncident(startGame());
-  state = run(state, "TRACE").state;
+test("signal-route correction appears after the CAMERA 03 contact without relocking MIRROR_MAP", () => {
+  let state = stateAtCamera03FirstVisit({ nisa: "TRUST NISA" });
+  state = run(state, "CAMERA 03").state;
+  state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
+  assert.equal(canOpenCamera03(state), true);
+  assert.equal(hasArchiveDocumentBeenRead(state, "mirror-map"), true);
+  assert.deepEqual(getPendingStoryActions(state).map(({ command }) => command), [
+    "CHOOSE FOLLOW SIGNAL",
+    "CHOOSE SEVER LINK",
+  ]);
   state = run(state, "CHOOSE SEVER LINK").state;
-  state = recordArchiveDocumentOpened(state, "mirror-map");
-
   assert.deepEqual(getPendingStoryActions(state), [{
     label: "FOLLOW SIGNAL",
     command: "CHOOSE FOLLOW SIGNAL",
   }]);
-  assert.equal(hasArchiveDocumentBeenRead(state, "mirror-map"), false);
-  assert.equal(canOpenCamera03(state), false);
 });
 
 test("CAMERA menu and three recordings count unique views and repeat visits", () => {
@@ -380,7 +381,6 @@ test("FILE EXPLORER tasks point to available, independently readable story docum
   objectives.push(getNextObjective(state));
   assert.match(getNextObjective(state), /Run TRACE/);
   state = run(state, "TRACE").state;
-  state = run(state, "CHOOSE FOLLOW SIGNAL").state;
   objectives.push(getNextObjective(state));
   assert.match(getNextObjective(state), /MIRROR_MAP\.txt/);
   state = openStoryFile(state, "MIRROR_MAP");
@@ -389,6 +389,9 @@ test("FILE EXPLORER tasks point to available, independently readable story docum
   state = run(state, "CAMERA 03").state;
   state = run(state, "CAMERA 03").state;
   state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
+  objectives.push(getNextObjective(state));
+  assert.match(getNextObjective(state), /FOLLOW SIGNAL or SEVER LINK in TRACKING/);
+  state = run(state, "CHOOSE FOLLOW SIGNAL").state;
   objectives.push(getNextObjective(state));
   assert.match(getNextObjective(state), /PRESERVE FOOTAGE or PURGE FOOTAGE/);
   assert.doesNotMatch(
@@ -425,34 +428,37 @@ test("empty input and ABORT CONNECTION return localized-capable responses withou
   assert.equal(run(started, "BAĞLANTIYI İPTAL ET").aborted, true);
 });
 
-test("TRACE must be run first and the route reflects the selected signal", () => {
+test("TRACE requires its source log and signal choices remain locked until CAMERA 03 contact", () => {
   const started = startGame();
   const blocked = run(started, "TRACE");
   assert.match(blocked.lines[0].text, /READ SURVEILLANCE_LOG_004\.log IN FILES FIRST/);
   assert.equal(blocked.state.traceVisited, false);
   assert.deepEqual(blocked.state.storyClues, started.storyClues);
   assert.deepEqual(getPendingSignalActions(blocked.state), []);
-  assert.match(run(started, "CHOOSE FOLLOW SIGNAL").lines[0].text, /RUN TRACE FIRST/);
+  assert.match(run(started, "CHOOSE FOLLOW SIGNAL").lines[0].text, /DECISION UNAVAILABLE/);
 
   let state = advanceToIncident(started);
   const traced = run(state, "TRACE");
   assert.equal(traced.state.traceVisited, true);
-  assert.deepEqual(
-    traced.actions.map(({ label, command }) => [label, command]),
-    [
-      ["FOLLOW SIGNAL", "CHOOSE FOLLOW SIGNAL"],
-      ["SEVER LINK", "CHOOSE SEVER LINK"],
-    ],
-  );
+  assert.deepEqual(traced.actions, []);
+  assert.deepEqual(getPendingSignalActions(traced.state), []);
   state = traced.state;
   state = run(state, "CHOOSE TRUST NISA").state;
+  state = openStoryFile(state, "MIRROR_MAP");
+  state = run(state, "CAMERA 03").state;
+  state = run(state, "CAMERA 03").state;
+  state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
+  assert.deepEqual(getPendingSignalActions(state).map(({ command }) => command), [
+    "CHOOSE FOLLOW SIGNAL",
+    "CHOOSE SEVER LINK",
+  ]);
   state = run(state, "CHOOSE FOLLOW SIGNAL").state;
   assert.match(run(state, "TRACE").lines[1].text, /NISA \/ SESSION 57.*FOLLOWED SIGNAL/);
   state = run(state, "CHOOSE SEVER LINK").state;
   assert.match(run(state, "TRACE").lines[1].text, /LINK SEVERED/);
 });
 
-test("pending TRACE buttons stay distinct for each Nisa route and disappear after a signal is saved", () => {
+test("Tracking signal buttons appear after contact and disappear after a saved decision", () => {
   const expected = [
     { label: "FOLLOW SIGNAL", command: "CHOOSE FOLLOW SIGNAL" },
     { label: "SEVER LINK", command: "CHOOSE SEVER LINK" },
@@ -466,18 +472,26 @@ test("pending TRACE buttons stay distinct for each Nisa route and disappear afte
   );
 
   const traced = run(advanceToIncident(state), "TRACE").state;
+  assert.deepEqual(getPendingSignalActions(traced), [], "TRACE alone must not expose signal choices");
+  const contactState = (nisa) => {
+    let current = { ...traced, choices: { ...traced.choices, nisa } };
+    current = openStoryFile(current, "MIRROR_MAP");
+    current = run(current, "CAMERA 03").state;
+    current = run(current, "CAMERA 03").state;
+    return recordCamera03ScarePlayed(current, { timestamp: "03:22:52" });
+  };
   for (const nisa of [null, "trust", "report"]) {
-    const route = { ...traced, choices: { ...traced.choices, nisa } };
-    assert.deepEqual(getPendingSignalActions(route), expected);
+    if (nisa === null) continue;
+    assert.deepEqual(getPendingSignalActions(contactState(nisa)), expected);
   }
 
-  const followed = run(traced, "CHOOSE FOLLOW SIGNAL").state;
+  const followed = run(contactState("trust"), "CHOOSE FOLLOW SIGNAL").state;
   assert.equal(followed.choices.signal, "follow");
   assert.deepEqual(getPendingSignalActions(followed), []);
   assert.deepEqual(run(followed, "TRACE").actions, [], "reopening TRACE must not resurface a saved signal decision");
   assert.ok(followed.choiceHistory.some(({ key, value }) => key === "signal" && value === "follow"));
 
-  const severed = run(traced, "CHOOSE SEVER LINK").state;
+  const severed = run(contactState("report"), "CHOOSE SEVER LINK").state;
   assert.equal(severed.choices.signal, "sever");
   assert.deepEqual(getPendingSignalActions(severed), []);
   assert.ok(severed.choiceHistory.some(({ key, value }) => key === "signal" && value === "sever"));
@@ -487,7 +501,9 @@ test("story choices only become pending in their source scenes", () => {
   let state = startGame();
   assert.deepEqual(getPendingStoryActions(state), []);
   state = recordArchiveDocumentOpened(state, "personnel-disappearance");
-  assert.deepEqual(getPendingStoryActions(state), [], "opening personnel evidence alone must not expose Nisa choices");
+  assert.deepEqual(getPendingStoryActions(state).map(({ command }) => command), [
+    "READ PERSONNEL_DISAPPEARANCE.pdf",
+  ], "opening personnel evidence exposes its existing READ action, not Nisa choices");
   const personnelReview = run(state, "READ PERSONNEL_DISAPPEARANCE.pdf");
   assert.deepEqual(personnelReview.actions.map(({ command }) => command), [
     "CHOOSE TRUST NISA",
@@ -497,13 +513,9 @@ test("story choices only become pending in their source scenes", () => {
 
   state = run(personnelReview.state, "CHOOSE TRUST NISA").state;
   state = advanceToIncident(state);
-  assert.deepEqual(getPendingStoryActions(state), [], "signal choices stay hidden until TRACE");
+  assert.deepEqual(getPendingStoryActions(state), [], "signal choices stay hidden before TRACE and CAMERA 03");
   state = run(state, "TRACE").state;
-  assert.deepEqual(getPendingStoryActions(state).map(({ command }) => command), [
-    "CHOOSE FOLLOW SIGNAL",
-    "CHOOSE SEVER LINK",
-  ]);
-  state = run(state, "CHOOSE FOLLOW SIGNAL").state;
+  assert.deepEqual(getPendingStoryActions(state), []);
   state = openStoryFile(state, "MIRROR_MAP");
   state = run(state, "CAMERA 03").state;
   const secondVisit = run(state, "CAMERA 03");
@@ -511,6 +523,11 @@ test("story choices only become pending in their source scenes", () => {
   assert.deepEqual(getPendingStoryActions(secondVisit.state).map(({ command }) => command), ["CAMERA 03"], "the existing camera command remains available until the contact event is persisted");
   const contact = recordCamera03ScarePlayed(secondVisit.state, { timestamp: "03:14:00" });
   assert.deepEqual(getPendingStoryActions(contact).map(({ command }) => command), [
+    "CHOOSE FOLLOW SIGNAL",
+    "CHOOSE SEVER LINK",
+  ]);
+  const followed = run(contact, "CHOOSE FOLLOW SIGNAL").state;
+  assert.deepEqual(getPendingStoryActions(followed).map(({ command }) => command), [
     "CHOOSE PRESERVE FOOTAGE",
     "CHOOSE PURGE FOOTAGE",
   ]);
@@ -530,28 +547,39 @@ test("choices require their source, can be changed, and do not duplicate repeate
   assert.equal(state.choices.nisa, "report");
   assert.deepEqual(run(state, "FILES").actions, [], "opening FILES must not resurface an already saved Nisa decision");
   state = advanceToIncident(state);
-  state = advance(
-    state,
-    "TRACE",
-    "CHOOSE SEVER LINK",
-    "READ MIRROR_MAP",
-    "CAMERA 03",
-  ).state;
+  state = run(state, "TRACE").state;
+  state = openStoryFile(state, "MIRROR_MAP");
+  state = run(state, "CAMERA 03").state;
   state = run(state, "CAMERA 03").state;
   state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
+  state = run(state, "CHOOSE SEVER LINK").state;
   state = run(state, "CHOOSE PRESERVE FOOTAGE").state;
   state = run(state, "CHOOSE PURGE FOOTAGE").state;
   assert.equal(state.choices.evidence, "purge");
   assert.equal(state.choiceHistory.length, 5);
 });
 
-test("Nisa choice changes the Mirror Map unlock route without creating a dead end", () => {
+test("Nisa choice remains saved while the signal decision follows CAMERA 03 contact", () => {
   let state = openStoryFile(startGame(), "PERSONNEL_DISAPPEARANCE");
   state = run(state, "CHOOSE TRUST NISA").state;
   state = advanceToIncident(state);
-  state = advance(state, "TRACE", "CHOOSE SEVER LINK").state;
+  state = run(state, "TRACE").state;
   state = recordArchiveDocumentOpened(state, "mirror-map");
-  assert.match(run(state, "READ MIRROR_MAP").lines[0].text, /STORY REVIEW WAITS FOR: CHOOSE FOLLOW SIGNAL/);
+  assert.equal(getPendingStoryActions(state)[0].command, "READ MIRROR_MAP.txt");
+  state = run(state, "READ MIRROR_MAP").state;
+  state = run(state, "CAMERA 03").state;
+  state = run(state, "CAMERA 03").state;
+  state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
+  assert.deepEqual(getPendingStoryActions(state).map(({ command }) => command), [
+    "CHOOSE FOLLOW SIGNAL",
+    "CHOOSE SEVER LINK",
+  ]);
+  state = run(state, "CHOOSE SEVER LINK").state;
+  assert.equal(state.choices.signal, "sever");
+  assert.deepEqual(getPendingStoryActions(state), [{
+    label: "FOLLOW SIGNAL",
+    command: "CHOOSE FOLLOW SIGNAL",
+  }]);
   state = run(state, "CHOOSE FOLLOW SIGNAL").state;
   state = openStoryFile(state, "MIRROR_MAP");
   assert.equal(state.readDocumentIds.includes("mirror-map"), true);
@@ -618,6 +646,7 @@ test("endings unlock only after the Camera 03 contact and footage decision", () 
   assert.deepEqual(run(state, "STATUS").actions, []);
   state = run(state, "CAMERA 03").state;
   state = recordCamera03ScarePlayed(state, { timestamp: "03:22:52" });
+  state = run(state, "CHOOSE FOLLOW SIGNAL").state;
   state = run(state, "CHOOSE PRESERVE FOOTAGE").state;
   const actions = run(state, "STATUS").actions;
   assert.deepEqual(actions.map(({ label }) => label), ["RESCUE NISA", "SHUT DOWN NODE", "PUBLISH EVIDENCE"]);
@@ -722,7 +751,7 @@ test("all eight completed decision combinations expose only consistent endings",
         }
 
         if (!Object.values(expected).some(Boolean)) {
-          assert.match(getNextObjective(state), /review the NISA, TRACE, and CAMERA 03 footage decisions/i);
+          assert.match(getNextObjective(state), /Change the trace decision|Review the NISA, TRACE/i);
           const corrected = run(state, "CHOOSE PRESERVE FOOTAGE").state;
           assert.equal(
             run(corrected, "STATUS").actions.find(({ label }) => label === "PUBLISH EVIDENCE").disabled,

@@ -173,14 +173,21 @@ test("story action buttons route file review and CAMERA 03 commands to their wor
   assert.match(main, /const pendingActions = result\.actions\.length[\s\S]*?getPendingStoryActions\(serverStoryState\);[\s\S]*?renderServerChoices\(pendingActions, \{ focusScene: Boolean\(pendingActions\.length\) \}\);/);
   assert.match(main, /\{ tab: "files", matches: \(command\) => \["CHOOSE TRUST NISA", "CHOOSE REPORT NISA"\]\.includes\(command\) \}/);
   assert.match(main, /\{ tab: "files", matches: \(command\) => command\.startsWith\("READ "\) \}/);
+  assert.match(main, /\{ tab: "tracking", matches: \(command\) => \["CHOOSE FOLLOW SIGNAL", "CHOOSE SEVER LINK"\]\.includes\(command\) \}/);
   assert.match(main, /\{ tab: "cameras", matches: \(command\) => \/\^CAMERA/);
+  assert.match(main, /"personnel-disappearance": new Set\([\s\S]*?READ PERSONNEL_DISAPPEARANCE\.PDF[\s\S]*?CHOOSE TRUST NISA/);
+  assert.match(main, /"surveillance-log-004": new Set\(\["READ SURVEILLANCE_LOG_004\.LOG"\]\)/);
+  assert.match(main, /archiveViewerStoryActions\.addEventListener\("click"[\s\S]*?runServerCommand\(button\.dataset\.terminalCommand\)/);
+  assert.match(main, /serverStoryChoices\.scrollIntoView\(\{\s*block: "center"/);
 });
 
 test("MIRROR_MAP review stays visible in its viewer and advances into CAMERA 03", () => {
   assert.match(html, /id="archive-viewer-story-actions"/);
-  assert.match(main, /activeArchiveDocumentId === "mirror-map"[\s\S]*READ MIRROR_MAP\.TXT[\s\S]*archiveViewerStoryActions/);
-  assert.match(main, /canonicalCommand === "READ MIRROR_MAP\.TXT"[\s\S]*hasArchiveDocumentBeenRead\(serverStoryState, "mirror-map"\)[\s\S]*closeArchiveDocument/);
-  assert.match(main, /mirrorMapReadPending[\s\S]*scrollIntoView/);
+  assert.match(main, /"mirror-map": new Set\(\["READ MIRROR_MAP\.TXT", "CAMERA 03"\]\)/);
+  assert.match(main, /normalizedCommand = canonicalCommand\.toUpperCase\(\)[\s\S]*normalizedCommand === "READ MIRROR_MAP\.TXT"[\s\S]*hasArchiveDocumentBeenRead\(serverStoryState, "mirror-map"\)[\s\S]*closeArchiveDocument/);
+  assert.match(main, /archiveReadPending[\s\S]*scrollIntoView/);
+  assert.match(main, /surveillanceLogReviewed[\s\S]*setWorkspaceTab\("tracking"\)/);
+  assert.match(css, /\.archive-viewer__story-actions \{\s*position: relative;\s*z-index: 2;/);
   assert.match(css, /\.archive-viewer__story-actions[\s\S]*?\.server-interface__choices \.btn[\s\S]*?min-height: 44px/);
 });
 

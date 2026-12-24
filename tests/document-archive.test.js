@@ -153,7 +153,7 @@ test("opening a document never completes its story task or unlocks another camer
   assert.equal(getArchiveReviewRequirement(surveillance, stateAfterEvidence), null);
 });
 
-test("MIRROR_MAP shows the exact missing route prerequisite without changing its access gate", () => {
+test("MIRROR_MAP shows only its camera, log, TRACE, and Nisa prerequisites", () => {
   const map = getArchiveDocument("mirror-map");
   let state = createStoryState();
   assert.equal(getArchiveDocumentStatus(map, state).locked, false);
@@ -164,15 +164,11 @@ test("MIRROR_MAP shows the exact missing route prerequisite without changing its
   assert.equal(getArchiveReviewRequirement(map, state), "RUN TRACE");
   state = { ...state, traceVisited: true };
   assert.equal(getArchiveReviewRequirement(map, state), "CHOOSE NISA'S ROUTE");
-  state = { ...state, choices: { nisa: "trust", signal: "sever", evidence: null } };
-  assert.equal(getArchiveReviewRequirement(map, state), "CHOOSE FOLLOW SIGNAL FOR THE SELECTED NISA ROUTE");
-  state = { ...state, choices: { nisa: "report", signal: "follow", evidence: null } };
-  assert.equal(getArchiveReviewRequirement(map, state), "CHOOSE SEVER LINK FOR THE SELECTED NISA ROUTE");
-  state = { ...state, choices: { nisa: "report", signal: "sever", evidence: null } };
+  state = { ...state, choices: { nisa: "trust", signal: null, evidence: null } };
   assert.equal(getArchiveReviewRequirement(map, state), null);
 });
 
-test("legacy archive entries stay hidden while MIRROR_MAP keeps its intended route gate", () => {
+test("legacy archive entries stay hidden while MIRROR_MAP retains the required pre-camera gates", () => {
   const fresh = createStoryState();
   const map = getArchiveDocument("mirror-map");
   const reportReady = {

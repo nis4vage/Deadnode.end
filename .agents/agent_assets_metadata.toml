@@ -326,3 +326,45 @@ mtime_ms = 1798019151783
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/c4c1d0e5-7cac-4ec2-a0c8-f505ad1fcde3/16066e53-8cba-47c2-b2e8-3d7f58e1cb84"
 storage_version_token = "1798019351195488"
 content_type = "image/png"
+
+[[outputs]]
+id = "ZZx0sxyKgy-FYTF-IYGkY"
+uri = "file://generated-artifacts/deadnode-master-flow/desktop-tracking-choices.png"
+type = "image"
+title = "Desktop Chromium — tracking choices"
+description = "Final 1365×900 Chromium run after the tracking controls were centered; both choices are visible and clickable."
+logical_id = "29d529eb-9c76-45ff-91fc-399b2b07253c"
+content_hash = "sha256:e5b05b0b92041fd141b4bdfe20ce8a05bbf321996e92bd31eaeedd564f78837f"
+size = 926433
+mtime_ms = 1798143189755
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/29d529eb-9c76-45ff-91fc-399b2b07253c/bd364cd2-b430-4eba-8067-024eb8ba1e83"
+storage_version_token = "1798143199933044"
+content_type = "image/png"
+
+[[outputs]]
+id = "j7TYlmUJMBRnNivS9HwNw"
+uri = "file://generated-artifacts/deadnode-master-flow/mobile-402-tracking-choices.png"
+type = "image"
+title = "402 px Chromium — tracking choices"
+description = "Final 402×874 touch-emulated Chromium run; both choices are visible and tappable."
+logical_id = "12f63c66-e058-4ea4-aea9-3d064f23112f"
+content_hash = "sha256:32b9d4c74fe8b39848077b18010c675119a1df9ad82fe3f7469cfbf762ea18a9"
+size = 1376990
+mtime_ms = 1798143189759
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/12f63c66-e058-4ea4-aea9-3d064f23112f/05a7d7b6-79f7-41e9-a620-5cff483c57d9"
+storage_version_token = "1798143201248223"
+content_type = "image/png"
+
+[[outputs]]
+id = "12dk39zisQMVzOoWxeNQJ"
+uri = "file://generated-artifacts/deadnode-master-flow/tablet-768-tracking-choices.png"
+type = "image"
+title = "768 px Chromium — tracking choices"
+description = "Final 768×1024 touch-emulated Chromium run; both choices are visible and tappable."
+logical_id = "57d68bce-723d-4838-9f3f-d84c0c9bc7bb"
+content_hash = "sha256:95ec5343980b601dcfc0391082613db3600c2a2b51cd6100a05e705794b86cf4"
+size = 2236224
+mtime_ms = 1798143189763
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/57d68bce-723d-4838-9f3f-d84c0c9bc7bb/79d516ae-e4b6-4e59-b942-7a6f14461758"
+storage_version_token = "1798143202596401"
+content_type = "image/png"

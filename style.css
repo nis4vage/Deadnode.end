@@ -5546,6 +5546,8 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
 }
 
 .archive-viewer__story-actions {
+  position: relative;
+  z-index: 2;
   flex: 0 0 auto;
   padding: 10px clamp(12px, 3vw, 22px);
   border-top: 1px solid rgba(133, 150, 137, 0.22);

@@ -3821,6 +3821,7 @@ async function openArchiveDocument(doc) {
   activeArchiveDocumentId = doc.id;
   documentArchive.hidden = true;
   archiveDocumentViewer.hidden = false;
+  archiveViewerStoryActions.hidden = true;
   document.body.classList.add("server-document-open");
   const loadToken = ++archiveViewerLoadToken;
   let readRecorded = false;
@@ -3934,8 +3935,8 @@ function showArchiveLoadError(cause) {
 
 function closeArchiveDocument({ focusPendingRead = true } = {}) {
   if (!archiveDocumentViewer || archiveDocumentViewer.hidden) return;
-  const mirrorMapReadPending = currentStoryActions.some(
-    ({ command }) => command.toUpperCase() === "READ MIRROR_MAP.TXT",
+  const archiveReadPending = currentStoryActions.some(
+    ({ command }) => command.toUpperCase().startsWith("READ "),
   );
   archiveViewerLoadToken += 1;
   activeArchiveDocumentId = null;
@@ -3946,9 +3947,9 @@ function closeArchiveDocument({ focusPendingRead = true } = {}) {
   if (serverStoryChoices.parentElement === archiveViewerStoryActions) {
     workspacePanels.get("files")?.append(serverStoryChoices);
   }
-  if (!mirrorMapReadPending) documentArchiveSearch?.focus();
+  if (!archiveReadPending) documentArchiveSearch?.focus();
   updateWorkspaceBackButton();
-  if (focusPendingRead && mirrorMapReadPending) {
+  if (focusPendingRead && archiveReadPending) {
     window.requestAnimationFrame(() => {
       if (!serverStoryChoices.hidden) {
         serverStoryChoices.scrollIntoView({
@@ -4056,12 +4057,18 @@ function initializeDocumentArchiveFilters() {
 
 initializeDocumentArchiveFilters();
 
+archiveViewerStoryActions.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-terminal-command]");
+  if (!button || button.disabled || !archiveViewerStoryActions.contains(button)) return;
+  runServerCommand(button.dataset.terminalCommand);
+});
+
 function renderServerChoices(actions, { focusScene = false } = {}) {
   const availableActions = actions?.length ? actions : getPendingStoryActions(serverStoryState);
   const choiceGroups = [
     { tab: "files", matches: (command) => ["CHOOSE TRUST NISA", "CHOOSE REPORT NISA"].includes(command) },
     { tab: "files", matches: (command) => command.startsWith("READ ") },
-    { tab: "signal", matches: (command) => ["CHOOSE FOLLOW SIGNAL", "CHOOSE SEVER LINK"].includes(command) },
+    { tab: "tracking", matches: (command) => ["CHOOSE FOLLOW SIGNAL", "CHOOSE SEVER LINK"].includes(command) },
     { tab: "cameras", matches: (command) => ["CHOOSE PRESERVE FOOTAGE", "CHOOSE PURGE FOOTAGE"].includes(command) },
     { tab: "cameras", matches: (command) => /^CAMERA(?:\s|$)/.test(command) },
     { tab: "tracking", matches: (command) => command.startsWith("CHOOSE ") },
@@ -4073,13 +4080,24 @@ function renderServerChoices(actions, { focusScene = false } = {}) {
   const visibleActions = selectedGroup
     ? availableActions.filter(({ command }) => selectedGroup.matches(command))
     : [];
-  const showMirrorMapReadInViewer = context === "files"
-    && activeArchiveDocumentId === "mirror-map"
+  const viewerActionCommands = {
+    "personnel-disappearance": new Set([
+      "READ PERSONNEL_DISAPPEARANCE.PDF",
+      "CHOOSE TRUST NISA",
+      "CHOOSE REPORT NISA",
+    ]),
+    "surveillance-log-004": new Set(["READ SURVEILLANCE_LOG_004.LOG"]),
+    "mirror-map": new Set(["READ MIRROR_MAP.TXT", "CAMERA 03"]),
+  };
+  const allowedViewerActions = viewerActionCommands[activeArchiveDocumentId];
+  const showArchiveDocumentActions = context === "files"
+    && Boolean(allowedViewerActions)
     && !archiveDocumentViewer.hidden
-    && visibleActions.some(({ command }) => command.toUpperCase() === "READ MIRROR_MAP.TXT");
+    && visibleActions.length > 0
+    && visibleActions.every(({ command }) => allowedViewerActions.has(command.toUpperCase()));
   currentStoryActions = visibleActions;
-  archiveViewerStoryActions.hidden = !showMirrorMapReadInViewer;
-  (showMirrorMapReadInViewer ? archiveViewerStoryActions : workspacePanels.get(context))
+  archiveViewerStoryActions.hidden = !showArchiveDocumentActions;
+  (showArchiveDocumentActions ? archiveViewerStoryActions : workspacePanels.get(context))
     ?.append(serverStoryChoices);
   serverStoryChoices.replaceChildren();
   serverStoryChoices.hidden = visibleActions.length === 0;
@@ -4101,7 +4119,7 @@ function renderServerChoices(actions, { focusScene = false } = {}) {
     window.requestAnimationFrame(() => {
       if (!serverStoryChoices.hidden) {
         serverStoryChoices.scrollIntoView({
-          block: "nearest",
+          block: "center",
           behavior: motionReduced ? "auto" : "smooth",
         });
       }
@@ -4282,16 +4300,28 @@ function runServerCommandNow(rawCommand) {
   if (canonicalCommand === "FILES" && result.openArchive) {
     openDocumentArchive();
   } else if (!canonicalCommand.startsWith("READ ")) {
+    if (!archiveDocumentViewer.hidden) {
+      closeArchiveDocument({ focusPendingRead: false });
+    }
     archiveVisible = false;
     documentArchive.hidden = true;
-    archiveDocumentViewer.hidden = true;
   }
-  const mirrorMapReviewed = canonicalCommand === "READ MIRROR_MAP.TXT"
+  const normalizedCommand = canonicalCommand.toUpperCase();
+  const mirrorMapReviewed = normalizedCommand === "READ MIRROR_MAP.TXT"
     && hasArchiveDocumentBeenRead(serverStoryState, "mirror-map");
+  const surveillanceLogReviewed = normalizedCommand === "READ SURVEILLANCE_LOG_004.LOG"
+    && hasArchiveDocumentBeenRead(serverStoryState, "surveillance-log-004");
   if (mirrorMapReviewed) {
     if (!archiveDocumentViewer.hidden) closeArchiveDocument({ focusPendingRead: false });
     archiveVisible = false;
     documentArchive.hidden = true;
+  } else if (surveillanceLogReviewed) {
+    if (activeArchiveDocumentId === "surveillance-log-004" && !archiveDocumentViewer.hidden) {
+      closeArchiveDocument({ focusPendingRead: false });
+    }
+    archiveVisible = false;
+    documentArchive.hidden = true;
+    setWorkspaceTab("tracking");
   }
   const pendingActions = result.actions.length
     ? result.actions
