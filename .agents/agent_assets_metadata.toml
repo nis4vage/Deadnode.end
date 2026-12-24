@@ -676,3 +676,17 @@ mtime_ms = 1798151918334
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/59d8a492-28cd-4e4c-8e88-4ef57c996fb8/abb0e534-85e2-4bf2-802f-71275a2c661c"
 storage_version_token = "1798151996871841"
 content_type = "image/png"
+
+[[outputs]]
+id = "c9_EKlX7QYq4UR7AvFieP"
+uri = "file://generated-artifacts/deadnode-predeployment-files.zip"
+type = "unspecified"
+title = "DEAD NODE audit files"
+description = "ZIP archive: 5 original MP3s, 4 original MP4s, and 8 Chromium audit screenshots."
+logical_id = "79458369-3227-48a9-bfc7-b3aa3e7d83cc"
+content_hash = "sha256:408f078d5ec8ea6f31550528f2c32f5e67489a3a3cdd97499bdee1f9c53776de"
+size = 23057385
+mtime_ms = 1798152614233
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/79458369-3227-48a9-bfc7-b3aa3e7d83cc/35bcbb14-171f-4ba4-b3b4-9308d6f3c85f"
+storage_version_token = "1798152622973937"
+content_type = "application/octet-stream"
