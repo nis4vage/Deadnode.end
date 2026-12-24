@@ -191,6 +191,7 @@ export const UI_TEXT = {
   "workspace.camera01": ["SERVİS KORİDORU", "SERVICE CORRIDOR"],
   "workspace.camera02": ["B1 MERDİVEN BOŞLUĞU", "B1 STAIRWELL"],
   "workspace.camera03": ["BİLİNMEYEN KAYNAK", "UNKNOWN SOURCE"],
+  "camera.monitorNoSignal": ["SİNYAL YOK", "NO SIGNAL"],
   "workspace.signalCam01": ["CAM_01 // SERVİS KORİDORU", "CAM_01 // SERVICE CORRIDOR"],
   "workspace.signalCam02": ["CAM_02 // B1 MERDİVEN BOŞLUĞU", "CAM_02 // B1 STAIRWELL"],
   "workspace.signalCam03": ["CAM_03 // BİLİNMEYEN KAYNAK", "CAM_03 // UNKNOWN SOURCE"],

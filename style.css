@@ -2115,9 +2115,70 @@ main {
 /* ---------- CAMERA 01: ACCESS TUNNEL & HUB ---------- */
 .cctv-cam01-crt {
   border-radius: 2px;
+  overflow: hidden;
   mix-blend-mode: screen;
   background: radial-gradient(ellipse at center, rgba(196, 255, 132, 0.44), rgba(114, 214, 82, 0.14) 68%, transparent 100%);
   box-shadow: 0 0 14px rgba(154, 240, 102, 0.24);
+}
+
+.cctv-stage[data-camera="01"] .cctv-cam01-crt[data-monitor-state="off"] {
+  z-index: 1;
+  mix-blend-mode: normal;
+  opacity: 1 !important;
+  animation: none !important;
+  background: #010201;
+  box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.92);
+}
+
+.cctv-stage[data-camera="01"] .cctv-cam01-crt[data-monitor-state="no-signal"] {
+  z-index: 1;
+  mix-blend-mode: normal;
+  opacity: 1 !important;
+  animation: none !important;
+  background:
+    repeating-linear-gradient(0deg, rgba(157, 190, 127, 0.12) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, rgba(28, 39, 27, 0.96), rgba(5, 9, 6, 0.99) 78%);
+  box-shadow: inset 0 0 7px rgba(0, 0, 0, 0.86);
+}
+
+.cctv-stage[data-camera="01"] .cctv-cam01-crt[data-monitor-state="recovering"] {
+  z-index: 1;
+  mix-blend-mode: screen;
+  opacity: 0.92 !important;
+  animation: cctv-monitor-recover 170ms steps(2, end) 6 !important;
+  background:
+    repeating-linear-gradient(0deg, rgba(199, 255, 159, 0.2) 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, transparent 0 28%, rgba(213, 255, 179, 0.24) 44%, transparent 69%),
+    radial-gradient(ellipse at center, rgba(170, 228, 133, 0.42), rgba(63, 117, 53, 0.22) 76%, transparent);
+}
+
+.cctv-stage[data-camera="01"] .cctv-cam01-crt[data-monitor-state="no-signal"]::before,
+.cctv-stage[data-camera="01"] .cctv-cam01-crt[data-monitor-state="recovering"]::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  opacity: 0.32;
+  background: repeating-linear-gradient(0deg, transparent 0 2px, rgba(205, 255, 177, 0.2) 2px 3px);
+}
+
+.cctv-cam01-crt__message {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: rgba(214, 232, 193, 0.86);
+  font: 700 clamp(2px, 0.47vw, 6px) / 1 monospace;
+  letter-spacing: 0.01em;
+  text-align: center;
+  text-shadow: 0 0 3px rgba(215, 255, 181, 0.6);
+  opacity: 0;
+}
+
+.cctv-cam01-crt[data-monitor-state="no-signal"] .cctv-cam01-crt__message {
+  opacity: 1;
 }
 
 .cctv-cam01-crt--a {
@@ -3747,6 +3808,12 @@ body.server-motion-reduced .ending-scare--reveal .ending-scare__face {
   30% { opacity: 0.15; }
   71% { opacity: 0.28; }
   88% { opacity: 0.96; }
+}
+
+@keyframes cctv-monitor-recover {
+  0%, 100% { transform: translate(0, 0); filter: brightness(0.82); }
+  35% { transform: translate(0.3px, -0.2px); filter: brightness(1.25); }
+  70% { transform: translate(-0.2px, 0.1px); filter: brightness(0.94); }
 }
 
 @keyframes cctv-led-blink {

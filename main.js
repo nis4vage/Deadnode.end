@@ -38,6 +38,7 @@ import { createAudioSpectrumAnalyzer } from "./audio-spectrum.js";
 import { AUDIO_TRACKS, CAMERA_ANOMALY_SFX, createSoundtrackManager } from "./soundtrack-manager.js";
 import { createOpeningSequence } from "./opening-sequence.js";
 import { CAMERA_PROFILES, createCctvAnimator, getCameraEscalation } from "./cctv-animator.js";
+import { createCameraMonitorInterference } from "./camera-monitor-interference.js";
 import { getCameraArtwork } from "./camera-artwork.js";
 import {
   getSavedLanguage,
@@ -917,6 +918,9 @@ const serverEndingArt = $("#server-ending-art");
 const endingAfterword = $("#server-ending-afterword");
 const serverEndingEvidence = $("#server-ending-evidence");
 const cctvAnimator = createCctvAnimator();
+const camera01MonitorInterference = createCameraMonitorInterference({
+  targets: cameraLayerGroups["01"]?.querySelectorAll(".cctv-cam01-crt") ?? [],
+});
 
 let connecting = false;
 let connected = false;
@@ -1068,6 +1072,7 @@ function setWorkspaceTab(name, { focus = false, resumeCamera = true } = {}) {
   if (name === "signal") updateSignalConsole();
   if (name === "signal") renderTransmissionList();
   updateWorkspaceBackButton();
+  syncCamera01MonitorInterference();
   if (focus) {
     workspaceTabs.find((tab) => tab.dataset.workspaceTab === name)?.focus();
   }
@@ -2718,6 +2723,21 @@ function updateCameraPlaybackControls() {
   if (serverCameraStage) {
     serverCameraStage.classList.toggle("cctv-stage--paused", !isActive || isPaused || document.hidden);
   }
+  syncCamera01MonitorInterference();
+}
+
+function syncCamera01MonitorInterference() {
+  const playback = cctvAnimator.getState();
+  const shouldRun = activeCameraFeed?.id === "01"
+    && activeWorkspaceTab === "cameras"
+    && !serverCamera.hidden
+    && playback.active
+    && !playback.paused
+    && !document.hidden
+    && !motionReduced
+    && !systemMotionReduced;
+  if (shouldRun) camera01MonitorInterference.start();
+  else camera01MonitorInterference.stop();
 }
 
 function clearCameraStageTransientClasses() {
@@ -3035,6 +3055,7 @@ function closeCameraFeed() {
     offCameraAlertTimer = null;
   }
   clearOffCameraVisualReveal();
+  camera01MonitorInterference.stop();
   cctvAnimator.stop();
   hideCamera03ScareOverlay();
   soundtrack.setCameraAmbience(null);
@@ -4671,6 +4692,7 @@ function updateMotionUi() {
   const effectiveReduced = motionReduced || systemMotionReduced;
   document.body.classList.toggle("server-motion-reduced", effectiveReduced);
   cctvAnimator.setReducedMotion(effectiveReduced);
+  syncCamera01MonitorInterference();
   if (!serverMotionToggle) return;
   serverMotionToggle.disabled = systemMotionReduced;
   serverMotionToggle.setAttribute("aria-pressed", String(effectiveReduced));
@@ -4747,6 +4769,7 @@ if (soundEnabled) {
 
 document.addEventListener("visibilitychange", () => {
   cctvAnimator.setHidden(document.hidden);
+  syncCamera01MonitorInterference();
   if (document.hidden) {
     pauseVideoRecordingPlayback({ resumeSoundscape: false, reset: true });
     stopAudioRecordingPlayback();
@@ -4761,6 +4784,7 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("pagehide", (event) => {
   clearSequence();
+  camera01MonitorInterference.stop();
   cctvAnimator.stop();
   pauseVideoRecordingPlayback({ resumeSoundscape: false, reset: true });
   stopAudioRecordingPlayback();
