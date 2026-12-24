@@ -3,13 +3,36 @@ import assert from "node:assert/strict";
 import {
   GA4_EVENT_NAMES,
   GA4_CONSENT_STORAGE_KEY,
+  GA4_EVENT_CLAIMS_STORAGE_KEY,
   GA4_MEASUREMENT_ID,
   createGa4Analytics,
   createGa4ConsentController,
   sanitizeGa4EventParameters,
 } from "../ga4-analytics.js";
+import { createStoryState, getInvestigationTasks } from "../server-story.js";
 
-function createBrowserStub() {
+function createMemoryStorage() {
+  const values = new Map();
+  return {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+}
+
+function createLockManager() {
+  const locks = new Map();
+  return {
+    request(name, callback) {
+      const previous = locks.get(name) ?? Promise.resolve();
+      const next = previous.then(callback, callback);
+      locks.set(name, next.catch(() => {}));
+      return next;
+    },
+  };
+}
+
+function createBrowserStub(storage = createMemoryStorage(), locks = createLockManager()) {
   const listeners = new Map();
   const scripts = [];
   const serverInterface = { hidden: true };
@@ -40,6 +63,8 @@ function createBrowserStub() {
   const windowRef = {
     dataLayer: [],
     location: { origin: "https://game.example", pathname: "/", hash: "" },
+    localStorage: storage,
+    navigator: { locks },
     addEventListener(name, callback) {
       const callbacks = listeners.get(name) ?? [];
       callbacks.push(callback);
@@ -49,7 +74,7 @@ function createBrowserStub() {
       for (const callback of listeners.get(name) ?? []) callback();
     },
   };
-  return { windowRef, documentRef, scripts, serverInterface };
+  return { windowRef, documentRef, scripts, serverInterface, storage };
 }
 
 function eventCalls(windowRef, eventName) {
@@ -82,6 +107,15 @@ test("GA4 initializes one tag and sends deduplicated SPA page views", () => {
   assert.equal(serverPageView.page_path, "/#unknown-server");
   assert.equal(serverPageView.page_location, "https://game.example/#unknown-server");
   assert.equal(client.trackPageView(), false);
+});
+
+test("non-browser fallback exposes safe no-op analytics methods", async () => {
+  const client = createGa4Analytics({ windowRef: null, documentRef: null });
+  assert.equal(client.initialize(), false);
+  assert.equal(client.trackEvent("game_started"), false);
+  assert.equal(await client.trackEventOnce("game_started", "game_started"), false);
+  assert.equal(client.trackPageView(), false);
+  assert.equal(client.resetEventClaims(), true);
 });
 
 test("only requested events and safe allowlisted parameters are sent", () => {
@@ -123,6 +157,39 @@ test("only requested events and safe allowlisted parameters are sent", () => {
   );
 });
 
+test("GA4 accepts all current mission identifiers and signal-carrier anomaly identifiers", () => {
+  const missionIds = getInvestigationTasks(createStoryState()).map(({ id }) => id);
+  for (const missionId of missionIds) {
+    assert.deepEqual(
+      sanitizeGa4EventParameters("mission_completed", { mission_id: missionId }),
+      { mission_id: missionId },
+      `mission ${missionId} must pass GA4 validation`,
+    );
+  }
+  for (const [cameraId, anomalyId] of [
+    ["01", "signal-corridor-carrier"],
+    ["02", "signal-rack-carrier"],
+    ["03", "signal-entity-return"],
+  ]) {
+    assert.deepEqual(
+      sanitizeGa4EventParameters("anomaly_discovered", {
+        camera_id: cameraId,
+        anomaly_id: anomalyId,
+        visit_level: "CRITICAL",
+      }),
+      { camera_id: cameraId, anomaly_id: anomalyId, visit_level: "CRITICAL" },
+    );
+  }
+  assert.equal(
+    sanitizeGa4EventParameters("anomaly_discovered", {
+      camera_id: "01",
+      anomaly_id: "invented-carrier",
+      visit_level: "CRITICAL",
+    }),
+    null,
+  );
+});
+
 test("a failed Analytics script does not throw or queue later events", () => {
   const browser = createBrowserStub();
   const client = createGa4Analytics(browser);
@@ -157,6 +224,50 @@ test("consent-required analytics stays inactive until permission and does not du
   assert.equal(client.setConsent(true), true);
   assert.equal(browser.scripts.length, 1);
   assert.equal(eventCalls(browser.windowRef, "page_view").length, 2);
+});
+
+test("one-time events are claimed once across tabs and reset for an explicit new game", async () => {
+  const storage = createMemoryStorage();
+  const locks = createLockManager();
+  const first = createBrowserStub(storage, locks);
+  const second = createBrowserStub(storage, locks);
+  const firstClient = createGa4Analytics(first);
+  const secondClient = createGa4Analytics(second);
+  firstClient.initialize();
+  secondClient.initialize();
+
+  const outcomes = await Promise.all([
+    firstClient.trackEventOnce("mission_completed:personnel", "mission_completed", { mission_id: "personnel" }),
+    secondClient.trackEventOnce("mission_completed:personnel", "mission_completed", { mission_id: "personnel" }),
+  ]);
+  assert.equal(outcomes.filter(Boolean).length, 1);
+  assert.equal(
+    eventCalls(first.windowRef, "mission_completed").length
+      + eventCalls(second.windowRef, "mission_completed").length,
+    1,
+  );
+  assert.ok(JSON.parse(storage.getItem(GA4_EVENT_CLAIMS_STORAGE_KEY)).includes("mission_completed:personnel"));
+
+  firstClient.resetEventClaims();
+  secondClient.resetEventClaims();
+  assert.equal(
+    await firstClient.trackEventOnce("mission_completed:personnel", "mission_completed", { mission_id: "personnel" }),
+    true,
+  );
+  assert.equal(eventCalls(first.windowRef, "mission_completed").length, 2);
+});
+
+test("one-time events remain blocked when analytics consent is denied", async () => {
+  const browser = createBrowserStub();
+  const client = createGa4Analytics({ ...browser, consentRequired: true, consentGranted: false });
+  assert.equal(client.initialize(), false);
+  assert.equal(
+    await client.trackEventOnce("game_started", "game_started"),
+    false,
+  );
+  assert.equal(browser.scripts.length, 0);
+  assert.equal(browser.windowRef.dataLayer.length, 0);
+  assert.equal(browser.storage.getItem(GA4_EVENT_CLAIMS_STORAGE_KEY), null);
 });
 
 test("analytics preference is validated and persisted without storing player details", () => {

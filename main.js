@@ -949,7 +949,12 @@ let analyticsTaskStates = new Map(
   getInvestigationTasks(serverStoryState).map((task) => [task.id, task.status]),
 );
 let activeCameraFeed = null;
-const anomalyEventIdsSeen = new Set();
+const anomalyEventIdsSeen = new Set(
+  consoleState.anomalies
+    .filter((event) => event.source === "camera")
+    .map((event) => event.id.match(/^CAM0[123]:(0[123]-v[12]-[a-z0-9-]+)$/)?.[1])
+    .filter(Boolean),
+);
 const SIGNAL_CAMERA_IMAGES = {
   "01": cameraOneScene.src,
   "02": cameraTwoScene.src,
@@ -1699,10 +1704,10 @@ function lockSignalCarrier() {
     label: SIGNAL_LABELS[cameraId][0],
     source: "signal",
   });
-  analytics.trackEvent("anomaly_discovered", {
+  void analytics.trackEventOnce(`anomaly_discovered:${cameraId}:${definition.anomalyId}`, "anomaly_discovered", {
     camera_id: cameraId,
     anomaly_id: definition.anomalyId,
-    visit_level: serverStoryState.cameraVisitCounts[cameraId] === 1 ? "suspicious" : "critical",
+    visit_level: serverStoryState.cameraVisitCounts[cameraId] === 1 ? "SUSPICIOUS" : "CRITICAL",
   });
   soundtrack.playSfx("systemAlert", { gain: 0.42, cooldownMs: 200 });
   updateSignalConsole();
@@ -2590,7 +2595,7 @@ function renderStoryProgress() {
   tasks.forEach((task) => {
     const previousStatus = analyticsTaskStates.get(task.id);
     if (task.status === "complete" && previousStatus !== "complete") {
-      analytics.trackEvent("mission_completed", { mission_id: task.id });
+      void analytics.trackEventOnce(`mission_completed:${task.id}`, "mission_completed", { mission_id: task.id });
     }
     nextTaskStates.set(task.id, task.status);
   });
@@ -2818,9 +2823,13 @@ function handleCameraScarePhase({ cameraId, phase, timestamp }) {
     const hadContactEvidence = serverStoryState.cameraEvidence.includes("CAM03_ENTITY_CONTACT");
     serverStoryState = recordCamera03ScarePlayed(serverStoryState, { timestamp });
     persistStoryState();
-    analytics.trackEvent("jumpscare_triggered", { scare_type: "camera03", camera_id: "03" });
+    void analytics.trackEventOnce(
+      "jumpscare:camera03",
+      "jumpscare_triggered",
+      { scare_type: "camera03", camera_id: "03" },
+    );
     if (!hadContactEvidence && serverStoryState.cameraEvidence.includes("CAM03_ENTITY_CONTACT")) {
-      analytics.trackEvent("evidence_collected", {
+      void analytics.trackEventOnce("evidence_collected:CAM03_ENTITY_CONTACT", "evidence_collected", {
         camera_id: "03",
         evidence_id: "CAM03_ENTITY_CONTACT",
       });
@@ -2969,7 +2978,7 @@ function renderCameraFeed(feed) {
         serverCameraStage.classList.toggle("cctv-stage--freeze", Boolean(freeze));
         if (firstOccurrence && !anomalyEventIdsSeen.has(anomalyId)) {
           anomalyEventIdsSeen.add(anomalyId);
-          analytics.trackEvent("anomaly_discovered", {
+          void analytics.trackEventOnce(`anomaly_discovered:${feed.id}:${anomalyId}`, "anomaly_discovered", {
             camera_id: feed.id,
             anomaly_id: anomalyId,
             visit_level: visitLevel,
@@ -2999,7 +3008,7 @@ function renderCameraFeed(feed) {
           if (details && details.evidenceId === evidenceId && !serverStoryState.cameraEvidence.includes(evidenceId)) {
             serverStoryState = recordCameraEvidence(serverStoryState, evidenceId, { timestamp });
             persistStoryState();
-            analytics.trackEvent("evidence_collected", {
+            void analytics.trackEventOnce(`evidence_collected:${evidenceId}`, "evidence_collected", {
               camera_id: feed.id,
               evidence_id: evidenceId,
             });
@@ -4089,6 +4098,8 @@ function resetServerTerminal() {
   cameraReturnTab = null;
   serverStoryState = createStoryState();
   if (!persistStoryState({ allowReset: true }) && storyPersistenceAvailable) return;
+  analytics.resetEventClaims();
+  anomalyEventIdsSeen.clear();
   consoleState = createConsoleState();
   persistConsoleState();
   storySaveCorrupted = false;
@@ -4114,10 +4125,15 @@ function syncStoryStateFromStorage({ announce = false } = {}) {
   const changed = loaded.revision !== storySaveRevision
     || JSON.stringify(loaded.state) !== JSON.stringify(serverStoryState);
   if (!changed) return false;
+  const previousGameStarted = serverStoryState.gameStarted;
   serverStoryState = loaded.state;
   storySaveRevision = loaded.revision;
   storyPersistenceAvailable = true;
   storySaveCorrupted = false;
+  if (previousGameStarted && !serverStoryState.gameStarted) {
+    analytics.resetEventClaims();
+    anomalyEventIdsSeen.clear();
+  }
   if (announce) appendServerTerminalLine(t("server.staleSave", currentLanguage), "red");
   renderStoryProgress();
   return true;
@@ -4200,10 +4216,10 @@ function runServerCommandNow(rawCommand) {
     result.lines = [];
   }
   if (!wasGameStarted && serverStoryState.gameStarted) {
-    analytics.trackEvent("game_started");
+    void analytics.trackEventOnce("game_started", "game_started");
   }
   if (!previousEnding && serverStoryState.ending) {
-    analytics.trackEvent("ending_reached", {
+    void analytics.trackEventOnce("ending_reached", "ending_reached", {
       ending_id: serverStoryState.ending.toLowerCase().replaceAll(" ", "_"),
     });
   }
@@ -5000,7 +5016,7 @@ function runOpeningIntro() {
     },
     onImpact: () => {
       setIntroStage("intro-scare--impact");
-      analytics.trackEvent("jumpscare_triggered", { scare_type: "opening" });
+      void analytics.trackEventOnce("jumpscare:opening", "jumpscare_triggered", { scare_type: "opening" });
       if (soundEnabled) {
         soundtrack.playSfx("openingJumpscare", { allowWhileSilenced: true, gain: 0.96, cooldownMs: 0 });
         if (!horrorAudio.playOpeningJumpscare()) {

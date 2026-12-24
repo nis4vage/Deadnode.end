@@ -1,5 +1,6 @@
 export const GA4_MEASUREMENT_ID = "G-ZXZMJKXF1P";
 export const GA4_CONSENT_STORAGE_KEY = "dead-node-ga4-consent-v1";
+export const GA4_EVENT_CLAIMS_STORAGE_KEY = "dead-node-ga4-event-claims-v1";
 
 export const GA4_EVENT_NAMES = Object.freeze([
   "game_started",
@@ -24,15 +25,18 @@ const EVIDENCE_IDS = new Set([
   "CAM03_POSITION_SHIFT",
   "CAM03_ENTITY_CONTACT",
 ]);
+const SIGNAL_ANOMALY_IDS = new Set([
+  "signal-corridor-carrier",
+  "signal-rack-carrier",
+  "signal-entity-return",
+]);
 const MISSION_IDS = new Set([
   "personnel",
   "first-feeds",
-  "compare-reports",
   "critical-revisits",
   "camera-records",
-  "incident-route",
+  "mirror-route",
   "entity-contact",
-  "entity-records",
 ]);
 const ENDING_IDS = new Set(["rescue_nisa", "shut_down_node", "publish_evidence"]);
 const SCHEMA = Object.freeze({
@@ -62,7 +66,10 @@ function isValidParameter(key, value) {
   if (key === "camera_id") return typeof value === "string" && CAMERA_IDS.has(value);
   if (key === "visit_count") return Number.isInteger(value) && value >= 1 && value <= 2;
   if (key === "visit_level") return value === "SUSPICIOUS" || value === "CRITICAL";
-  if (key === "anomaly_id") return typeof value === "string" && /^(0[123])-v[12]-[a-z0-9-]{1,40}$/.test(value);
+  if (key === "anomaly_id") {
+    return typeof value === "string"
+      && (/^(0[123])-v[12]-[a-z0-9-]{1,40}$/.test(value) || SIGNAL_ANOMALY_IDS.has(value));
+  }
   if (key === "file_format") return typeof value === "string" && FILE_FORMATS.has(value);
   if (key === "evidence_id") return typeof value === "string" && EVIDENCE_IDS.has(value);
   if (key === "scare_type") return value === "opening" || value === "camera03" || value === "ending";
@@ -166,7 +173,9 @@ export function createGa4Analytics({
     return {
       initialize: () => false,
       trackEvent: () => false,
+      trackEventOnce: () => Promise.resolve(false),
       trackPageView: () => false,
+      resetEventClaims: () => true,
       setConsent: () => false,
     };
   }
@@ -178,6 +187,13 @@ export function createGa4Analytics({
   let loadFailed = false;
   let lastPageKey = null;
   let consentIsGranted = consentRequired ? Boolean(consentGranted) : true;
+  const localEventClaims = new Set();
+  let eventClaimStorage = null;
+  try {
+    eventClaimStorage = windowRef.localStorage ?? null;
+  } catch {
+    eventClaimStorage = null;
+  }
 
   function send(...args) {
     if (!consentIsGranted) return false;
@@ -222,6 +238,58 @@ export function createGa4Analytics({
     const safeParameters = sanitizeGa4EventParameters(eventName, parameters);
     if (!consentIsGranted || !initialized || loadFailed || safeParameters === null) return false;
     return send("event", eventName, safeParameters);
+  }
+
+  function trackEventOnce(dedupeKey, eventName, parameters = {}) {
+    const key = String(dedupeKey ?? "").trim();
+    if (!key || !consentIsGranted || !initialized || loadFailed) return Promise.resolve(false);
+    const claim = () => {
+      if (!consentIsGranted || !initialized || loadFailed || localEventClaims.has(key)) return false;
+      let claims = [];
+      try {
+        const stored = JSON.parse(eventClaimStorage?.getItem(GA4_EVENT_CLAIMS_STORAGE_KEY) ?? "[]");
+        if (Array.isArray(stored)) claims = stored.filter((entry) => typeof entry === "string").slice(-500);
+      } catch {
+        claims = [];
+      }
+      if (claims.includes(key)) {
+        localEventClaims.add(key);
+        return false;
+      }
+      localEventClaims.add(key);
+      claims.push(key);
+      try {
+        eventClaimStorage?.setItem(GA4_EVENT_CLAIMS_STORAGE_KEY, JSON.stringify(claims.slice(-500)));
+      } catch {
+        // The in-memory claim still prevents duplicate events in this page.
+      }
+      if (trackEvent(eventName, parameters)) return true;
+      localEventClaims.delete(key);
+      try {
+        eventClaimStorage?.setItem(
+          GA4_EVENT_CLAIMS_STORAGE_KEY,
+          JSON.stringify(claims.filter((entry) => entry !== key).slice(-500)),
+        );
+      } catch {
+        // A failed event remains unclaimed for another attempt in this page.
+      }
+      return false;
+    };
+    const locks = windowRef.navigator?.locks;
+    if (locks?.request) {
+      return locks.request("dead-node-ga4-event-claims", claim).catch(() => false);
+    }
+    return Promise.resolve(claim());
+  }
+
+  function resetEventClaims() {
+    localEventClaims.clear();
+    try {
+      eventClaimStorage?.removeItem(GA4_EVENT_CLAIMS_STORAGE_KEY);
+    } catch {
+      // A new run still gets a fresh in-memory dedupe set.
+    }
+    return true;
   }
 
   function initialize() {
@@ -276,7 +344,7 @@ export function createGa4Analytics({
     return true;
   }
 
-  const client = { initialize, trackEvent, trackPageView, setConsent };
+  const client = { initialize, trackEvent, trackEventOnce, trackPageView, resetEventClaims, setConsent };
   return client;
 }
 
@@ -302,7 +370,9 @@ export function initializeGa4({ windowRef = globalThis.window, documentRef = glo
     defaultClient = {
       initialize: analyticsClient.initialize,
       trackEvent: analyticsClient.trackEvent,
+      trackEventOnce: analyticsClient.trackEventOnce,
       trackPageView: analyticsClient.trackPageView,
+      resetEventClaims: analyticsClient.resetEventClaims,
       setConsent: defaultConsentController.setConsent,
       getConsent: defaultConsentController.getConsent,
     };
