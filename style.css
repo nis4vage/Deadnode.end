@@ -4496,13 +4496,30 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
   display: none;
 }
 
-/* Keep the consent card from covering CCTV playback controls. */
+/* Keep consent controls out of the way of active viewers and playback controls. */
 .server-camera-open .analytics-consent {
   position: relative;
+}
+
+.server-interface-open .analytics-consent {
+  position: relative;
+}
+
+.server-camera-open .analytics-consent,
+.server-interface-open .analytics-consent,
+.server-video-open .analytics-consent,
+.server-document-open .analytics-consent,
+.server-personal-open .analytics-consent {
   inset: auto;
   width: min(620px, calc(100% - 24px));
   max-height: none;
   margin: 14px auto 20px;
+}
+
+.server-video-open .analytics-consent,
+.server-document-open .analytics-consent,
+.server-personal-open .analytics-consent {
+  display: none;
 }
 
 .analytics-consent__copy h2 {

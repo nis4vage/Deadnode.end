@@ -177,3 +177,11 @@ test("camera switches stop transient sounds and progress events persist for the 
   assert.match(main, /document\.body\.classList\.remove\("server-camera-open"\)/);
   assert.match(readFileSync(new URL("../style.css", import.meta.url), "utf8"), /\.server-camera-open \.analytics-consent\s*\{\s*position:\s*relative/);
 });
+
+test("analytics consent stays out of the way while the server interface is open", () => {
+  assert.match(main, /serverInterface\.hidden = false;\s*document\.body\.classList\.add\("server-interface-open"\)/);
+  assert.match(main, /serverInterface\.hidden = true;\s*document\.body\.classList\.remove\("server-interface-open"\)/);
+  const style = readFileSync(new URL("../style.css", import.meta.url), "utf8");
+  assert.match(style, /\.server-interface-open \.analytics-consent\s*\{\s*position:\s*relative/);
+  assert.match(style, /\.server-video-open \.analytics-consent,\s*\.server-document-open \.analytics-consent,\s*\.server-personal-open \.analytics-consent\s*\{\s*display:\s*none/);
+});

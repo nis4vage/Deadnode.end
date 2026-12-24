@@ -1380,6 +1380,7 @@ function openVideoRecording(recordingId) {
   videoSeekInput.value = "0";
   recordingsCatalog.hidden = true;
   videoViewer.hidden = false;
+  document.body.classList.add("server-video-open");
   videoPlayer.volume = 0.7;
   videoPlayer.preload = "metadata";
   videoPlayer.removeAttribute("src");
@@ -1419,6 +1420,7 @@ function closeVideoRecordingViewer({ focusFile = true } = {}) {
   activeVideoPlayback = null;
   selectedVideoRecording = null;
   videoViewer.hidden = true;
+  document.body.classList.remove("server-video-open");
   recordingsCatalog.hidden = false;
   videoViewerStatus.textContent = t("recordings.noFileOpen", currentLanguage);
   videoViewerFilename.textContent = "";
@@ -3139,6 +3141,7 @@ function showServerInterface() {
   topbar.hidden = true;
   footer.hidden = true;
   serverInterface.hidden = false;
+  document.body.classList.add("server-interface-open");
   window.location.hash = "unknown-server";
   analytics.trackPageView();
   const pendingStoryActions = getPendingStoryActions(serverStoryState);
@@ -3160,11 +3163,13 @@ function returnToArchive() {
   archiveVisible = false;
   documentArchive.hidden = true;
   archiveDocumentViewer.hidden = true;
+  document.body.classList.remove("server-document-open");
   closeCameraFeed();
   soundtrack.stopSfx();
   horrorAudio.setScene("opening");
   soundtrack.setScene("opening", { fadeMs: 900 });
   serverInterface.hidden = true;
+  document.body.classList.remove("server-interface-open");
   app.hidden = false;
   topbar.hidden = false;
   footer.hidden = false;
@@ -3271,6 +3276,7 @@ function openPersonalPhotoViewer() {
   if (!personalPhotoModal) return;
   if (personalPhotoViewer) personalPhotoViewer.hidden = true;
   personalPhotoModal.hidden = false;
+  document.body.classList.add("server-personal-open");
   document.body.style.overflow = "hidden";
   soundtrack.playSfx("personalChime", { gain: 0.42, cooldownMs: 120 });
   personalPhotoClose?.focus();
@@ -3282,6 +3288,7 @@ function closePersonalPhotoViewer() {
   if (personalPhotoViewer) personalPhotoViewer.hidden = true;
   if (!personalPhotoModal || personalPhotoModal.hidden) return;
   personalPhotoModal.hidden = true;
+  document.body.classList.remove("server-personal-open");
   document.body.style.overflow = "";
   horrorAudio.playInteractionCue("softClose");
   const archiveCard = documentArchiveList?.querySelector(".document-archive__card--personal");
@@ -3802,6 +3809,7 @@ async function openArchiveDocument(doc) {
   activeArchiveDocumentId = doc.id;
   documentArchive.hidden = true;
   archiveDocumentViewer.hidden = false;
+  document.body.classList.add("server-document-open");
   const loadToken = ++archiveViewerLoadToken;
   let readRecorded = false;
   archiveViewerTitle.textContent = doc.fileName;
@@ -3916,6 +3924,7 @@ function closeArchiveDocument() {
   archiveViewerLoadToken += 1;
   activeArchiveDocumentId = null;
   archiveDocumentViewer.hidden = true;
+  document.body.classList.remove("server-document-open");
   documentArchive.hidden = false;
   documentArchiveSearch?.focus();
   updateWorkspaceBackButton();
@@ -3925,6 +3934,7 @@ function openDocumentArchive() {
   navigateWorkspaceTab("files");
   archiveVisible = true;
   archiveDocumentViewer.hidden = true;
+  document.body.classList.remove("server-document-open");
   documentArchive.hidden = false;
   documentArchiveSearch.value = "";
   fileManagerFolder = [];
@@ -4068,6 +4078,7 @@ function resetServerTerminal() {
   archiveVisible = false;
   documentArchive.hidden = true;
   archiveDocumentViewer.hidden = true;
+  document.body.classList.remove("server-document-open");
   closeCameraFeed();
   workspaceHistory = [];
   fileManagerFolder = [];
