@@ -5545,6 +5545,32 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
     #0d110e;
 }
 
+.archive-viewer__story-actions {
+  flex: 0 0 auto;
+  padding: 10px clamp(12px, 3vw, 22px);
+  border-top: 1px solid rgba(133, 150, 137, 0.22);
+  background: #0b0e0c;
+}
+
+.archive-viewer__story-actions[hidden] {
+  display: none;
+}
+
+.archive-viewer__story-actions .server-interface__choices {
+  position: static;
+  top: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.archive-viewer__story-actions .server-interface__choices .btn {
+  width: 100%;
+  min-height: 44px;
+}
+
 .computer-app__report,
 .computer-app__text {
   max-width: 760px;

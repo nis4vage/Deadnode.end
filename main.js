@@ -785,6 +785,7 @@ const archiveViewerApp = $("#archive-viewer-app");
 const archiveViewerTitle = $("#archive-viewer-title");
 const archiveViewerMeta = $("#archive-viewer-meta");
 const archiveViewerContent = $("#archive-viewer-content");
+const archiveViewerStoryActions = $("#archive-viewer-story-actions");
 const archiveViewerClose = $("#archive-viewer-close");
 const serverCamera = $("#server-camera");
 const serverTutorial = $("#server-tutorial");
@@ -3931,15 +3932,32 @@ function showArchiveLoadError(cause) {
   archiveViewerContent.replaceChildren(message);
 }
 
-function closeArchiveDocument() {
+function closeArchiveDocument({ focusPendingRead = true } = {}) {
   if (!archiveDocumentViewer || archiveDocumentViewer.hidden) return;
+  const mirrorMapReadPending = currentStoryActions.some(
+    ({ command }) => command.toUpperCase() === "READ MIRROR_MAP.TXT",
+  );
   archiveViewerLoadToken += 1;
   activeArchiveDocumentId = null;
   archiveDocumentViewer.hidden = true;
+  archiveViewerStoryActions.hidden = true;
   document.body.classList.remove("server-document-open");
   documentArchive.hidden = false;
-  documentArchiveSearch?.focus();
+  if (serverStoryChoices.parentElement === archiveViewerStoryActions) {
+    workspacePanels.get("files")?.append(serverStoryChoices);
+  }
+  if (!mirrorMapReadPending) documentArchiveSearch?.focus();
   updateWorkspaceBackButton();
+  if (focusPendingRead && mirrorMapReadPending) {
+    window.requestAnimationFrame(() => {
+      if (!serverStoryChoices.hidden) {
+        serverStoryChoices.scrollIntoView({
+          block: "center",
+          behavior: motionReduced ? "auto" : "smooth",
+        });
+      }
+    });
+  }
 }
 
 function openDocumentArchive() {
@@ -4055,8 +4073,14 @@ function renderServerChoices(actions, { focusScene = false } = {}) {
   const visibleActions = selectedGroup
     ? availableActions.filter(({ command }) => selectedGroup.matches(command))
     : [];
+  const showMirrorMapReadInViewer = context === "files"
+    && activeArchiveDocumentId === "mirror-map"
+    && !archiveDocumentViewer.hidden
+    && visibleActions.some(({ command }) => command.toUpperCase() === "READ MIRROR_MAP.TXT");
   currentStoryActions = visibleActions;
-  workspacePanels.get(context)?.append(serverStoryChoices);
+  archiveViewerStoryActions.hidden = !showMirrorMapReadInViewer;
+  (showMirrorMapReadInViewer ? archiveViewerStoryActions : workspacePanels.get(context))
+    ?.append(serverStoryChoices);
   serverStoryChoices.replaceChildren();
   serverStoryChoices.hidden = visibleActions.length === 0;
   visibleActions.forEach((action) => {
@@ -4261,6 +4285,13 @@ function runServerCommandNow(rawCommand) {
     archiveVisible = false;
     documentArchive.hidden = true;
     archiveDocumentViewer.hidden = true;
+  }
+  const mirrorMapReviewed = canonicalCommand === "READ MIRROR_MAP.TXT"
+    && hasArchiveDocumentBeenRead(serverStoryState, "mirror-map");
+  if (mirrorMapReviewed) {
+    if (!archiveDocumentViewer.hidden) closeArchiveDocument({ focusPendingRead: false });
+    archiveVisible = false;
+    documentArchive.hidden = true;
   }
   const pendingActions = result.actions.length
     ? result.actions

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const main = readFileSync(new URL("../main.js", import.meta.url), "utf8");
+const css = readFileSync(new URL("../style.css", import.meta.url), "utf8");
 
 test("six workstation sections have panels and the ending has no separate scare overlay", () => {
   const expected = ["cameras", "anomalies", "files", "tracking", "recordings", "signal"];
@@ -173,6 +174,14 @@ test("story action buttons route file review and CAMERA 03 commands to their wor
   assert.match(main, /\{ tab: "files", matches: \(command\) => \["CHOOSE TRUST NISA", "CHOOSE REPORT NISA"\]\.includes\(command\) \}/);
   assert.match(main, /\{ tab: "files", matches: \(command\) => command\.startsWith\("READ "\) \}/);
   assert.match(main, /\{ tab: "cameras", matches: \(command\) => \/\^CAMERA/);
+});
+
+test("MIRROR_MAP review stays visible in its viewer and advances into CAMERA 03", () => {
+  assert.match(html, /id="archive-viewer-story-actions"/);
+  assert.match(main, /activeArchiveDocumentId === "mirror-map"[\s\S]*READ MIRROR_MAP\.TXT[\s\S]*archiveViewerStoryActions/);
+  assert.match(main, /canonicalCommand === "READ MIRROR_MAP\.TXT"[\s\S]*hasArchiveDocumentBeenRead\(serverStoryState, "mirror-map"\)[\s\S]*closeArchiveDocument/);
+  assert.match(main, /mirrorMapReadPending[\s\S]*scrollIntoView/);
+  assert.match(css, /\.archive-viewer__story-actions[\s\S]*?\.server-interface__choices \.btn[\s\S]*?min-height: 44px/);
 });
 
 test("camera switches stop transient sounds and progress events persist for the hidden camera", () => {
