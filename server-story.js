@@ -766,28 +766,130 @@ export function loadStoryState(storage) {
   if (!store) return { state: createStoryState(), available: false, saved: false, corrupted: false };
   try {
     const raw = store.getItem(STORY_STORAGE_KEY);
-    if (!raw) return { state: createStoryState(), available: true, saved: false, corrupted: false };
+    if (!raw) return { state: createStoryState(), available: true, saved: false, corrupted: false, revision: 0 };
     const payload = JSON.parse(raw);
     return {
       state: normalizeStoryState(payload?.state ?? payload),
       available: true,
       saved: true,
       corrupted: false,
+      revision: Number.isSafeInteger(payload?.revision) && payload.revision >= 0 ? payload.revision : 0,
     };
   } catch {
-    return { state: createStoryState(), available: false, saved: false, corrupted: true };
+    return { state: createStoryState(), available: false, saved: false, corrupted: true, revision: 0 };
+  }
+}
+
+const MERGED_PROGRESS_ARRAYS = [
+  "discoveredFiles",
+  "cameraViews",
+  "cameraDiscoveries",
+  "cameraScaresPlayed",
+  "cameraEvidence",
+  "storyClues",
+  "openedDocumentIds",
+  "readDocumentIds",
+];
+
+function mergeStoryProgress(savedValue, incomingValue, { preserveSavedChoices = false } = {}) {
+  const saved = normalizeStoryState(savedValue);
+  const incoming = normalizeStoryState(incomingValue);
+  const merged = { ...incoming };
+  for (const key of MERGED_PROGRESS_ARRAYS) {
+    merged[key] = [...new Set([...saved[key], ...incoming[key]])];
+  }
+  merged.gameStarted = saved.gameStarted || incoming.gameStarted;
+  merged.traceVisited = saved.traceVisited || incoming.traceVisited;
+  merged.camera03ScarePlayed = saved.camera03ScarePlayed || incoming.camera03ScarePlayed;
+  merged.finalScareStarted = saved.finalScareStarted || incoming.finalScareStarted;
+  merged.finalScareRevealPlayed = saved.finalScareRevealPlayed || incoming.finalScareRevealPlayed;
+  merged.finalScarePlayed = saved.finalScarePlayed || incoming.finalScarePlayed;
+  merged.cameraVisitCounts = Object.fromEntries([...CAMERA_IDS].map((id) => [
+    id,
+    Math.max(saved.cameraVisitCounts[id], incoming.cameraVisitCounts[id]),
+  ]));
+  const evidenceById = new Map(saved.cameraEvidenceRecords.map((record) => [record.id, record]));
+  incoming.cameraEvidenceRecords.forEach((record) => {
+    if (!evidenceById.has(record.id)) evidenceById.set(record.id, record);
+  });
+  merged.cameraEvidenceRecords = [...evidenceById.values()];
+  if (preserveSavedChoices) {
+    merged.choiceHistory = saved.choiceHistory;
+  } else {
+    const historyCounts = new Map();
+    const history = [...saved.choiceHistory];
+    saved.choiceHistory.forEach((entry) => {
+      const key = `${entry.key}:${entry.value}`;
+      historyCounts.set(key, (historyCounts.get(key) ?? 0) + 1);
+    });
+    const incomingCounts = new Map();
+    incoming.choiceHistory.forEach((entry) => {
+      const key = `${entry.key}:${entry.value}`;
+      const count = (incomingCounts.get(key) ?? 0) + 1;
+      incomingCounts.set(key, count);
+      if (count > (historyCounts.get(key) ?? 0)) history.push(entry);
+    });
+    merged.choiceHistory = history.slice(-30);
+  }
+  merged.choices = preserveSavedChoices ? saved.choices : incoming.choices;
+  // A recorded ending is a one-way commit. Replaying requires the explicit reset path.
+  merged.ending = saved.ending || incoming.ending;
+  merged.investigationPuzzles = {
+    version: Math.max(saved.investigationPuzzles.version, incoming.investigationPuzzles.version),
+    personnelDiscrepancySolved: saved.investigationPuzzles.personnelDiscrepancySolved
+      || incoming.investigationPuzzles.personnelDiscrepancySolved,
+    cameraOrderSolved: saved.investigationPuzzles.cameraOrderSolved
+      || incoming.investigationPuzzles.cameraOrderSolved,
+    routeLoopSolved: saved.investigationPuzzles.routeLoopSolved
+      || incoming.investigationPuzzles.routeLoopSolved,
+    carrierLocks: [...new Set([
+      ...saved.investigationPuzzles.carrierLocks,
+      ...incoming.investigationPuzzles.carrierLocks,
+    ])],
+    audioSpectrumSamples: [...new Map(
+      [...saved.investigationPuzzles.audioSpectrumSamples, ...incoming.investigationPuzzles.audioSpectrumSamples]
+        .map((sample) => [sample.recordingId, sample]),
+    ).values()],
+  };
+  return normalizeStoryState(merged);
+}
+
+export function saveStoryStateWithStatus(state, storage, { expectedRevision, allowReset = false } = {}) {
+  const store = getStorage(storage);
+  if (!store) return { saved: false, stale: false, revision: 0, state: normalizeStoryState(state) };
+  try {
+    const raw = store.getItem(STORY_STORAGE_KEY);
+    let savedState = null;
+    let currentRevision = 0;
+    if (raw) {
+      let payload;
+      try {
+        payload = JSON.parse(raw);
+      } catch {
+        return { saved: false, stale: false, corrupted: true, revision: 0, state: normalizeStoryState(state) };
+      }
+      savedState = normalizeStoryState(payload?.state ?? payload);
+      currentRevision = Number.isSafeInteger(payload?.revision) && payload.revision >= 0
+        ? payload.revision
+        : 0;
+    }
+    const stale = Number.isSafeInteger(expectedRevision) && expectedRevision !== currentRevision;
+    if (stale && allowReset) {
+      return { saved: false, stale: true, revision: currentRevision, state: savedState ?? createStoryState() };
+    }
+    const nextState = allowReset || !savedState
+      ? normalizeStoryState(state)
+      : mergeStoryProgress(savedState, state, { preserveSavedChoices: stale });
+    const revision = currentRevision + 1;
+    store.setItem(STORY_STORAGE_KEY, JSON.stringify({ version: 1, revision, state: nextState }));
+    return { saved: true, stale, revision, state: nextState };
+  } catch {
+    return { saved: false, stale: false, revision: 0, state: normalizeStoryState(state) };
   }
 }
 
 export function saveStoryState(state, storage) {
-  const store = getStorage(storage);
-  if (!store) return false;
-  try {
-    store.setItem(STORY_STORAGE_KEY, JSON.stringify({ version: 1, state: normalizeStoryState(state) }));
-    return true;
-  } catch {
-    return false;
-  }
+  return saveStoryStateWithStatus(state, storage).saved;
 }
 
 export function normalizeServerCommand(rawCommand) {

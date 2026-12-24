@@ -16,7 +16,7 @@ import {
   processServerCommand,
   recordCamera03ScarePlayed,
   recordCameraEvidence,
-  saveStoryState,
+  saveStoryStateWithStatus,
   recordArchiveDocumentOpened,
   recordInvestigationCarrierLock,
   recordInvestigationSpectrumSample,
@@ -937,6 +937,7 @@ const loadedStory = loadStoryState();
 let serverStoryState = loadedStory.state;
 let storyPersistenceAvailable = loadedStory.available;
 let storySaveCorrupted = loadedStory.corrupted;
+let storySaveRevision = loadedStory.revision;
 const loadedConsole = loadConsoleState();
 let consoleState = loadedConsole.state;
 let consoleSaveAvailable = loadedConsole.available;
@@ -1688,7 +1689,7 @@ function lockSignalCarrier() {
   const definition = SIGNAL_CHANNELS[cameraId];
   consoleState = recordSignalFinding(consoleState, cameraId);
   serverStoryState = recordInvestigationCarrierLock(serverStoryState, cameraId, frequency, gain);
-  storyPersistenceAvailable = saveStoryState(serverStoryState);
+  persistStoryState();
   renderInvestigationPuzzlePanel();
   addConsoleAnomaly({
     id: `CAM${cameraId}:${definition.anomalyId}`,
@@ -1957,7 +1958,7 @@ function saveLiveSpectrumSample(recordingId) {
     playbackSeconds,
   });
   serverStoryState = nextState;
-  storyPersistenceAvailable = saveStoryState(serverStoryState);
+  persistStoryState();
   if (!storyPersistenceAvailable) {
     appendServerTerminalLine(t("recordings.spectrumSaveFailed", currentLanguage), "red");
   }
@@ -2562,7 +2563,7 @@ serverInterface.addEventListener("submit", (event) => {
   if (result.solved) {
     serverStoryState = result.state;
     puzzleFeedback = null;
-    storyPersistenceAvailable = saveStoryState(serverStoryState);
+    persistStoryState();
     if (!result.alreadySolved) {
       appendServerTerminalLine(t("puzzles.recorded", currentLanguage), "green");
     }
@@ -2816,7 +2817,7 @@ function handleCameraScarePhase({ cameraId, phase, timestamp }) {
     activeCameraFeed.scareTriggered = true;
     const hadContactEvidence = serverStoryState.cameraEvidence.includes("CAM03_ENTITY_CONTACT");
     serverStoryState = recordCamera03ScarePlayed(serverStoryState, { timestamp });
-    storyPersistenceAvailable = saveStoryState(serverStoryState);
+    persistStoryState();
     analytics.trackEvent("jumpscare_triggered", { scare_type: "camera03", camera_id: "03" });
     if (!hadContactEvidence && serverStoryState.cameraEvidence.includes("CAM03_ENTITY_CONTACT")) {
       analytics.trackEvent("evidence_collected", {
@@ -2997,7 +2998,7 @@ function renderCameraFeed(feed) {
           const details = CAMERA_EVIDENCE_DETAILS[feed.id];
           if (details && details.evidenceId === evidenceId && !serverStoryState.cameraEvidence.includes(evidenceId)) {
             serverStoryState = recordCameraEvidence(serverStoryState, evidenceId, { timestamp });
-            storyPersistenceAvailable = saveStoryState(serverStoryState);
+            persistStoryState();
             analytics.trackEvent("evidence_collected", {
               camera_id: feed.id,
               evidence_id: evidenceId,
@@ -3822,7 +3823,7 @@ async function openArchiveDocument(doc) {
     if (readRecorded || loadToken !== archiveViewerLoadToken || archiveDocumentViewer.hidden) return;
     readRecorded = true;
     serverStoryState = recordArchiveDocumentOpened(serverStoryState, doc.id);
-    storyPersistenceAvailable = saveStoryState(serverStoryState);
+    persistStoryState();
     renderStoryProgress();
     renderDocumentArchive();
     analytics.trackEvent("file_opened", { file_format: doc.format });
@@ -4086,10 +4087,10 @@ function resetServerTerminal() {
   selectedArchiveId = null;
   openTransmissionId = null;
   cameraReturnTab = null;
+  serverStoryState = createStoryState();
+  if (!persistStoryState({ allowReset: true }) && storyPersistenceAvailable) return;
   consoleState = createConsoleState();
   persistConsoleState();
-  serverStoryState = createStoryState();
-  storyPersistenceAvailable = saveStoryState(serverStoryState);
   storySaveCorrupted = false;
   while (serverTerminal.children.length > 5) {
     serverTerminal.removeChild(serverTerminal.lastElementChild);
@@ -4106,13 +4107,44 @@ function resetServerTerminal() {
   startInvestigationBtn.focus();
 }
 
-function syncStoryStateFromStorage() {
+function syncStoryStateFromStorage({ announce = false } = {}) {
   const loaded = loadStoryState();
   if (!loaded.available || !loaded.saved) return false;
+  if (loaded.revision < storySaveRevision) return false;
+  const changed = loaded.revision !== storySaveRevision
+    || JSON.stringify(loaded.state) !== JSON.stringify(serverStoryState);
+  if (!changed) return false;
   serverStoryState = loaded.state;
+  storySaveRevision = loaded.revision;
   storyPersistenceAvailable = true;
   storySaveCorrupted = false;
+  if (announce) appendServerTerminalLine(t("server.staleSave", currentLanguage), "red");
+  renderStoryProgress();
   return true;
+}
+
+function persistStoryState({ allowReset = false } = {}) {
+  const result = saveStoryStateWithStatus(serverStoryState, undefined, {
+    expectedRevision: storySaveRevision,
+    allowReset,
+  });
+  storyPersistenceAvailable = result.saved;
+  if (result.stale) {
+    serverStoryState = result.state;
+    storySaveRevision = result.revision;
+    storyPersistenceAvailable = true;
+    storySaveCorrupted = false;
+    appendServerTerminalLine(t("server.staleSave", currentLanguage), "red");
+    renderStoryProgress();
+    renderServerChoices(getPendingStoryActions(serverStoryState));
+    return false;
+  }
+  if (result.saved) {
+    serverStoryState = result.state;
+    storySaveRevision = result.revision;
+    storySaveCorrupted = false;
+  }
+  return result.saved;
 }
 
 function runServerCommand(rawCommand) {
@@ -4125,7 +4157,7 @@ function runServerCommand(rawCommand) {
 
   if (isEndingChoice && navigator.locks?.request) {
     navigator.locks.request("dead-node-ending-choice", () => {
-      syncStoryStateFromStorage();
+      syncStoryStateFromStorage({ announce: true });
       runServerCommandNow(rawCommand);
     }).catch(() => {
       appendServerTerminalLine(t("server.endingLockFailed", currentLanguage), "red");
@@ -4133,7 +4165,11 @@ function runServerCommand(rawCommand) {
     return;
   }
 
-  if (isEndingChoice) syncStoryStateFromStorage();
+  if (isEndingChoice) {
+    appendServerTerminalLine(t("server.endingLockFailed", currentLanguage), "red");
+    return;
+  }
+  syncStoryStateFromStorage({ announce: true });
   runServerCommandNow(rawCommand);
 }
 
@@ -4171,8 +4207,7 @@ function runServerCommandNow(rawCommand) {
       ending_id: serverStoryState.ending.toLowerCase().replaceAll(" ", "_"),
     });
   }
-  storyPersistenceAvailable = saveStoryState(serverStoryState);
-  storySaveCorrupted = false;
+  persistStoryState();
   result.lines.forEach(({ text, type }) => appendServerTerminalLine(text, type));
   const hasExplicitError = result.lines.some(({ text }) => text.startsWith("!"));
   const hasIncomingMessage = result.lines.some(({ text }) =>
@@ -4235,9 +4270,8 @@ function runServerCommandNow(rawCommand) {
 window.addEventListener("storage", (event) => {
   if (event.key !== STORY_STORAGE_KEY || !event.newValue) return;
   const previousEnding = serverStoryState.ending;
-  if (!syncStoryStateFromStorage()) return;
+  if (!syncStoryStateFromStorage({ announce: true })) return;
 
-  renderStoryProgress();
   const pendingActions = getPendingStoryActions(serverStoryState);
   renderServerChoices(pendingActions, { focusScene: pendingActions.length > 0 });
 

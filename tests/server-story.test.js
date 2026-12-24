@@ -25,6 +25,7 @@ import {
   recordArchiveDocumentRead,
   recordInvestigationCarrierLock,
   recordInvestigationSpectrumSample,
+  saveStoryStateWithStatus,
   submitInvestigationPuzzleAnswer,
   saveStoryState,
   SECRET_FILES,
@@ -763,6 +764,94 @@ test("local storage restores every state category and sanitizes invalid values",
   assert.equal(loaded.state.choiceHistory.length, 3);
   assert.equal(loadStoryState({ getItem: () => "not-json" }).corrupted, true);
   assert.equal(saveStoryState(progress, { setItem: () => { throw new Error("blocked"); } }), false);
+});
+
+test("stale tab saves merge independent progress instead of dropping earlier camera visits", () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  };
+  const initial = { ...createStoryState(), gameStarted: true };
+  const firstSave = saveStoryStateWithStatus(initial, storage, { expectedRevision: 0 });
+  assert.equal(firstSave.revision, 1);
+
+  const tabA = {
+    ...firstSave.state,
+    cameraViews: ["01"],
+    cameraDiscoveries: ["01"],
+    cameraVisitCounts: { ...firstSave.state.cameraVisitCounts, "01": 1 },
+  };
+  assert.equal(saveStoryStateWithStatus(tabA, storage, { expectedRevision: 1 }).revision, 2);
+
+  const staleTabB = {
+    ...firstSave.state,
+    cameraViews: ["02"],
+    cameraDiscoveries: ["02"],
+    cameraVisitCounts: { ...firstSave.state.cameraVisitCounts, "02": 1 },
+  };
+  const staleSave = saveStoryStateWithStatus(staleTabB, storage, { expectedRevision: 1 });
+  assert.equal(staleSave.saved, true);
+  assert.equal(staleSave.stale, true);
+  assert.deepEqual(staleSave.state.cameraViews, ["01", "02"]);
+  assert.deepEqual(loadStoryState(storage).state.cameraDiscoveries, ["01", "02"]);
+  assert.equal(loadStoryState(storage).revision, 3);
+});
+
+test("stale saves keep the latest persisted choices and decision history", () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  };
+  let state = { ...unlockEndingPath(), choices: { nisa: "trust", evidence: "preserve", signal: "follow" } };
+  state.choiceHistory = [
+    { key: "nisa", value: "trust" },
+    { key: "signal", value: "follow" },
+    { key: "evidence", value: "preserve" },
+  ];
+  const initial = saveStoryStateWithStatus(state, storage, { expectedRevision: 0 });
+  const changedChoice = processServerCommand(initial.state, "CHOOSE REPORT NISA").state;
+  saveStoryStateWithStatus(changedChoice, storage, { expectedRevision: 1 });
+
+  const staleTab = {
+    ...initial.state,
+    cameraViews: [...initial.state.cameraViews, "01"],
+  };
+  const merged = saveStoryStateWithStatus(staleTab, storage, { expectedRevision: 1 });
+  assert.equal(merged.stale, true);
+  assert.equal(merged.state.choices.nisa, "report");
+  assert.ok(merged.state.choiceHistory.some(({ key, value }) => key === "nisa" && value === "report"));
+  assert.ok(merged.state.cameraViews.includes("01"));
+});
+
+test("a completed ending cannot be replaced by a stale tab and stale resets are refused", () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  };
+  const completed = { ...unlockEndingPath(), ending: "RESCUE NISA" };
+  saveStoryStateWithStatus(completed, storage, { expectedRevision: 0 });
+  const conflicting = { ...completed, ending: "PUBLISH EVIDENCE" };
+  const conflict = saveStoryStateWithStatus(conflicting, storage, { expectedRevision: 0 });
+  assert.equal(conflict.stale, true);
+  assert.equal(conflict.state.ending, "RESCUE NISA");
+
+  const staleReset = saveStoryStateWithStatus(createStoryState(), storage, {
+    expectedRevision: 0,
+    allowReset: true,
+  });
+  assert.equal(staleReset.saved, false);
+  assert.equal(staleReset.stale, true);
+  assert.equal(loadStoryState(storage).state.ending, "RESCUE NISA");
+
+  const freshReset = saveStoryStateWithStatus(createStoryState(), storage, {
+    expectedRevision: loadStoryState(storage).revision,
+    allowReset: true,
+  });
+  assert.equal(freshReset.saved, true);
+  assert.equal(loadStoryState(storage).state.ending, null);
 });
 
 test("final scare start, reveal, and completion persist as separate phases", () => {
