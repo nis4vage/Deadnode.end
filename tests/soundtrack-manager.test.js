@@ -211,12 +211,19 @@ test("connection scene starts the continuous gameplay score and reports autoplay
   assert.equal(ready.ok, true);
   assert.ok(ready.tracks.some(({ src }) => src === AUDIO_TRACKS.gameplay));
   assert.ok(ready.tracks.some(({ src }) => src === AUDIO_TRACKS.serverAmbience));
+  const verifiedMusic = await mgr.waitForTrackPlayback(AUDIO_TRACKS.gameplay);
+  assert.equal(verifiedMusic.ok, true);
+  assert.equal(verifiedMusic.audio.paused, false);
+  assert.equal(SCENE_AUDIO_MAP.connecting.musicGain, 0.76);
 
   env.rejectedSources.add(AUDIO_TRACKS.gameplay);
   mgr.setScene("opening");
   const retryResult = await mgr.setScene("connecting", { waitForPlayback: true });
   assert.equal(retryResult.ok, false);
   assert.equal(retryResult.tracks.find(({ src }) => src === AUDIO_TRACKS.gameplay).error.name, "NotAllowedError");
+  const rejectedMusic = await mgr.waitForTrackPlayback(AUDIO_TRACKS.gameplay);
+  assert.equal(rejectedMusic.ok, false);
+  assert.equal(rejectedMusic.error.name, "NotAllowedError");
   mgr.dispose();
 });
 

@@ -84,16 +84,25 @@ test("original MP4s open from a file list in a separate manual-play viewer", () 
 
 test("Connect starts audio after interaction, preserves a saved mute, and exposes playback feedback", () => {
   assert.match(main, /function verifyConnectionAudio\(/);
-  assert.match(main, /waitForPlayback:\s*true/);
+  assert.match(main, /soundtrack\.waitForTrackPlayback\(AUDIO_TRACKS\.gameplay/);
+  assert.match(main, /function waitForConnectionMusicOutput\(/);
+  assert.match(main, /currentTime >= startingTime \+ minimumProgressSeconds/);
+  assert.match(main, /!audio\.muted[\s\S]*?volume >= minimumVolume[\s\S]*?audio\.readyState >= 2/);
+  assert.match(main, /tooQuiet: playing && progressed && \(!audio\.muted && volume < minimumVolume\)/);
+  assert.match(main, /setConnectionAudioFeedback\("modal\.audioVolumeTooLow", \{ error: true \}\)/);
+  assert.match(main, /if \(output\.ok\) \{\s+setConnectionAudioFeedback\("modal\.audioReady"\)/);
   assert.match(main, /connectionAudioRetry\.addEventListener/);
+  assert.match(main, /connectionAudioEnable\.addEventListener/);
   assert.match(main, /if \(!soundEnabled && !soundPreferenceWasSet\)[\s\S]*?setSoundEnabled\(true, \{ feedback: false, verifyConnection: false \}\)/);
-  assert.match(main, /if \(!soundEnabled\) \{\s+setConnectionAudioFeedback\(null\);\s+return Promise\.resolve\(\{ ok: true, skipped: true, muted: true, tracks: \[\] \}\);/);
+  assert.match(main, /if \(!soundEnabled\) \{\s+setConnectionAudioFeedback\("modal\.audioMuted", \{ enable: true \}\);\s+return Promise\.resolve\(\{ ok: false, skipped: true, muted: true, tracks: \[\] \}\);/);
   assert.match(main, /if \(connecting && !connected && verifyConnection\) void verifyConnectionAudio\(\)/);
   assert.match(main, /soundPreferenceWasSet = savedPreference !== null \|\| oldSessionPreference !== null/);
   assert.match(main, /connecting = true;\s+soundtrack\.setScene\("connecting"/);
+  assert.match(main, /playSfx\("serverStartup", \{ gain: 0\.28/);
   assert.match(main, /closest\("#sound-toggle, #server-sound-toggle, #connect-btn"\)/);
   assert.match(html, /id="connection-audio-status"/);
   assert.match(html, /id="connection-audio-retry"/);
+  assert.match(html, /id="connection-audio-enable"/);
 });
 
 test("opening and Camera 03 scare images are contained in their CCTV monitor/feed markup", () => {

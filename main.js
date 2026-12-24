@@ -35,7 +35,7 @@ import {
 } from "./document-archive.js";
 import { createHorrorAudioSystem } from "./audio-system.js";
 import { createAudioSpectrumAnalyzer } from "./audio-spectrum.js";
-import { CAMERA_ANOMALY_SFX, createSoundtrackManager } from "./soundtrack-manager.js";
+import { AUDIO_TRACKS, CAMERA_ANOMALY_SFX, createSoundtrackManager } from "./soundtrack-manager.js";
 import { createOpeningSequence } from "./opening-sequence.js";
 import { CAMERA_PROFILES, createCctvAnimator, getCameraEscalation } from "./cctv-animator.js";
 import { getCameraArtwork } from "./camera-artwork.js";
@@ -739,6 +739,7 @@ const modalBar = $("#modal-bar");
 const modalStatus = $("#modal-status");
 const connectionAudioStatus = $("#connection-audio-status");
 const connectionAudioRetry = $("#connection-audio-retry");
+const connectionAudioEnable = $("#connection-audio-enable");
 const connectBtn = $("#connect-btn");
 const disconnectBtn = $("#disconnect-btn");
 const serverAbortBtn = $("#server-abort-btn");
@@ -3326,44 +3327,119 @@ function appendLine(cls, text) {
   modalTerminal.scrollTop = modalTerminal.scrollHeight;
 }
 
-function setConnectionAudioFeedback(key, failed = false) {
+function setConnectionAudioFeedback(key, {
+  error = false,
+  retry = false,
+  enable = false,
+} = {}) {
   connectionAudioStatusKey = key;
   if (connectionAudioStatus) {
     connectionAudioStatus.hidden = !key;
-    connectionAudioStatus.dataset.error = String(failed);
+    connectionAudioStatus.dataset.error = String(error);
     connectionAudioStatus.textContent = key ? t(key, currentLanguage) : "";
   }
-  if (connectionAudioRetry) connectionAudioRetry.hidden = !failed;
+  if (connectionAudioRetry) connectionAudioRetry.hidden = !retry;
+  if (connectionAudioEnable) connectionAudioEnable.hidden = !enable;
+}
+
+function waitForConnectionMusicOutput(audio, {
+  timeoutMs = 2400,
+  minimumVolume = 0.03,
+  minimumProgressSeconds = 0.08,
+} = {}) {
+  if (!audio) {
+    return Promise.resolve({ ok: false, reason: "missing-audio-element" });
+  }
+
+  const startedAt = performance.now();
+  const startingTime = Number(audio.currentTime) || 0;
+  return new Promise((resolve) => {
+    const inspect = () => {
+      if (!connecting || connected || !soundEnabled) {
+        resolve({ ok: false, cancelled: true });
+        return;
+      }
+
+      const currentTime = Number(audio.currentTime) || 0;
+      const volume = Number(audio.volume) || 0;
+      const progressed = currentTime >= startingTime + minimumProgressSeconds;
+      const playing = !audio.paused && !audio.ended;
+      const audibleElement = playing
+        && !audio.muted
+        && volume >= minimumVolume
+        && progressed
+        && audio.readyState >= 2;
+
+      if (audibleElement) {
+        resolve({
+          ok: true,
+          currentTime,
+          volume,
+          muted: Boolean(audio.muted),
+          paused: Boolean(audio.paused),
+          readyState: audio.readyState,
+        });
+        return;
+      }
+
+      if (performance.now() - startedAt >= timeoutMs) {
+        resolve({
+          ok: false,
+          tooQuiet: playing && progressed && (!audio.muted && volume < minimumVolume),
+          currentTime,
+          volume,
+          muted: Boolean(audio.muted),
+          paused: Boolean(audio.paused),
+          readyState: audio.readyState,
+          error: audio.error?.message ?? null,
+        });
+        return;
+      }
+
+      window.setTimeout(inspect, 80);
+    };
+
+    inspect();
+  });
 }
 
 function verifyConnectionAudio() {
   if (!soundEnabled) {
-    setConnectionAudioFeedback(null);
-    return Promise.resolve({ ok: true, skipped: true, muted: true, tracks: [] });
+    setConnectionAudioFeedback("modal.audioMuted", { enable: true });
+    return Promise.resolve({ ok: false, skipped: true, muted: true, tracks: [] });
   }
   setConnectionAudioFeedback("modal.audioPending");
-  const playback = soundtrack.setScene("connecting", {
+  soundtrack.setScene("connecting", {
     fadeMs: 650,
-    waitForPlayback: true,
     tension: 0.05,
   });
-  return playback.then((result) => {
-    if (!connecting || connected) return result;
-    if (result.ok) {
-      setConnectionAudioFeedback("modal.audioReady");
+  return soundtrack.waitForTrackPlayback(AUDIO_TRACKS.gameplay, { timeoutMs: 5000 }).then(async (result) => {
+    if (!connecting || connected || !soundEnabled) return result;
+    const musicStarted = Boolean(result.ok && result.audio);
+    if (!musicStarted) {
+      const reason = result.error?.name || result.error?.message || "MEDIA_ERROR";
+      setConnectionAudioFeedback("modal.audioFailed", { error: true, retry: true });
+      appendLine("t-red", `! CONNECTION MUSIC FAILED // ${reason} // RETRY AVAILABLE`);
       return result;
     }
-    const reason = result.tracks
-      .filter((track) => !track.ok)
-      .map((track) => track.error?.name || "MEDIA_ERROR")
-      .join(", ") || "MEDIA_ERROR";
-    setConnectionAudioFeedback("modal.audioFailed", true);
-    appendLine("t-red", `! CONNECTION AUDIO FAILED // ${reason} // RETRY AVAILABLE`);
-    return result;
+
+    const output = await waitForConnectionMusicOutput(result.audio);
+    if (!connecting || connected || !soundEnabled || output.cancelled) return result;
+    if (output.ok) {
+      setConnectionAudioFeedback("modal.audioReady");
+      return { ...result, audible: true, output };
+    }
+    if (output.tooQuiet) {
+      setConnectionAudioFeedback("modal.audioVolumeTooLow", { error: true });
+      return { ...result, ok: false, audible: false, output };
+    }
+    setConnectionAudioFeedback("modal.audioFailed", { error: true, retry: true });
+    appendLine("t-red", `! CONNECTION MUSIC NOT AUDIBLE // ${output.error || "PLAYBACK DID NOT ADVANCE"} // RETRY AVAILABLE`);
+    return { ...result, ok: false, audible: false, output };
   }).catch((error) => {
     if (!connecting || connected) return { ok: false, error };
-    setConnectionAudioFeedback("modal.audioFailed", true);
-    appendLine("t-red", `! CONNECTION AUDIO FAILED // ${error?.name || "MEDIA_ERROR"} // RETRY AVAILABLE`);
+    setConnectionAudioFeedback("modal.audioFailed", { error: true, retry: true });
+    appendLine("t-red", `! CONNECTION MUSIC FAILED // ${error?.name || "MEDIA_ERROR"} // RETRY AVAILABLE`);
     return { ok: false, error };
   });
 }
@@ -3372,6 +3448,13 @@ connectionAudioRetry.addEventListener("click", () => {
   if (!connecting || connected || !soundEnabled) return;
   soundtrack.unlock();
   verifyConnectionAudio();
+});
+
+connectionAudioEnable.addEventListener("click", () => {
+  if (!connecting || connected || soundEnabled) return;
+  setSoundEnabled(true, { feedback: false, verifyConnection: false });
+  soundtrack.unlock();
+  void verifyConnectionAudio();
 });
 
 connectBtn.addEventListener("click", () => {
@@ -3385,7 +3468,7 @@ connectBtn.addEventListener("click", () => {
     soundtrack.unlock();
     void preloadCameraSoundEffects();
     horrorAudio.playInteractionCue("panelOpen");
-    soundtrack.playSfx("serverStartup", { gain: 0.7, cooldownMs: 300 });
+    soundtrack.playSfx("serverStartup", { gain: 0.28, cooldownMs: 300 });
   } else {
     setConnectionAudioFeedback(null);
   }

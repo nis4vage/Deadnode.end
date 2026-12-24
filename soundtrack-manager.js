@@ -51,7 +51,7 @@ export const SCENE_AUDIO_MAP = {
     // Start the long-form horror score at the connection screen so gameplay
     // inherits the same Audio element without a late, autoplay-blocked start.
     music: AUDIO_TRACKS.gameplay,
-    musicGain: 0.34,
+    musicGain: 0.76,
     ambient: AUDIO_TRACKS.serverAmbience,
     ambientGain: 0.2,
   },
@@ -262,6 +262,34 @@ export function createSoundtrackManager({
       ok: Boolean(result.ok) && audio._playbackState !== "error",
       error: audio._playbackError ?? result.error ?? null,
     }));
+  }
+
+  function waitForTrackPlayback(src, { timeoutMs = 5000 } = {}) {
+    const boundedTimeout = Math.max(100, Number(timeoutMs) || 5000);
+    return new Promise((resolve) => {
+      let settled = false;
+      const timeoutId = setTimeoutFn(() => {
+        if (settled) return;
+        settled = true;
+        resolve({
+          ok: false,
+          src,
+          audio: pool.get(src) ?? null,
+          error: new Error("Timed out waiting for audio playback to start"),
+        });
+      }, boundedTimeout);
+      playbackResultForTrack(src).then((result) => {
+        if (settled) return;
+        settled = true;
+        clearTimeoutFn(timeoutId);
+        resolve(result);
+      }).catch((error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeoutFn(timeoutId);
+        resolve({ ok: false, src, audio: pool.get(src) ?? null, error });
+      });
+    });
   }
 
   function canPlay() {
@@ -731,6 +759,7 @@ export function createSoundtrackManager({
     setMusicVolume,
     setAmbientVolume,
     setSfxVolume,
+    waitForTrackPlayback,
     preloadSfx,
     playSfx,
     playRecording,

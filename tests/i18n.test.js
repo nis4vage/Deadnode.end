@@ -117,7 +117,15 @@ test("all static localization keys in the page have Turkish and English values",
   ]) {
     assert.equal(UI_TEXT[legacyKey], undefined, `legacy intro key should be removed: ${legacyKey}`);
   }
-  for (const audioKey of ["modal.audioPending", "modal.audioReady", "modal.audioFailed", "modal.audioRetry"]) {
+  for (const audioKey of [
+    "modal.audioPending",
+    "modal.audioReady",
+    "modal.audioFailed",
+    "modal.audioRetry",
+    "modal.audioMuted",
+    "modal.audioEnable",
+    "modal.audioVolumeTooLow",
+  ]) {
     assert.ok(UI_TEXT[audioKey], `missing connection-audio translation: ${audioKey}`);
   }
 });
