@@ -3834,6 +3834,7 @@ async function openArchiveDocument(doc) {
     serverStoryState = recordArchiveDocumentOpened(serverStoryState, doc.id);
     persistStoryState();
     renderStoryProgress();
+    renderServerChoices(getPendingStoryActions(serverStoryState));
     renderDocumentArchive();
     analytics.trackEvent("file_opened", { file_format: doc.format });
   };
@@ -4041,6 +4042,7 @@ function renderServerChoices(actions, { focusScene = false } = {}) {
   const availableActions = actions?.length ? actions : getPendingStoryActions(serverStoryState);
   const choiceGroups = [
     { tab: "files", matches: (command) => ["CHOOSE TRUST NISA", "CHOOSE REPORT NISA"].includes(command) },
+    { tab: "files", matches: (command) => command.startsWith("READ ") },
     { tab: "signal", matches: (command) => ["CHOOSE FOLLOW SIGNAL", "CHOOSE SEVER LINK"].includes(command) },
     { tab: "cameras", matches: (command) => ["CHOOSE PRESERVE FOOTAGE", "CHOOSE PURGE FOOTAGE"].includes(command) },
     { tab: "cameras", matches: (command) => /^CAMERA(?:\s|$)/.test(command) },
@@ -4260,7 +4262,10 @@ function runServerCommandNow(rawCommand) {
     documentArchive.hidden = true;
     archiveDocumentViewer.hidden = true;
   }
-  renderServerChoices(result.actions, { focusScene: Boolean(result.actions.length) });
+  const pendingActions = result.actions.length
+    ? result.actions
+    : getPendingStoryActions(serverStoryState);
+  renderServerChoices(pendingActions, { focusScene: Boolean(pendingActions.length) });
   if (archiveVisible && !documentArchive.hidden) renderDocumentArchive();
   renderCameraFeed(result.camera);
   const nextScene = getStoryAudioScene();

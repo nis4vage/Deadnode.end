@@ -167,6 +167,14 @@ test("Camera 03 has pre-roll, synchronized impact, non-overlapping aftermath, an
   assert.match(soundtrack, /onEnded = null/);
 });
 
+test("story action buttons route file review and CAMERA 03 commands to their workspace tabs", () => {
+  assert.match(main, /renderServerChoices\(getPendingStoryActions\(serverStoryState\)\);[\s\S]*?renderDocumentArchive\(\);/);
+  assert.match(main, /const pendingActions = result\.actions\.length[\s\S]*?getPendingStoryActions\(serverStoryState\);[\s\S]*?renderServerChoices\(pendingActions, \{ focusScene: Boolean\(pendingActions\.length\) \}\);/);
+  assert.match(main, /\{ tab: "files", matches: \(command\) => \["CHOOSE TRUST NISA", "CHOOSE REPORT NISA"\]\.includes\(command\) \}/);
+  assert.match(main, /\{ tab: "files", matches: \(command\) => command\.startsWith\("READ "\) \}/);
+  assert.match(main, /\{ tab: "cameras", matches: \(command\) => \/\^CAMERA/);
+});
+
 test("camera switches stop transient sounds and progress events persist for the hidden camera", () => {
   assert.match(main, /soundtrack\.stopSfx\(\[[\s\S]*?"camera03Jumpscare"[\s\S]*?"anomalyRadioWhisper"/);
   assert.match(main, /offCameraEventsSeen\.has\(`CAM\$\{id\}:off-camera-visit-\$\{serverStoryState\.cameraVisitCounts\[id\]\}`\)/);

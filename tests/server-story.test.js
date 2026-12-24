@@ -183,6 +183,47 @@ test("file access is available before story review, but MIRROR_MAP keeps its sto
   assert.equal(canOpenCamera03(state), true);
 });
 
+test("MIRROR_MAP review and CAMERA 03 commands stay visible at their real progression stages", () => {
+  let state = advanceToIncident(startGame());
+  state = run(state, "TRACE").state;
+  state = run(state, "CHOOSE FOLLOW SIGNAL").state;
+  state = recordArchiveDocumentOpened(state, "mirror-map");
+
+  assert.deepEqual(getPendingStoryActions(state), [{
+    label: "READ MIRROR_MAP.txt",
+    command: "READ MIRROR_MAP.txt",
+  }]);
+  assert.equal(canOpenCamera03(state), false, "opening the document alone must not unlock the camera");
+
+  state = run(state, "READ MIRROR_MAP.txt").state;
+  assert.equal(hasArchiveDocumentBeenRead(state, "mirror-map"), true);
+  assert.equal(canOpenCamera03(state), true);
+  assert.deepEqual(getPendingStoryActions(state), [{
+    label: "CAMERA 03",
+    command: "CAMERA 03",
+  }]);
+
+  state = run(state, "CAMERA 03").state;
+  assert.deepEqual(getPendingStoryActions(state), [{
+    label: "CAMERA 03",
+    command: "CAMERA 03",
+  }], "the existing camera command remains available for its critical second visit");
+});
+
+test("signal-route correction remains visible when it is required to review MIRROR_MAP", () => {
+  let state = advanceToIncident(startGame());
+  state = run(state, "TRACE").state;
+  state = run(state, "CHOOSE SEVER LINK").state;
+  state = recordArchiveDocumentOpened(state, "mirror-map");
+
+  assert.deepEqual(getPendingStoryActions(state), [{
+    label: "FOLLOW SIGNAL",
+    command: "CHOOSE FOLLOW SIGNAL",
+  }]);
+  assert.equal(hasArchiveDocumentBeenRead(state, "mirror-map"), false);
+  assert.equal(canOpenCamera03(state), false);
+});
+
 test("CAMERA menu and three recordings count unique views and repeat visits", () => {
   assert.match(run(createStoryState(), "CAMERA").lines[0].text, /SEALED/);
   let state = startGame();
@@ -467,7 +508,7 @@ test("story choices only become pending in their source scenes", () => {
   state = run(state, "CAMERA 03").state;
   const secondVisit = run(state, "CAMERA 03");
   assert.equal(secondVisit.camera.scare, true);
-  assert.deepEqual(getPendingStoryActions(secondVisit.state), [], "footage decisions wait for the contact scene");
+  assert.deepEqual(getPendingStoryActions(secondVisit.state).map(({ command }) => command), ["CAMERA 03"], "the existing camera command remains available until the contact event is persisted");
   const contact = recordCamera03ScarePlayed(secondVisit.state, { timestamp: "03:14:00" });
   assert.deepEqual(getPendingStoryActions(contact).map(({ command }) => command), [
     "CHOOSE PRESERVE FOOTAGE",

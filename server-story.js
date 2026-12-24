@@ -691,6 +691,29 @@ export function getPendingStoryActions(previousState) {
   }
   const pendingSignal = getPendingSignalActions(state);
   if (pendingSignal.length) return pendingSignal;
+  if (state.choices.nisa && state.choices.signal) {
+    const requiredSignal = state.choices.nisa === "trust" ? "follow" : "sever";
+    if (state.choices.signal !== requiredSignal) {
+      const label = requiredSignal === "follow" ? "FOLLOW SIGNAL" : "SEVER LINK";
+      return [{ label, command: `CHOOSE ${label}` }];
+    }
+  }
+  const mirrorMap = getArchiveDocument("mirror-map");
+  if (!hasArchiveDocumentBeenRead(state, "mirror-map")) {
+    if (
+      state.openedDocumentIds.includes("mirror-map")
+      && getStoryReviewRequirement(mirrorMap, state) === null
+    ) {
+      return [{
+        label: `READ ${mirrorMap.fileName}`,
+        command: `READ ${mirrorMap.fileName}`,
+      }];
+    }
+    return [];
+  }
+  if (!state.camera03ScarePlayed) {
+    return [{ label: "CAMERA 03", command: "CAMERA 03" }];
+  }
   if (!state.choices.evidence && state.camera03ScarePlayed) {
     return [
       { label: "PRESERVE FOOTAGE", command: "CHOOSE PRESERVE FOOTAGE" },
@@ -1190,6 +1213,7 @@ export function processServerCommand(previousState, rawCommand) {
         { label: "REPORT NISA", command: "CHOOSE REPORT NISA" },
       ];
     }
+    if (!result.actions.length) result.actions = getPendingStoryActions(state);
     attachEndingActions(result);
     return result;
   }
