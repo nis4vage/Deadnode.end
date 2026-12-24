@@ -368,3 +368,87 @@ mtime_ms = 1798143189763
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/57d68bce-723d-4838-9f3f-d84c0c9bc7bb/79d516ae-e4b6-4e59-b942-7a6f14461758"
 storage_version_token = "1798143202596401"
 content_type = "image/png"
+
+[[outputs]]
+id = "icLqbhZ-kdVY_rOIjgNBz"
+uri = "file://generated-artifacts/deadnode-endings/rescue-nisa-1365x900.png"
+type = "image"
+title = "RESCUE NISA — desktop ending"
+description = "Actual Chromium screenshot at 1365×900 after the RESCUE NISA route."
+logical_id = "82de6bb4-6af8-402e-9f09-2f9581645115"
+content_hash = "sha256:3dacb274296123d3ac6cea7ec568dba939222fd7caf074d7c573b27a9a525a3b"
+size = 1238152
+mtime_ms = 1798144791358
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/82de6bb4-6af8-402e-9f09-2f9581645115/1171f21a-ac57-470b-bbdc-c69bc7ad1419"
+storage_version_token = "1798145058415992"
+content_type = "image/png"
+
+[[outputs]]
+id = "913oLSuFCJLjfGMsfLysh"
+uri = "file://generated-artifacts/deadnode-endings/rescue-nisa-1365x900-after-refresh.png"
+type = "image"
+title = "RESCUE NISA — after refresh"
+description = "The saved ending screen restored after reloading its isolated test profile."
+logical_id = "4eb06e3b-3021-43af-bd14-627466deea25"
+content_hash = "sha256:eee7e6a3063676e8b2b64cc4e84c4f4954548c19a06cea506981e30a7a3c2db7"
+size = 1296325
+mtime_ms = 1798144793073
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/4eb06e3b-3021-43af-bd14-627466deea25/c21b6c4f-1f54-4dd9-820e-9ed1b96be599"
+storage_version_token = "1798145059716781"
+content_type = "image/png"
+
+[[outputs]]
+id = "ieRECt6j-PnWU1X6e71qU"
+uri = "file://generated-artifacts/deadnode-endings/shut-down-node-402x874.png"
+type = "image"
+title = "SHUT DOWN NODE — mobile ending"
+description = "Actual Chromium touch-emulation screenshot at 402×874 after the shutdown route."
+logical_id = "faed8f4d-e5d6-48fc-b7ce-89524ab52bfe"
+content_hash = "sha256:54af87d80be42c9d36b13af86d1e258d7242d7540ed90dd166ed68018dbadb98"
+size = 1724937
+mtime_ms = 1798144894518
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/faed8f4d-e5d6-48fc-b7ce-89524ab52bfe/987105ba-2929-44f4-87c1-99e1e42381fe"
+storage_version_token = "1798145061006204"
+content_type = "image/png"
+
+[[outputs]]
+id = "FEFClLcdDRtNPviUi98kk"
+uri = "file://generated-artifacts/deadnode-endings/shut-down-node-402x874-after-refresh.png"
+type = "image"
+title = "SHUT DOWN NODE — after refresh"
+description = "The saved ending screen restored after reloading its isolated mobile-sized profile."
+logical_id = "3661e380-558f-45e2-9b12-4f6a75b9cbf6"
+content_hash = "sha256:1c7334965220ed352ce5d182300f4c08a30b67f67eaa884b75f43fb48df34eb7"
+size = 1743455
+mtime_ms = 1798144896777
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/3661e380-558f-45e2-9b12-4f6a75b9cbf6/99f7d202-9d01-4d97-af8f-27ee8e1af8c6"
+storage_version_token = "1798145062316276"
+content_type = "image/png"
+
+[[outputs]]
+id = "RoHy8KkgjXVcn5hrDXnLP"
+uri = "file://generated-artifacts/deadnode-endings/publish-evidence-768x1024.png"
+type = "image"
+title = "PUBLISH EVIDENCE — tablet ending"
+description = "Actual Chromium touch-emulation screenshot at 768×1024; the route used SEVER LINK, not FOLLOW SIGNAL."
+logical_id = "efd6aed0-4e49-4a74-a6b5-8f5bdb1d84d9"
+content_hash = "sha256:4f04f7829e4a4153e6ed2d371db8062db574e7f04750f2834aebf21a5584bd8c"
+size = 3039185
+mtime_ms = 1798145004998
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/efd6aed0-4e49-4a74-a6b5-8f5bdb1d84d9/dbf3b6c5-e23e-435a-942c-3db2c7e5bcba"
+storage_version_token = "1798145063656254"
+content_type = "image/png"
+
+[[outputs]]
+id = "j0EMoCif56gn6-5wAXGs4"
+uri = "file://generated-artifacts/deadnode-endings/publish-evidence-768x1024-after-refresh.png"
+type = "image"
+title = "PUBLISH EVIDENCE — after refresh"
+description = "The saved publish ending restored after reloading its isolated tablet-sized profile."
+logical_id = "3be673ea-ad33-404b-a79a-3f0729ab729d"
+content_hash = "sha256:a9a87000769db0a2d35a247c91846e748a1d625e8a59957f6b9a726bfc85cb07"
+size = 3519831
+mtime_ms = 1798145008000
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/3be673ea-ad33-404b-a79a-3f0729ab729d/f6b207fd-f437-487b-83ac-74edca172835"
+storage_version_token = "1798145064981613"
+content_type = "image/png"
