@@ -648,3 +648,31 @@ mtime_ms = 1798149165186
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/98b84f23-b8d2-4c62-9824-86e645c8e5eb/5f8c0926-1a8c-4424-b5c7-92af4b85f8ff"
 storage_version_token = "1798149360600225"
 content_type = "image/png"
+
+[[outputs]]
+id = "a0v0BM8lGAUEeZMSpN8l5"
+uri = "file://generated-artifacts/deadnode-predeploy-verification/predeploy-shutdown-deferred-402-camera03-reveal-402-before-close.png"
+type = "image"
+title = "CAMERA 03 reveal at 402px"
+description = "Chromium touch-emulation screenshot during the second-visit scare sequence."
+logical_id = "93c1400e-bd76-4c2c-9f54-dfb3a8dcfaa4"
+content_hash = "sha256:8419ed9ca7bcec30044b113e1f7c12df181af73e92d9ea24bd840f20f50a76d9"
+size = 1532605
+mtime_ms = 1798151882346
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/93c1400e-bd76-4c2c-9f54-dfb3a8dcfaa4/7785dd66-73b7-4d29-862d-a43c8c6f8d39"
+storage_version_token = "1798151995557939"
+content_type = "image/png"
+
+[[outputs]]
+id = "bux-7GlH3THTSp2Xo-7cI"
+uri = "file://generated-artifacts/deadnode-predeploy-verification/shut-down-node-402x874.png"
+type = "image"
+title = "SHUT DOWN NODE at 402px"
+description = "Ending screen reached through the real UI in an isolated 402×874 Chromium profile."
+logical_id = "59d8a492-28cd-4e4c-8e88-4ef57c996fb8"
+content_hash = "sha256:43d82374141c0b307d5cb3d73d33e93822eceb5f2106a7ce6e02926d73508250"
+size = 1594702
+mtime_ms = 1798151918334
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/59d8a492-28cd-4e4c-8e88-4ef57c996fb8/abb0e534-85e2-4bf2-802f-71275a2c661c"
+storage_version_token = "1798151996871841"
+content_type = "image/png"
