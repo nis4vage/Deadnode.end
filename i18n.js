@@ -482,7 +482,7 @@ export const UI_TEXT = {
   "server.cameraEvidence.02": ["KANIT KAYDEDİLDİ // KORKULUK YANSIMASI, MERDİVEN GÖLGESİNDEN ÖNCE DEĞİŞTİ.", "EVIDENCE LOGGED // THE HANDRAIL REFLECTION CHANGED BEFORE THE STAIRWELL SHADOW."],
   "server.cameraEvidence.03": ["KANIT KAYDEDİLDİ // VARLIK, SİNYAL DÖNDÜKTEN SONRA DAHA YAKINDA GÖRÜNDÜ.", "EVIDENCE LOGGED // THE ENTITY REAPPEARED CLOSER AFTER THE SIGNAL RETURNED."],
   "server.cameraEvidence.contact": ["KANIT KAYDEDİLDİ // CAMERA 03 TEMAS KARESİ ARŞİVLENDİ.", "EVIDENCE LOGGED // THE CAMERA 03 CONTACT FRAME WAS ARCHIVED."],
-  "server.cameraScareMissing": ["! CAM_03 JUMPSCARE GÖRSELİ YÜKLENEMEDİ // ÖZEL ANI OYNATILMADI.", "! CAM_03 JUMPSCARE IMAGE FAILED TO LOAD // THE SPECIAL EVENT WAS NOT PLAYED."],
+  "server.cameraScareMissing": ["! CAM_03 KORKU ANI GÖRSELİ YÜKLENEMEDİ // ÖZEL OLAY OYNATILMADI.", "! CAM_03 JUMPSCARE IMAGE FAILED TO LOAD // THE SPECIAL EVENT WAS NOT PLAYED."],
   "server.camera03ScareAlt": ["CAM 03 bilinmeyen varlık yakın plan", "CAM 03 unknown entity close-up"],
   "server.cameraButton1": ["KAM 01", "CAM 01"],
   "server.cameraButton2": ["KAM 02", "CAM 02"],
@@ -911,6 +911,9 @@ const STORY_TR = {
   "One says: 'Seal the relay.' The other says: 'Please don't leave me here.'": "Biri “Aktarıcıyı mühürle.” diyor. Diğeri, “Lütfen beni burada bırakma.”",
   "Checksum comment: NISA WAS NEVER DISCONNECTED.": "Sağlama notu: NISA'NIN BAĞLANTISI HİÇ KESİLMEDİ.",
   "CAM_01 // SERVICE CORRIDOR // 03:17:08": "CAM_01 // SERVİS KORİDORU // 03:17:08",
+  "THE CORRIDOR HUM HIDES A SECOND FOOTSTEP.": "KORİDOR UĞULTUSU İKİNCİ BİR AYAK SESİNİ GİZLİYOR.",
+  "THE HANDRAIL REFLECTION RETURNS A SIGNAL THE CAMERA DID NOT RECORD.": "KORKULUK YANSIMASI, KAMERANIN KAYDETMEDİĞİ BİR SİNYALİ GERİ VERİYOR.",
+  "A VOICE ANSWERS FROM THE UNASSIGNED BUFFER.": "ATANMAMIŞ ÖNBELLEKTEN BİR SES YANIT VERİYOR.",
   "STATIC ████ SERVICE CORRIDOR ████ FRAME 0001": "PARAZİT ████ SERVİS KORİDORU ████ KARE 0001",
   "The corridor is empty. A shadow crosses against the emergency light.": "Koridor boş. Acil durum ışığının ters yönünde bir gölge geçiyor.",
   "FRAME 0012: the shadow stops beneath the camera and looks up.": "KARE 0012: Gölge kameranın altında durup yukarı bakıyor.",
@@ -1316,8 +1319,8 @@ export function translateStoryText(value, language = "en") {
     [/^CHAPTER (\d+)\/4 \/\/ (.+) \/\/ NEXT OBJECTIVE: (.+)$/, (_, chapter, title, objective) =>
       `BÖLÜM ${chapter}/4 // ${translateStoryText(`CHAPTER ${chapter} // ${title}`, language)} // SONRAKİ HEDEF: ${translateStoryText(objective, language)}`],
     [/^OPEN (.+) IN THE FILE EXPLORER TO VERIFY AND RECORD THE FILE READ\.$/, (_, file) => `${file} dosyasını açıp okundu olarak kaydetmek için DOSYA GEZGİNİ üzerinden aç.`],
-    [/^! FILE NOT FOUND \/\/ OPEN THE FILES TAB TO BROWSE THE ARCHIVE\.$/, () => "! DOSYA BULUNAMADI // ARŞİVE GÖZ ATMAK İÇİN FILES BÖLÜMÜNÜ AÇ."],
-    [/^OPEN NISAHMET🤍 FROM ITS PERSONAL FILE CARD IN FILES\.$/, () => "NISAHMET🤍 DOSYASINI FILES BÖLÜMÜNDEKİ ÖZEL DOSYA KARTINDAN AÇ."],
+    [/^! FILE NOT FOUND \/\/ OPEN THE FILES TAB TO BROWSE THE ARCHIVE\.$/, () => "! DOSYA BULUNAMADI // ARŞİVE GÖZ ATMAK İÇİN DOSYALAR BÖLÜMÜNÜ AÇ."],
+    [/^OPEN NISAHMET🤍 FROM ITS PERSONAL FILE CARD IN FILES\.$/, () => "NISAHMET🤍 DOSYASINI DOSYALAR BÖLÜMÜNDEKİ ÖZEL DOSYA KARTINDAN AÇ."],
     [/^DOCUMENT IS OPENED \/\/ STORY REVIEW WAITS FOR: (.+)\.$/, (_, requirement) => `BELGE AÇILDI // HİKÂYE İNCELEMESİ BEKLİYOR: ${translateRequirements(requirement, language)}.`],
     [/^DOCUMENT ALREADY REVIEWED \/\/ (.+)\.$/, (_, file) => `BELGE ZATEN İNCELENDİ // ${file}.`],
     [/^DOCUMENT REVIEW RECORDED \/\/ (.+) \/\/ STORY FILES (\d+)\/3\.$/, (_, file, count) => `BELGE İNCELEMESİ KAYDEDİLDİ // ${file} // HİKÂYE DOSYALARI ${count}/3.`],
@@ -1441,6 +1444,15 @@ export function translateStoryText(value, language = "en") {
   }
 
   return text;
+}
+
+const STORY_CANONICAL_BY_TURKISH = new Map(
+  Object.entries(STORY_TR).map(([source, translated]) => [translated, source]),
+);
+
+export function canonicalizeStoryText(value) {
+  const text = String(value ?? "");
+  return STORY_CANONICAL_BY_TURKISH.get(text) ?? text;
 }
 
 export function localizeDom(root = document, language = "en") {

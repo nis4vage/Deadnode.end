@@ -41,6 +41,7 @@ import { CAMERA_PROFILES, createCctvAnimator, getCameraEscalation } from "./cctv
 import { createCameraMonitorInterference } from "./camera-monitor-interference.js";
 import { getCameraArtwork } from "./camera-artwork.js";
 import {
+  canonicalizeStoryText,
   getSavedLanguage,
   localizeDom,
   saveLanguage,
@@ -1130,7 +1131,7 @@ function appendAnomalyLog(cameraId, label, timestamp = "03:17:00", anomalyId = `
     cameraId,
     date: "2026-11-04",
     timestamp,
-    label: translateStoryText(label, currentLanguage),
+    label,
     source: "camera",
   });
 }
@@ -1161,7 +1162,7 @@ function renderAnomalyRegister() {
     status.textContent = t("server.discovered", currentLanguage);
     heading.append(code, status);
     const detail = document.createElement("p");
-    detail.textContent = `${event.date} ${event.timestamp} // CAM_${event.cameraId} // ${translateStoryText(event.label, currentLanguage)}`;
+    detail.textContent = `${event.date} ${event.timestamp} // CAM_${event.cameraId} // ${translateStoryText(canonicalizeStoryText(event.label), currentLanguage)}`;
     const source = document.createElement("small");
     source.textContent = t(event.source === "signal" ? "server.signalRecovery" : "server.cctvRecording", currentLanguage);
     const open = document.createElement("button");
@@ -1694,7 +1695,7 @@ function lockSignalCarrier() {
     cameraId,
     date: "2026-11-04",
     timestamp: SIGNAL_TIMES[cameraId],
-    label: SIGNAL_LABELS[cameraId][currentLanguage === "tr" ? 0 : 1],
+    label: SIGNAL_LABELS[cameraId][0],
     source: "signal",
   });
   analytics.trackEvent("anomaly_discovered", {

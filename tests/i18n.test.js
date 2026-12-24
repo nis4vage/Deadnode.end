@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
+  canonicalizeStoryText,
   getSavedLanguage,
   LANGUAGE_STORAGE_KEY,
   saveLanguage,
@@ -176,6 +177,48 @@ test("personal-file terminal messages and off-camera alerts have Turkish renderi
     assert.notEqual(translateStoryText(source, "tr"), source, source);
     assert.equal(translateStoryText(source, "en"), source);
   }
+});
+
+test("saved camera and signal anomaly labels stay canonical across language changes", () => {
+  const cases = [
+    [
+      "THE CORRIDOR HUM HIDES A SECOND FOOTSTEP.",
+      "KORİDOR UĞULTUSU İKİNCİ BİR AYAK SESİNİ GİZLİYOR.",
+    ],
+    [
+      "THE HANDRAIL REFLECTION RETURNS A SIGNAL THE CAMERA DID NOT RECORD.",
+      "KORKULUK YANSIMASI, KAMERANIN KAYDETMEDİĞİ BİR SİNYALİ GERİ VERİYOR.",
+    ],
+    [
+      "A VOICE ANSWERS FROM THE UNASSIGNED BUFFER.",
+      "ATANMAMIŞ ÖNBELLEKTEN BİR SES YANIT VERİYOR.",
+    ],
+    [
+      "BRIEF ELECTRICAL SIGNAL INTERFERENCE",
+      "KISA SÜRELİ ELEKTRİKSEL SİNYAL PARAZİTİ",
+    ],
+  ];
+  for (const [english, turkish] of cases) {
+    assert.equal(translateStoryText(english, "tr"), turkish);
+    assert.equal(canonicalizeStoryText(turkish), english);
+    assert.equal(translateStoryText(canonicalizeStoryText(turkish), "en"), english);
+    assert.equal(translateStoryText(canonicalizeStoryText(english), "tr"), turkish);
+  }
+});
+
+test("Turkish archive prompts and camera scare errors use localized menu and event names", () => {
+  assert.equal(
+    translateStoryText("! FILE NOT FOUND // OPEN THE FILES TAB TO BROWSE THE ARCHIVE.", "tr"),
+    "! DOSYA BULUNAMADI // ARŞİVE GÖZ ATMAK İÇİN DOSYALAR BÖLÜMÜNÜ AÇ.",
+  );
+  assert.equal(
+    translateStoryText("OPEN NISAHMET🤍 FROM ITS PERSONAL FILE CARD IN FILES.", "tr"),
+    "NISAHMET🤍 DOSYASINI DOSYALAR BÖLÜMÜNDEKİ ÖZEL DOSYA KARTINDAN AÇ.",
+  );
+  assert.equal(
+    t("server.cameraScareMissing", "tr"),
+    "! CAM_03 KORKU ANI GÖRSELİ YÜKLENEMEDİ // ÖZEL OLAY OYNATILMADI.",
+  );
 });
 
 test("camera-open notices translate both visit levels and duplicate-clue status", () => {
