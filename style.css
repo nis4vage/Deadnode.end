@@ -5899,6 +5899,8 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
 .server-video-viewer__seek input {
   width: 100%;
   min-width: 0;
+  margin: 0;
+  box-sizing: border-box;
   accent-color: #75e49e;
 }
 
@@ -6414,8 +6416,9 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
   .video-file-row { grid-template-columns: 34px minmax(0, 1fr) 38px 50px; gap: 8px; padding: 10px; }
   .server-video-viewer { padding: 9px; }
   .server-video-viewer__header { grid-template-columns: 1fr; }
-  .server-video-viewer__controls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .server-video-viewer__seek { grid-column: 1 / -1; grid-row: 2; }
+  .server-video-viewer__controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .server-video-viewer__seek { grid-column: 1 / -1; grid-row: 3; }
+  #server-video-fullscreen { grid-column: 1 / -1; grid-row: 4; }
   .server-audio-recording__controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .investigation-puzzles__list { grid-template-columns: 1fr; }
   .investigation-puzzle__form { grid-template-columns: 1fr; }
