@@ -3094,7 +3094,12 @@ function closeCameraFeed() {
   serverCameraStage?.removeAttribute("data-tuner-state");
   serverCameraStage?.removeAttribute("data-tuner-camera");
   serverCameraStage?.style.removeProperty("--signal-noise");
-  if (activeWorkspaceTab === "cameras" && serverStoryState.gameStarted) setWorkspaceTab("recordings");
+  const pendingActions = getPendingStoryActions(serverStoryState);
+  if (pendingActions.length) {
+    renderServerChoices(pendingActions, { focusScene: true });
+  } else if (activeWorkspaceTab === "cameras" && serverStoryState.gameStarted) {
+    setWorkspaceTab("recordings");
+  }
 }
 
 function leaveCameraFeed() {
@@ -4114,7 +4119,7 @@ function renderServerChoices(actions, { focusScene = false } = {}) {
     }
     serverStoryChoices.appendChild(button);
   });
-  if (focusScene && visibleActions.length) {
+  if (focusScene && visibleActions.length && !activeCameraFeed) {
     setWorkspaceTab(context);
     window.requestAnimationFrame(() => {
       if (!serverStoryChoices.hidden) {

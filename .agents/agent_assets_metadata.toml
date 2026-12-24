@@ -452,3 +452,199 @@ mtime_ms = 1798145008000
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/3be673ea-ad33-404b-a79a-3f0729ab729d/f6b207fd-f437-487b-83ac-74edca172835"
 storage_version_token = "1798145064981613"
 content_type = "image/png"
+
+[[outputs]]
+id = "DTolROi_wiLZis8p7yswg"
+uri = "file://generated-artifacts/deadnode-final-audit/rescue-nisa-402x874-after-refresh.png"
+type = "image"
+title = "RESCUE NISA — 402×874"
+description = "Chromium emulation: completed ending and refresh persistence."
+logical_id = "b8c0d2d6-f2c7-44d0-9ebe-128bcee60fca"
+content_hash = "sha256:72bc9e0b7e09098c7b329572f4914be5d9e4ce049cb8f9e1b1ad17bec617802e"
+size = 1765247
+mtime_ms = 1798147133937
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/b8c0d2d6-f2c7-44d0-9ebe-128bcee60fca/565f0048-2d00-487b-a2aa-a96532969d7b"
+storage_version_token = "1798148986761888"
+content_type = "image/png"
+
+[[outputs]]
+id = "qunwPRCtSJV4HOdrOUdLe"
+uri = "file://generated-artifacts/deadnode-final-audit/shut-down-node-1365x900-after-refresh.png"
+type = "image"
+title = "SHUT DOWN NODE — desktop"
+description = "Chromium: completed ending and refresh persistence at 1365×900."
+logical_id = "d33b33b0-b18c-4c95-990f-0236d8e3c37d"
+content_hash = "sha256:9a152a3dfc4f26df6a046caa1722a639a71038a349a329218d160cdc6b8b8176"
+size = 1096644
+mtime_ms = 1798147331677
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/d33b33b0-b18c-4c95-990f-0236d8e3c37d/a6074219-3da2-43f5-8a7d-b2a8381fd88e"
+storage_version_token = "1798148988201054"
+content_type = "image/png"
+
+[[outputs]]
+id = "9msInfgknlgdigpg8zrtX"
+uri = "file://generated-artifacts/deadnode-final-audit/publish-evidence-768x1024-after-refresh.png"
+type = "image"
+title = "PUBLISH EVIDENCE — 768×1024"
+description = "Chromium tablet emulation: completed ending and refresh persistence."
+logical_id = "5c8e5b49-3e75-4656-b12e-f116ead0bcf4"
+content_hash = "sha256:51f1affc4ae590b233247b42849a1efbab4314df43f5c460a4e436742ac10c45"
+size = 3253817
+mtime_ms = 1798147468308
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/5c8e5b49-3e75-4656-b12e-f116ead0bcf4/047a114a-4d71-4fc3-92fa-3d9bdbdba54c"
+storage_version_token = "1798148989531797"
+content_type = "image/png"
+
+[[outputs]]
+id = "1Q9GJ0IbLDJC3oT2GC6Sy"
+uri = "file://generated-artifacts/deadnode-final-audit/rescue-nisa-768x1024-after-refresh.png"
+type = "image"
+title = "Turkish ending — 768×1024"
+description = "Turkish UI playthrough, ending screen after refresh."
+logical_id = "9d1b43a2-bdca-4ab6-b80d-a3d5357dce7a"
+content_hash = "sha256:0978bf5fa5ad27bb57530dcd7a2fbc2d605223b563d49110d79a7f2adca05944"
+size = 2894854
+mtime_ms = 1798148074202
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/9d1b43a2-bdca-4ab6-b80d-a3d5357dce7a/cc502a0f-b9ab-40f2-88fe-4976acf75e5a"
+storage_version_token = "1798148990878964"
+content_type = "image/png"
+
+[[outputs]]
+id = "gWq_M3rBOinFJ8jFTHJqk"
+uri = "file://generated-artifacts/deadnode-final-audit/audit-publish-tablet-cam03-jumpscare-reveal.png"
+type = "image"
+title = "CAMERA 03 reveal — 768×1024"
+description = "Live scare remained visible in the Cameras workspace during the reveal."
+logical_id = "664dea0e-436f-4e70-b5e1-88f63938b580"
+content_hash = "sha256:268424ddd708da1a37e8c537fedd5457068f980c1765f5c91c436f637e2ab526"
+size = 2826644
+mtime_ms = 1798147417527
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/664dea0e-436f-4e70-b5e1-88f63938b580/a1ea6292-80bb-4094-b3c7-8781d1b9159f"
+storage_version_token = "1798148992166477"
+content_type = "image/png"
+
+[[outputs]]
+id = "YoO8wq6r64gxoNh-vXl8K"
+uri = "file://generated-artifacts/deadnode-final-audit/audit-mobile-cam01-monitor-off.png"
+type = "image"
+title = "CAMERA 01 — monitor off"
+description = "Actual camera feed capture of the dark OFF phase."
+logical_id = "329aca93-575e-4fad-ae2b-3fd40b4834b8"
+content_hash = "sha256:4d1a185fa9a2699a7cfe1203689212264ee54a4384306e90758d92359f23d729"
+size = 1663969
+mtime_ms = 1798146967530
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/329aca93-575e-4fad-ae2b-3fd40b4834b8/848ffcf2-4cf2-41d9-90ba-0185a8fffbf1"
+storage_version_token = "1798148993492324"
+content_type = "image/png"
+
+[[outputs]]
+id = "ZfnVavejXFukpoqVcvhHT"
+uri = "file://generated-artifacts/deadnode-final-audit/audit-mobile-cam01-monitor-no-signal.png"
+type = "image"
+title = "CAMERA 01 — NO SIGNAL"
+description = "Actual camera feed capture of the signal-loss message."
+logical_id = "41cec23e-1834-4bf3-99b1-27eddb266771"
+content_hash = "sha256:dec17c55e36b7201507c39decb902d3134fcaae6a80c325fcd712eaf3e7137e4"
+size = 1608671
+mtime_ms = 1798146853313
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/41cec23e-1834-4bf3-99b1-27eddb266771/9fa7d345-196c-4a7c-8b41-14f135f60dc4"
+storage_version_token = "1798148994866185"
+content_type = "image/png"
+
+[[outputs]]
+id = "j2R5luYRqMrX3vfxmjSez"
+uri = "file://generated-artifacts/deadnode-final-audit/audit-mobile-cam01-monitor-recovering.png"
+type = "image"
+title = "CAMERA 01 — recovering"
+description = "Actual camera feed capture of the signal recovery phase."
+logical_id = "1e43843d-4719-4896-9e1f-361ba9881c0d"
+content_hash = "sha256:54e5f223c1e5cf5228fd309c5fb66b53e6bd96fc2cb0298d729df8f8c58eeabc"
+size = 1559433
+mtime_ms = 1798146854314
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/1e43843d-4719-4896-9e1f-361ba9881c0d/8d6ef784-746a-4d65-9148-b170384a5952"
+storage_version_token = "1798148996176718"
+content_type = "image/png"
+
+[[outputs]]
+id = "4Rnl55Fs5nzA4QSUsw8cC"
+uri = "file://generated-artifacts/deadnode-final-audit/audit-mobile-document-mirror-map-viewer.png"
+type = "image"
+title = "MIRROR_MAP viewer"
+description = "Chromium: document opened and rendered in the game interface."
+logical_id = "0646343f-5d20-4895-9fe5-531bec23246d"
+content_hash = "sha256:3166991ef67b33e5907b2b84c83458d8226dd2374bae78ce9fc8ac8b63d83aec"
+size = 426662
+mtime_ms = 1798147062822
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/0646343f-5d20-4895-9fe5-531bec23246d/b00f9b3c-7194-4038-8952-d9bf7e956b8d"
+storage_version_token = "1798148997444966"
+content_type = "image/png"
+
+[[outputs]]
+id = "Cm6PXuyFM-FkuqI1UCB7Z"
+uri = "file://generated-artifacts/deadnode-final-audit/audit-mobile-video-viewer-mp4.png"
+type = "image"
+title = "MP4 archive viewer"
+description = "Chromium mobile viewport: original MP4 and playback controls displayed."
+logical_id = "a2a30112-bffe-4b55-bc90-6a8923a85886"
+content_hash = "sha256:763cd8490449c782f8128c6ce866b3483cecc62092274d851226dc1cda00e051"
+size = 1374910
+mtime_ms = 1798147086679
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/a2a30112-bffe-4b55-bc90-6a8923a85886/5c5fd5de-261d-4415-9bee-4aca694def6e"
+storage_version_token = "1798148998716997"
+content_type = "image/png"
+
+[[outputs]]
+id = "m0wzKll-BK0tOpEsUdJl6"
+uri = "file://generated-artifacts/deadnode-final-audit/audio-desktop-connection-audio-status.png"
+type = "image"
+title = "Connection music — desktop"
+description = "The connection screen shows TENSION AUDIO ACTIVE after playback started."
+logical_id = "aba6be16-0983-4add-8c1f-7663456da18b"
+content_hash = "sha256:6a5bf15fd6c71fcadbccdd4959573b912d406a131cadc93d67c8e8e73210f0bd"
+size = 123335
+mtime_ms = 1798148529890
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/aba6be16-0983-4add-8c1f-7663456da18b/fedd2b74-eecf-43c2-aa06-7c7594f7d951"
+storage_version_token = "1798148999977169"
+content_type = "image/png"
+
+[[outputs]]
+id = "t0t9Kiu0K6uddHOY0Iled"
+uri = "file://generated-artifacts/deadnode-final-audit/audio-mobile-connection-audio-status.png"
+type = "image"
+title = "Connection music — mobile viewport"
+description = "The connection screen shows TENSION AUDIO ACTIVE in 402×874 emulation."
+logical_id = "453beaba-acb2-40cb-a3e5-c61da1bbe58a"
+content_hash = "sha256:d83d036d4a83abbf23d71ef7a5979908d970c527e9a4edfa2ebde9fab9bb4dcd"
+size = 99925
+mtime_ms = 1798148816538
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/453beaba-acb2-40cb-a3e5-c61da1bbe58a/0f02d9a9-8ece-4e4c-8825-dfe0d858c508"
+storage_version_token = "1798149001225532"
+content_type = "image/png"
+
+[[outputs]]
+id = "MD8MIMksEu5NA88itCWCs"
+uri = "file://generated-artifacts/deadnode-final-audit/audio-mobile-music-controls.png"
+type = "image"
+title = "Music controls — 402×874 touch"
+description = "Touch drag changed the music level to 0.35; control panel stays within the viewport."
+logical_id = "e8e52a09-5c5e-49cb-bbee-d69a3d1b755e"
+content_hash = "sha256:9d50dbf6e89ad13a00eb17e400aa337bcf968e9ec4fcf5519e17a07e6ef48efd"
+size = 1376865
+mtime_ms = 1798149128338
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/e8e52a09-5c5e-49cb-bbee-d69a3d1b755e/4484f99e-899f-4885-bcd9-b86fa5a6d6d0"
+storage_version_token = "1798149359248944"
+content_type = "image/png"
+
+[[outputs]]
+id = "kmgsqIEn036s_nPnm8xbM"
+uri = "file://generated-artifacts/deadnode-final-audit/audio-tablet-music-controls.png"
+type = "image"
+title = "Music controls — 768×1024 touch"
+description = "Touch drag changed the music level to 0.35; no horizontal overflow."
+logical_id = "98b84f23-b8d2-4c62-9824-86e645c8e5eb"
+content_hash = "sha256:68103ec9fdc76ae0fff1f5ce2b892170e74c6e59a5fbc592e70647db44a3701e"
+size = 2652761
+mtime_ms = 1798149165186
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:303ff7f5-b8e8-4dc8-9358-671089004253/98b84f23-b8d2-4c62-9824-86e645c8e5eb/5f8c0926-1a8c-4424-b5c7-92af4b85f8ff"
+storage_version_token = "1798149360600225"
+content_type = "image/png"

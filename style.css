@@ -4818,9 +4818,19 @@ body.server-motion-reduced .intro-scare--impact .intro-scare__white-flash {
   min-width: 0;
 }
 
+.server-audio-panel .sound-volume--channel input {
+  width: 120px;
+}
+
 .server-audio-panel .sound-volume__tag {
   min-width: 80px;
   color: #9aafa0;
+}
+
+@media (max-width: 640px) {
+  .server-audio-panel {
+    grid-template-columns: 1fr;
+  }
 }
 
 .server-system-readout {
